@@ -31,6 +31,7 @@
 import Stripe from "npm:stripe@16.2.0";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.44.4";
 import { createAdminClient, getPublishableKey } from "../_shared/supabaseAdmin.ts";
+import { paymentsGate, type FlagsReader } from "../_shared/paymentsSwitch.ts";
 import { businessChargeGate, buildConnectPiParams } from "../_shared/connect.ts";
 import { finiteCoord, venueIsClosed, venueOrderCheck, venueOrderGate } from "../_shared/venue.ts";
 import {
@@ -1179,6 +1180,9 @@ async function handleGiftHold(body: Record<string, unknown>, authUserId: string,
   });
 }
 
+/** Actions that create something in Stripe: blocked while platform_flags.payments_enabled is false. */
+const PAYMENT_ACTIONS = new Set(["ensure_customer", "create_payment_intent", "create_setup_intent", "gift_hold"]);
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
@@ -1195,6 +1199,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const auth = await verifyCaller(req);
   if (auth instanceof Response) return auth;
   const authUserId = auth.authUserId;
+
+  // Lote H / A8: payments switch. Charge-side actions only (they create a Stripe customer, PaymentIntent or
+  // SetupIntent); quote_order and the waiter actions never touch Stripe and stay available.
+  if (action !== null && PAYMENT_ACTIONS.has(action)) {
+    const off = await paymentsGate(() => getAdminClient() as unknown as FlagsReader, CORS_HEADERS);
+    if (off) return off;
+  }
 
   try {
     switch (action) {

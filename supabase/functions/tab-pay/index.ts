@@ -25,6 +25,7 @@
  */
 
 import Stripe from "npm:stripe@16.2.0";
+import { paymentsGate, type FlagsReader } from "../_shared/paymentsSwitch.ts";
 import { createAdminClient } from "../_shared/supabaseAdmin.ts";
 import { businessChargeGate, buildConnectPiParams } from "../_shared/connect.ts";
 
@@ -145,8 +146,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   try {
     switch (action) {
-      case "create_tab_payment_intent":
+      case "create_tab_payment_intent": {
+        // Lote H / A8: payments switch, before any Stripe call (PI retrieve or create).
+        const off = await paymentsGate(() => createAdminClient() as unknown as FlagsReader, CORS_HEADERS);
+        if (off) return off;
         return await handleCreateTabPaymentIntent(body);
+      }
       default:
         return errorResponse(`Unknown action: ${action ?? "(none)"}`);
     }

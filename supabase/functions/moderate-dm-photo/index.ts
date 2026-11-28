@@ -19,10 +19,10 @@
  */
 
 import { createAdminClient } from "../_shared/supabaseAdmin.ts";
+import { classifyDmMediaUrl, DM_MEDIA_BUCKET } from "../_shared/dmMedia.ts";
 import { safeEqual } from "../_shared/safeEqual.ts";
 import { decideDmPhoto, safeSearch, toBase64, type SafeSearch } from "../_shared/safesearch.ts";
 
-const BUCKET = "dm-media";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CORS_HEADERS = {
@@ -78,11 +78,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({ skipped: true });
     }
 
-    // Legacy / demo values that already carry a URL scheme are not objects of dm-media: nothing to look at.
-    if (/^(https?|file|content|data):/i.test(message.media_url as string)) {
-      const { error } = await admin.rpc("dm_photo_set_verdict", { p_message_id: messageId, p_status: "clear" });
+    // Lote H (MOB-2): only an object of the private dm-media bucket is looked at. Before, ANY value carrying a URL
+    // scheme (https / file / content / data) was marked 'clear' unseen, so a client could point a DM at an external
+    // image and have it approved. Now such a value is 'rejected' (hidden from the receiver, urgent report); it can
+    // never end as 'clear'. Legacy local-uri demo rows that are still 'pending' end the same way.
+    const media = classifyDmMediaUrl(message.media_url);
+    if (media.kind === "reject") {
+      const { error } = await admin.rpc("dm_photo_set_verdict", { p_message_id: messageId, p_status: "rejected" });
       if (error) throw error;
-      return jsonResponse({ status: "clear", legacy: true });
+      console.error(`[moderate-dm-photo] message ${messageId} rejected: ${media.reason}`);
+      return jsonResponse({ status: "rejected", reason: media.reason });
     }
 
     const apiKey = Deno.env.get("GOOGLE_VISION_API_KEY");
@@ -91,7 +96,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return jsonResponse({ error: "Moderation unavailable" }, 500);
     }
 
-    const { data: blob, error: downloadError } = await admin.storage.from(BUCKET).download(message.media_url as string);
+    const { data: blob, error: downloadError } = await admin.storage.from(DM_MEDIA_BUCKET).download(media.path);
     if (downloadError || !blob) {
       console.error(`[moderate-dm-photo] download failed for message ${messageId}`);
       return jsonResponse({ error: "Download failed" }, 500);

@@ -30,6 +30,7 @@
 
 import Stripe from "npm:stripe@16.2.0";
 import { createAdminClient } from "../_shared/supabaseAdmin.ts";
+import { paymentsGate, type FlagsReader } from "../_shared/paymentsSwitch.ts";
 import { businessChargeGate, buildConnectPiParams } from "../_shared/connect.ts";
 import { priceLinesFromDb, computeTaxCents, getEffectiveTaxRate } from "../_shared/pricing.ts";
 import { finiteCoord, venueOrderCheck } from "../_shared/venue.ts";
@@ -288,8 +289,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   try {
     switch (action) {
-      case "create_guest_payment":
+      case "create_guest_payment": {
+        // Lote H / A8: payments switch, before the captcha call and before anything reaches Stripe.
+        const off = await paymentsGate(() => getAdminClient() as unknown as FlagsReader, CORS_HEADERS);
+        if (off) return off;
         return await handleCreateGuestPayment(body, req);
+      }
       default:
         return errorResponse(`Unknown action: ${action ?? "(none)"}`);
     }
