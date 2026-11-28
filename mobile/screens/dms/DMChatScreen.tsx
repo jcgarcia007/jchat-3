@@ -172,11 +172,12 @@ function MessageBubble({ message, isOwn, onReportPhoto, onOpenPhoto, onLongPress
       setMediaUri(null);
       return;
     }
-    resolveDmMediaUrl(raw)
+    // Lote H: only this conversation's dm-media (path or this project's Storage URL); anything else shows the placeholder, never loads.
+    resolveDmMediaUrl(raw, { conversationId: message.conversation_id })
       .then((u) => { if (alive) setMediaUri(u); })
       .catch(() => { if (alive) { setMediaUri(null); setMediaFailed(true); } }); // e.g. hidden by a moderator: show a placeholder
     return () => { alive = false; };
-  }, [message.media_url, photoRejected]);
+  }, [message.media_url, message.conversation_id, photoRejected]);
 
   // A gift card replaces the bubble (the 🎁 body is just a fallback for older clients).
   if (message.gift_offer_id) return <GiftCard offerId={message.gift_offer_id} />;
@@ -638,7 +639,7 @@ export default function DMChatScreen() {
       if (openingPhotoRef.current) return;
       openingPhotoRef.current = true;
       try {
-        const url = await resolveDmMediaUrl(mediaPath);
+        const url = await resolveDmMediaUrl(mediaPath, { conversationId });
         if (!/^file:/i.test(url)) await Image.prefetch(url);
         viewerPathRef.current = mediaPath;
         setViewerUri(url);

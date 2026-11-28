@@ -79,7 +79,7 @@
     "detailsPlaceholder": "¿Qué debemos saber?",
     "send": "Enviar reporte",
     "successTitle": "Gracias",
-    "successMessage": "Gracias. Lo revisamos en 1–2 días hábiles.",
+    "successMessage": "Gracias. Lo revisaremos en menos de 24 horas.",
     "errors": {
       "notAuthenticated": "Inicia sesión para enviar un reporte.",
       "invalidReason": "Elige un motivo para el reporte.",

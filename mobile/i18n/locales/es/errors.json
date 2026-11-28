@@ -43,6 +43,7 @@
     "NO_QUOTE": "No pudimos obtener el total del pedido. Inténtalo de nuevo.",
     "PAYMENT_CANCELLED": "Pago cancelado.",
     "PAYMENT_FAILED": "No se pudo completar el pago. Inténtalo de nuevo.",
+    "PAYMENTS_DISABLED": "Este local todavía no acepta pagos en la app. Puedes pedir en el mostrador.",
     "CARD_SAVE_CANCELLED": "Se canceló el guardado de la tarjeta.",
     "CARD_SAVE_FAILED": "No pudimos guardar la tarjeta. Inténtalo de nuevo.",
     "TOTAL_CHANGED": "El total cambió. Revisa tu pedido.",

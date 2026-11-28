@@ -14,7 +14,8 @@
 import { uriToUploadBody } from './uploadBody';
 import { dmPreviewKind, type DmPreviewKind } from '../utils/dmPreview';
 import { isConversationVisible, isExitHidden } from '../utils/dmHidden';
-import { supabase, isSupabaseConfigured } from './supabase';
+import { supabase, isSupabaseConfigured, SUPABASE_URL } from './supabase';
+import { isDmMediaRef, type DmMediaScope } from '../utils/dmMedia';
 import i18n from '../i18n';
 
 // ─── DM gate error ─────────────────────────────────────────────────────────────
@@ -357,6 +358,11 @@ export async function sendMessage(input: SendMessageInput): Promise<DmMessageRow
     };
   }
 
+  // Lote H (MOB-2): a photo is only ever sent as a path of this conversation, in the sender's own folder (what Storage and the server accept).
+  if (input.mediaUrl && !isDmMediaRef(input.mediaUrl, SUPABASE_URL, { conversationId: input.conversationId, senderId: input.senderId })) {
+    throw new Error('dm_media_untrusted');
+  }
+
   const { data, error } = await supabase
     .from('dm_messages')
     .insert({
@@ -452,13 +458,16 @@ export async function uploadDmPhoto(
 
 /**
  * Resolve a display URL for a dm_messages.media_url. dm-media is private, so a
- * stored PATH (no URI scheme) gets a signed URL (1h). Anything already carrying
- * a scheme (http/https/file/content — legacy or demo local uris) is returned
- * as-is for backward compatibility.
+ * stored PATH (no URI scheme) gets a signed URL (1h). Lote H: a value that is not a
+ * dm-media path or a URL of this project's Storage (utils/dmMedia.ts) is refused
+ * (throws), so a crafted media_url never makes the device call another host. Demo
+ * mode (no Supabase) returns the local uri as-is.
  */
-export async function resolveDmMediaUrl(mediaUrl: string): Promise<string> {
-  if (/^(https?|file|content|data):/i.test(mediaUrl)) return mediaUrl;
-  if (!isSupabaseConfigured) return mediaUrl;
+export async function resolveDmMediaUrl(mediaUrl: string, scope: DmMediaScope = {}): Promise<string> {
+  if (!isSupabaseConfigured) return mediaUrl; // demo mode: local uris
+  // Lote H (MOB-2): only this project's dm-media. The column is written by the other person's client; another host's URL is never loaded.
+  if (!isDmMediaRef(mediaUrl, SUPABASE_URL, scope)) throw new Error('dm_media_untrusted');
+  if (/^https:/i.test(mediaUrl)) return mediaUrl; // a URL of this project's Storage (older rows)
   const { data, error } = await supabase.storage
     .from('dm-media')
     .createSignedUrl(mediaUrl, 3600);

@@ -13,7 +13,9 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const dir = mkdtempSync(join(tmpdir(), 'w4-gifts-'));
 const compile = (rel, out) =>
   writeFileSync(join(dir, out), ts.transpileModule(read(rel), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText);
+compile('utils/paymentsSwitch.ts', 'paymentsSwitch.mjs');
 compile('utils/giftHold.ts', 'giftHold.mjs');
+writeFileSync(join(dir, 'giftHold.mjs'), readFileSync(join(dir, 'giftHold.mjs'), 'utf8').replace("'./paymentsSwitch'", "'./paymentsSwitch.mjs'"));
 compile('constants/features.ts', 'features.mjs');
 const { parseGiftHoldData, giftHoldFailure } = await import(pathToFileURL(join(dir, 'giftHold.mjs')).href);
 const features = await import(pathToFileURL(join(dir, 'features.mjs')).href);

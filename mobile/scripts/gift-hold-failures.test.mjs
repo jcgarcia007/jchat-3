@@ -12,7 +12,8 @@ import ts from 'typescript';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const dir = mkdtempSync(join(tmpdir(), 'gift-hold-failures-'));
-writeFileSync(join(dir, 'giftHold.mjs'), ts.transpileModule(read('utils/giftHold.ts'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText);
+writeFileSync(join(dir, 'paymentsSwitch.mjs'), ts.transpileModule(read('utils/paymentsSwitch.ts'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText);
+writeFileSync(join(dir, 'giftHold.mjs'), ts.transpileModule(read('utils/giftHold.ts'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText.replace("'./paymentsSwitch'", "'./paymentsSwitch.mjs'"));
 const { parseGiftHoldData } = await import(pathToFileURL(join(dir, 'giftHold.mjs')).href);
 
 const body = { clientSecret: 'pi_1_secret_x', publishableKey: 'pk_test_1', serverTotalCents: 540 };

@@ -30,6 +30,7 @@ import { palette } from '../../theme/tokens';
 import { getMenu, type MenuCategory } from '../../services/menu';
 import { cancelGiftOffer, createGiftOffer, giftErrorCode } from '../../services/giftOffers';
 import { holdGiftPayment } from '../../services/stripe';
+import { usePaymentsOff } from '../../hooks/usePaymentsOff';
 import { fetchGiftHold } from '../../services/giftHold';
 import type { GiftHoldParams } from '../../utils/giftHold';
 import { GiftPayPage } from './GiftPayPage';
@@ -159,6 +160,7 @@ export function GiftSheet({ visible, onClose, businessId, recipient, conversatio
   const count = lines.reduce((sum, [, n]) => sum + n, 0);
   const subtotal = lines.reduce((sum, [id, n]) => sum + (priceById.get(id) ?? 0) * n, 0);
   const locked = offerId !== null;
+  const paymentsOff = usePaymentsOff();
 
   // Web card step summary (full-screen page): what is being gifted. The amount shown there is the server's total.
   const paySummary = useMemo(() => {
@@ -204,6 +206,7 @@ export function GiftSheet({ visible, onClose, businessId, recipient, conversatio
           setPayParams(hold);
           return;
         }
+        if (hold.code === 'PaymentsDisabled') cancelUnpaidOffer(id); // platform switch off: nothing was held; drop the draft offer
         if (hold.code === 'gift_not_open') {
           // The server closed this offer (3 refusals, 15 minutes, cancelled elsewhere): drop it so "Send" starts a fresh one.
           setOfferId(null);
@@ -224,6 +227,7 @@ export function GiftSheet({ visible, onClose, businessId, recipient, conversatio
         cancelUnpaidOffer(id);
         return;
       }
+      if (result.code === 'PaymentsDisabled') cancelUnpaidOffer(id); // platform switch off: nothing was held; drop the draft offer
       const known = giftErrorCode(result.code) ?? giftErrorCode(result.message);
       showAlert(t('gift.errorTitle'), known ? t(`gift.errors.${known}`) : result.message);
     } catch (err) {
@@ -335,12 +339,16 @@ export function GiftSheet({ visible, onClose, businessId, recipient, conversatio
           />
 
           {needsId ? <IdRequiredNotice /> : null}
+          {paymentsOff ? (
+            <Text style={[styles.fine, { color: c.textPrimary, fontWeight: '700' }]} accessibilityRole="alert">{t('errors:app.PAYMENTS_DISABLED')}</Text>
+          ) : null}
           <Pressable
             onPress={() => void handleSend()}
-            disabled={sending || count === 0}
+            disabled={sending || count === 0 || paymentsOff}
             accessibilityRole="button"
             accessibilityLabel={sendLabel}
-            style={({ pressed }) => [styles.sendBtn, { backgroundColor: c.brandFill, opacity: sending || count === 0 ? 0.5 : pressed ? 0.85 : 1 }]}
+            accessibilityState={{ disabled: sending || count === 0 || paymentsOff }}
+            style={({ pressed }) => [styles.sendBtn, { backgroundColor: c.brandFill, opacity: sending || count === 0 || paymentsOff ? 0.5 : pressed ? 0.85 : 1 }]}
           >
             {sending ? <Spinner color={palette.onBrand} /> : <Text style={[styles.sendLabel, { color: palette.onBrand }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{sendLabel}</Text>}
           </Pressable>

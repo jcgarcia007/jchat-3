@@ -9,7 +9,9 @@ import ts from 'typescript';
 
 const dir = mkdtempSync(join(tmpdir(), 'pay-not-enabled-'));
 const src = readFileSync(new URL('../utils/paymentsNotEnabled.ts', import.meta.url), 'utf8');
-writeFileSync(join(dir, 'm.mjs'), ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText);
+const tr = (code) => ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText;
+writeFileSync(join(dir, 'paymentsSwitch.mjs'), tr(readFileSync(new URL('../utils/paymentsSwitch.ts', import.meta.url), 'utf8')));
+writeFileSync(join(dir, 'm.mjs'), tr(src).replace("'./paymentsSwitch'", "'./paymentsSwitch.mjs'"));
 const { isPaymentsNotEnabled } = await import(pathToFileURL(join(dir, 'm.mjs')).href);
 
 test('server code, any case', () => {

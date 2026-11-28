@@ -6,6 +6,8 @@
  * SERVER priced (serverTotalCents) and is shown, never sent.
  */
 
+import { isPaymentsDisabledError } from './paymentsSwitch';
+
 export interface GiftHoldParams {
   clientSecret: string;
   publishableKey: string;
@@ -34,6 +36,8 @@ export function parseGiftHoldData(data: unknown): GiftHoldParams | null {
  */
 export function giftHoldFailure(body: unknown, fallback: string): { code: string; message: string } {
   const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  // Lote H: 503 { error: 'PAYMENTS_DISABLED' } (platform switch off): a stable code, and never the raw text as the message.
+  if (isPaymentsDisabledError(b)) return { code: 'PaymentsDisabled', message: fallback };
   const code = typeof b.code === 'string' && b.code.length > 0 ? b.code : 'ServerError';
   const message = typeof b.error === 'string' && b.error.length > 0 ? b.error : fallback;
   return { code, message };

@@ -79,7 +79,7 @@
     "detailsPlaceholder": "What should we know?",
     "send": "Send report",
     "successTitle": "Thank you",
-    "successMessage": "Thanks. We'll review it in 1–2 business days.",
+    "successMessage": "Thanks. We'll review it within 24 hours.",
     "errors": {
       "notAuthenticated": "Sign in to send a report.",
       "invalidReason": "Pick a reason for the report.",

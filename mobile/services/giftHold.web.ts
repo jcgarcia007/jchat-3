@@ -11,6 +11,7 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { AppError, toUserMessage } from '../utils/errors';
 import { giftHoldFailure, parseGiftHoldData, type GiftHoldResult } from '../utils/giftHold';
+import { notePaymentsDisabled } from './platformPayments';
 
 export type { GiftHoldResult } from '../utils/giftHold';
 
@@ -42,6 +43,10 @@ export async function fetchGiftHold(giftOfferId: string): Promise<GiftHoldResult
     if (error) {
       const { status, body } = await errorBody(error);
       const failure = giftHoldFailure(body, generic);
+      if (failure.code === 'PaymentsDisabled') {
+        notePaymentsDisabled();
+        failure.message = toUserMessage(new AppError('PAYMENTS_DISABLED'));
+      }
       console.error('[giftHold] gift_hold failed:', status, failure.code);
       return { ok: false, ...failure };
     }

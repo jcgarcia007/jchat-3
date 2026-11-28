@@ -75,6 +75,7 @@ import { AppError, toUserMessage } from '../../utils/errors';
 import { useVenueClosed } from '../../hooks/useVenueClosed';
 import { VENUE_CLOSED_CODE } from '../../utils/checkoutGate';
 import { isPaymentsNotEnabled } from '../../utils/paymentsNotEnabled';
+import { arePaymentsOff } from '../../services/platformPayments';
 import { resetToTabsThen } from '../../utils/navFlow';
 import { confirm, showAlert } from '../../utils/dialog';
 
@@ -459,6 +460,13 @@ export default function CheckoutScreen() {
     setQuoteState((previous) => (previous.status === 'venue' || previous.status === 'notEnabled' ? { status: 'loading', quote: null } : { status: 'loading', quote: previous.quote }));
     const timer = setTimeout(() => {
       void (async () => {
+        // Lote H: the platform switch. Off = no in-app payments anywhere: show the notice with Pay disabled (cart and menu stay as they are).
+        // A failed read is "unknown", not a verdict: the quote / payment functions answer PAYMENTS_DISABLED by themselves while it is off.
+        if (await arePaymentsOff()) {
+          if (!stale()) setQuoteState({ status: 'notEnabled', quote: null });
+          return;
+        }
+        if (stale()) return;
         // Golden rule, client side: ask the server first what this person may order from here, so the
         // refusal is shown as such (never as a "check your connection" error). A failed check is not a
         // verdict: we go on and the quote (which applies the same gate) decides.
@@ -639,6 +647,12 @@ export default function CheckoutScreen() {
 
       if (!result.ok) {
         if (result.code === 'Canceled') return; // user closed the sheet — not an error
+        if (result.code === 'PaymentsDisabled') {
+          // 503 PAYMENTS_DISABLED: nothing was created in Stripe; same notice as a venue without payments, Pay stays disabled.
+          attemptRef.current = null;
+          setQuoteState({ status: 'notEnabled', quote: null });
+          return;
+        }
         if (result.code === 'VenueClosed') {
           // 409 venue_closed: nothing was created in Stripe; show the closed notice, never an error sheet.
           attemptRef.current = null;

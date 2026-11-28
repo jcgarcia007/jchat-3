@@ -31,6 +31,8 @@ import { readVenueCoords } from './venueAccess';
 import { AppError, toUserMessage } from '../utils/errors';
 import { palette } from '../theme/tokens';
 import { isStripeTestKey } from '../utils/walletDiagnostic';
+import { PAYMENTS_DISABLED_CODE, isPaymentsDisabledError } from '../utils/paymentsSwitch';
+import { notePaymentsDisabled } from './platformPayments';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -131,6 +133,18 @@ interface SetupSheetParams {
  * global → el instanceof da false y el mensaje del servidor se pierde. Duck-typing.
  */
 async function readFunctionError(
+  error: unknown,
+): Promise<{ status: number | null; message: string; code?: string; breakdown?: QuoteBreakdown }> {
+  const read = await readFunctionErrorRaw(error);
+  // Lote H: the payments switch is off. The body is { error: 'PAYMENTS_DISABLED' } (HTTP 503): give it a stable code and remember it.
+  if (isPaymentsDisabledError(read)) {
+    notePaymentsDisabled();
+    return { ...read, code: PAYMENTS_DISABLED_CODE };
+  }
+  return read;
+}
+
+async function readFunctionErrorRaw(
   error: unknown,
 ): Promise<{ status: number | null; message: string; code?: string; breakdown?: QuoteBreakdown }> {
   const fallback =
@@ -406,6 +420,10 @@ export async function initAndPresentPaymentSheet(
       if (err.code === 'venue_closed') {
         return { ok: false, code: 'VenueClosed', message: toUserMessage(err) };
       }
+      // 503 PAYMENTS_DISABLED = in-app payments are off on the platform: nothing was created in Stripe; the checkout shows its "no in-app payments" notice.
+      if (err.code === PAYMENTS_DISABLED_CODE) {
+        return { ok: false, code: 'PaymentsDisabled', message: toUserMessage(new AppError(PAYMENTS_DISABLED_CODE)) };
+      }
       // 409 = el negocio no puede cobrar aún (gates de Connect); 4xx = validación.
       return {
         ok: false,
@@ -442,8 +460,9 @@ export async function saveCard(userId: string): Promise<SaveCardResult> {
     });
 
     if (error) {
-      const { status, message } = await readFunctionError(error);
+      const { status, message, code } = await readFunctionError(error);
       console.error('[stripe] create_setup_intent failed:', status, message);
+      if (code === PAYMENTS_DISABLED_CODE) return { ok: false, code: 'PaymentsDisabled', message: toUserMessage(new AppError(PAYMENTS_DISABLED_CODE)) };
       return { ok: false, code: 'FunctionError', message: toUserMessage(new AppError('CARD_SAVE_FAILED')) };
     }
 
@@ -523,6 +542,7 @@ export async function holdGiftPayment(giftOfferId: string): Promise<StripeResult
     if (error) {
       const { status, message, code } = await readFunctionError(error);
       console.error('[stripe] gift_hold failed:', status, code, message);
+      if (code === PAYMENTS_DISABLED_CODE) return { ok: false, code: 'PaymentsDisabled', message: toUserMessage(new AppError(PAYMENTS_DISABLED_CODE)) };
       return { ok: false, code: code ?? 'ServerError', message };
     }
     if (!data?.clientSecret) return { ok: false, code: 'ServerError', message: toUserMessage(new AppError('PAYMENT_FAILED')) };

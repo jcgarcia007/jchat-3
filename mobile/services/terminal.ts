@@ -15,6 +15,8 @@
  */
 
 import { supabase, isSupabaseConfigured } from './supabase';
+import { PAYMENTS_DISABLED_CODE, isPaymentsDisabledError } from '../utils/paymentsSwitch';
+import { notePaymentsDisabled } from './platformPayments';
 
 // ─── Result types ─────────────────────────────────────────────────────────────
 
@@ -40,13 +42,13 @@ export type TerminalErrorReason =
 
 export type CreatePaymentIntentResult =
   | { ok: true; clientSecret: string; paymentIntentId: string }
-  | { ok: false; reason: TerminalErrorReason; message?: string };
+  | { ok: false; reason: TerminalErrorReason; message?: string; code?: string };
 
 export type MarkPaidResult =
   | { ok: true }
   /** pi.status !== 'succeeded' — piStatus is the raw Stripe status. */
   | { ok: false; reason: 'not_succeeded'; piStatus?: string }
-  | { ok: false; reason: TerminalErrorReason; message?: string };
+  | { ok: false; reason: TerminalErrorReason; message?: string; code?: string };
 
 /**
  * Result of createTabPaymentIntent.
@@ -69,13 +71,13 @@ export type CreateTabPaymentIntentResult =
       /** @deprecated use totalCents — kept for backwards compat */
       amountCents: number;
     }
-  | { ok: false; reason: TerminalErrorReason; message?: string };
+  | { ok: false; reason: TerminalErrorReason; message?: string; code?: string };
 
 export type MarkTabPaidResult =
   | { ok: true; tabClosed: boolean; receiptCode?: string }
   /** pi.status !== 'succeeded' — piStatus is the raw Stripe status. */
   | { ok: false; reason: 'not_succeeded'; piStatus?: string }
-  | { ok: false; reason: TerminalErrorReason; message?: string };
+  | { ok: false; reason: TerminalErrorReason; message?: string; code?: string };
 
 // ─── Internal error helpers ───────────────────────────────────────────────────
 
@@ -134,6 +136,16 @@ async function readEfError(
   return { httpStatus, message: fallback };
 }
 
+/**
+ * Lote H: while the platform's payments switch is off the function answers 503 { error: 'PAYMENTS_DISABLED' }. The result then carries
+ * code 'PAYMENTS_DISABLED', which toUserMessage() turns into the "no in-app payments" notice (errors:app.PAYMENTS_DISABLED), never the raw text.
+ */
+function disabledCode(message: string): { code?: string } {
+  if (!isPaymentsDisabledError(message)) return {};
+  notePaymentsDisabled();
+  return { code: PAYMENTS_DISABLED_CODE };
+}
+
 /** Map HTTP status + message to a TerminalErrorReason. */
 function mapReason(httpStatus: number | null, message: string): TerminalErrorReason {
   if (httpStatus === 403) return 'no_access';
@@ -160,7 +172,7 @@ function mapReason(httpStatus: number | null, message: string): TerminalErrorRea
  */
 export type GetOrCreateLocationResult =
   | { ok: true; locationId: string }
-  | { ok: false; reason: TerminalErrorReason; message?: string };
+  | { ok: false; reason: TerminalErrorReason; message?: string; code?: string };
 
 export async function getOrCreateTerminalLocation(
   businessId: string,
@@ -175,7 +187,7 @@ export async function getOrCreateTerminalLocation(
 
   if (error) {
     const { httpStatus, message } = await readEfError(error);
-    return { ok: false, reason: mapReason(httpStatus, message), message };
+    return { ok: false, reason: mapReason(httpStatus, message), message, ...disabledCode(message) };
   }
 
   if (!data?.location_id) {
@@ -244,7 +256,7 @@ export async function createPaymentIntent(
 
   if (error) {
     const { httpStatus, message } = await readEfError(error);
-    return { ok: false, reason: mapReason(httpStatus, message), message };
+    return { ok: false, reason: mapReason(httpStatus, message), message, ...disabledCode(message) };
   }
 
   if (!data?.client_secret || !data?.payment_intent_id) {
@@ -283,7 +295,7 @@ export async function markPaid(orderId: string): Promise<MarkPaidResult> {
 
   if (error) {
     const { httpStatus, message } = await readEfError(error);
-    return { ok: false, reason: mapReason(httpStatus, message), message };
+    return { ok: false, reason: mapReason(httpStatus, message), message, ...disabledCode(message) };
   }
 
   if (data?.ok === true) return { ok: true };
@@ -316,7 +328,7 @@ export type ChargeSplitCheckResult =
       /** @deprecated use totalCents */
       amountCents: number;
     }
-  | { ok: false; reason: TerminalErrorReason; message?: string };
+  | { ok: false; reason: TerminalErrorReason; message?: string; code?: string };
 
 /**
  * Create a Stripe PaymentIntent for a single split-check row (pos_payments).
@@ -355,7 +367,7 @@ export async function chargeSplitCheck(
     // 409 from this action means the payment row is not in 'pending' status
     // (already charged or cancelled) — distinct from 'already_paid'.
     if (httpStatus === 409) return { ok: false, reason: 'not_pending', message };
-    return { ok: false, reason: mapReason(httpStatus, message), message };
+    return { ok: false, reason: mapReason(httpStatus, message), message, ...disabledCode(message) };
   }
 
   if (!data?.client_secret || !data?.payment_intent_id || data?.total_cents == null) {
@@ -425,7 +437,7 @@ export async function createTabPaymentIntent(
     // 409 from this action means "nothing to charge" (tab total is zero),
     // not "already paid" — override mapReason's default for 409.
     if (httpStatus === 409) return { ok: false, reason: 'empty_tab', message };
-    return { ok: false, reason: mapReason(httpStatus, message), message };
+    return { ok: false, reason: mapReason(httpStatus, message), message, ...disabledCode(message) };
   }
 
   if (!data?.client_secret || !data?.payment_intent_id || data?.total_cents == null) {
@@ -473,7 +485,7 @@ export async function markTabPaid(paymentId: string): Promise<MarkTabPaidResult>
 
   if (error) {
     const { httpStatus, message } = await readEfError(error);
-    return { ok: false, reason: mapReason(httpStatus, message), message };
+    return { ok: false, reason: mapReason(httpStatus, message), message, ...disabledCode(message) };
   }
 
   if (data?.ok === true) {
