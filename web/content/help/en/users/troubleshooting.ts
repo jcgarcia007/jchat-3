@@ -76,7 +76,7 @@ const chapter: HelpChapter = {
       title: 'How to contact us',
       blocks: [
         { type: 'p', text: `Write to [soporte@jchat.cloud](mailto:soporte@jchat.cloud). Include the email on your account and, for an order, the order number. You can also use [Contact](/contact) or the [Help & Support](/support) page.` },
-        { type: 'p', text: `If you want to report someone, see [Safety](/help/users/safety).` },
+        { type: 'p', text: `If you want to report someone, see [Safety](/help/users/safety). We review content reports within 24 hours.` },
       ],
     },
   ],

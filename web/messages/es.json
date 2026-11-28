@@ -3565,6 +3565,7 @@
   "tabCodeCaptchaFailed": "Error de verificación. Inténtalo de nuevo.",
   "checkoutChoiceTitle": "¿Cómo quieres pagar?",
   "checkoutChoicePayNow": "Pagar ahora",
+  "paymentsDisabledNotice": "Este local todavía no acepta pagos en la app. Puedes pedir en el mostrador.",
   "checkoutChoiceAddToTab": "Agregar a la cuenta de la mesa",
   "checkoutChoiceSendToTab": "Enviar a la cuenta",
   "checkoutChoiceHaveCode": "¿Tienes el código de tu mesa?",
@@ -3896,7 +3897,7 @@
       },
       "safety": {
         "title": "Seguridad y normas de la comunidad — JChat",
-        "description": "Nuestras normas, estándares de seguridad infantil, cómo reportar un problema y nuestro compromiso de respuesta en 1–2 días hábiles."
+        "description": "Nuestras normas, estándares de seguridad infantil, cómo reportar un problema y nuestro compromiso de revisar los reportes de contenido en 24 horas."
       },
       "contact": {
         "title": "Contacto — JChat",
