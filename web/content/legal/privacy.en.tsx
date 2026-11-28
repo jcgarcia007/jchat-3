@@ -12,12 +12,11 @@ export function PrivacyEN() {
         Privacy Policy
       </h1>
       <p style={{ color: "var(--gray-500)", fontSize: "14px", marginTop: "0", marginBottom: "32px" }}>
-        Last updated: November 8, 2026
+        Last updated: November 28, 2026
       </p>
 
       <p style={P}>
-        JChat is operated by <strong>Otunity Labs LLC</strong> ("Otunity Labs", "we", "us"), 6000 Palm Trace
-        Landings Dr APT 312, Davie, FL 33314, United States. This policy explains what information we collect
+        JChat is operated by <strong>Otunity Labs LLC</strong> ("Otunity Labs", "we", "us"), Florida, United States. This policy explains what information we collect
         when you use the JChat mobile app, the JChat website (jchat.cloud), the business dashboard (including
         dashboard.tabpos.cloud) and related services (together, the "Service"), how we use it, and the choices
         you have.
@@ -236,7 +235,7 @@ export function PrivacyEN() {
 
       <h2 id="contact" style={H2}>14. Contact</h2>
       <p style={P}>
-        Otunity Labs LLC · 6000 Palm Trace Landings Dr APT 312, Davie, FL 33314, USA ·{" "}
+        Otunity Labs LLC · Florida, USA ·{" "}
         <a href="mailto:soporte@jchat.cloud" style={LINK}>soporte@jchat.cloud</a>
       </p>
     </>

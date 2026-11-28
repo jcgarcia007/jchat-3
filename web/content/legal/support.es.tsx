@@ -11,7 +11,7 @@ export function SupportES() {
         Ayuda y soporte
       </h1>
       <p style={{ color: "var(--gray-500)", fontSize: "14px", marginTop: "0", marginBottom: "32px" }}>
-        Última actualización: 7 de noviembre de 2026
+        Última actualización: 28 de noviembre de 2026
       </p>
 
       <p style={P}>
@@ -106,7 +106,7 @@ export function SupportES() {
         <a href="/terms" style={LINK}>Términos de servicio</a>
       </p>
       <p style={{ ...P, color: "var(--gray-500)", fontSize: "13px" }}>
-        Otunity Labs LLC · Davie, Florida, EE. UU.
+        Otunity Labs LLC · Florida, EE. UU.
       </p>
     </>
   );
