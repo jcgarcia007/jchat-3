@@ -46,6 +46,7 @@
 // ── Imports ───────────────────────────────────────────────────────────────────
 
 import Stripe from "npm:stripe@16.2.0";
+import { paymentsGate, type FlagsReader } from "../_shared/paymentsSwitch.ts";
 import {
   createClient,
   type SupabaseClient,
@@ -1330,6 +1331,9 @@ async function handleRemoveReader(
 
 // ── Main handler ──────────────────────────────────────────────────────────────
 
+/** Terminal actions that create a Stripe PaymentIntent. */
+const TERMINAL_CHARGE_ACTIONS = new Set(["create_payment_intent", "create_tab_payment_intent", "charge_split_check"]);
+
 Deno.serve(async (req: Request): Promise<Response> => {
   // CORS preflight — required before any cross-origin POST
   if (req.method === "OPTIONS") {
@@ -1360,6 +1364,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const { authUserId, userClient } = authResult;
 
   console.log(`[terminal] action="${action}" user=${authUserId}`);
+
+  // Lote H / A8: payments switch. Only the actions that create a PaymentIntent are blocked. connection_token,
+  // location, mark_paid / mark_tab_paid (they only verify an existing PI) and reader management never charge.
+  if (action !== null && TERMINAL_CHARGE_ACTIONS.has(action)) {
+    const off = await paymentsGate(() => createAdminClient() as unknown as FlagsReader, CORS_HEADERS);
+    if (off) return off;
+  }
 
   try {
     switch (action) {

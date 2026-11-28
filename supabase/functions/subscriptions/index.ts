@@ -45,6 +45,7 @@
  */
 
 // ── Deno imports ──────────────────────────────────────────────────────────────
+import { safeReturnUrl } from "../_shared/returnUrl.ts";
 import Stripe from "npm:stripe@16.2.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.44.4";
 import { createAdminClient, getPublishableKey } from "../_shared/supabaseAdmin.ts";
@@ -216,12 +217,9 @@ async function handleCreateCheckout(
     typeof body.promo_code === "string" && body.promo_code.trim().length > 0
       ? body.promo_code.trim().toUpperCase()
       : null;
-  const successUrl = typeof body.success_url === "string"
-    ? body.success_url
-    : "https://jchat.cloud/dashboard/billing?checkout=success";
-  const cancelUrl = typeof body.cancel_url === "string"
-    ? body.cancel_url
-    : "https://jchat.cloud/dashboard/billing?checkout=cancel";
+  // Lote H / EDGE-3: only jchat.cloud (or local dev) origins; anything else uses the default.
+  const successUrl = safeReturnUrl(body.success_url, "https://jchat.cloud/dashboard/billing?checkout=success");
+  const cancelUrl = safeReturnUrl(body.cancel_url, "https://jchat.cloud/dashboard/billing?checkout=cancel");
 
   if (!planId) return errorResponse("plan is required");
   const plan = PLANS[planId as PlanId];
@@ -401,9 +399,7 @@ async function handleCreatePortalSession(
   body: Record<string, unknown>,
   authUserId: string,
 ): Promise<Response> {
-  const returnUrl = typeof body.return_url === "string"
-    ? body.return_url
-    : "https://jchat.cloud/dashboard/billing";
+  const returnUrl = safeReturnUrl(body.return_url, "https://jchat.cloud/dashboard/billing");
 
   const db = getAdminClient();
   const { data: userRow, error: userErr } = await db

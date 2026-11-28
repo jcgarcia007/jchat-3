@@ -26,6 +26,7 @@
 
 import { createAdminClient } from "../_shared/supabaseAdmin.ts";
 import Stripe from "npm:stripe@16.2.0";
+import { paymentsGate, type FlagsReader } from "../_shared/paymentsSwitch.ts";
 import { priceLinesFromDb } from "../_shared/pricing.ts";
 import { businessChargeGate, buildConnectPiParams } from "../_shared/connect.ts";
 import {
@@ -1597,7 +1598,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     case "add_order_no_code": return handleAddOrderNoCode(body, req);  // F4
     case "order_status":      return handleOrderStatus(body);           // F4
     case "summary":           return handleSummary(body);               // F5
-    case "create_payment":    return handleCreatePayment(body);         // F5
+    case "create_payment": {                                            // F5
+      // Lote H / A8: payments switch. Only the charge creation is blocked; confirm_payment / cancel_payment
+      // only read or cancel an existing PaymentIntent and must keep working for a payment started before the switch.
+      const off = await paymentsGate(() => getAdminClient() as unknown as FlagsReader, CORS_HEADERS);
+      if (off) return off;
+      return handleCreatePayment(body);
+    }
     case "confirm_payment":   return handleConfirmPayment(body);        // F5
     case "cancel_payment":    return handleCancelPayment(body);         // F5
     case "request_service":   return handleRequestService(body, req);   // golden rule: guest waiter call
