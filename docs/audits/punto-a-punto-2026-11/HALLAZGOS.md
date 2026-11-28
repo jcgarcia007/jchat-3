@@ -245,3 +245,20 @@ Dev builds de `DEV_BUILDS.md`, Metro sirviendo `fix/l2-restos` (puerto 8082). Ca
 | «Vista en vivo» y «nuevo» en español en el panel en inglés | Corregido | `tsc`, paridad ES = EN; sin ver en pantalla. La búsqueda de cadenas en español escritas a mano en `web/app/dashboard` no encontró más texto visible (las tablas de plantillas del editor de menú son solo respaldo) |
 | Capturas del manual: ancho en escritorio | Corregido | Playwright: 272 px a 320 px de ancho, 340 px en escritorio, columna para las del panel, sin desborde |
 | Capturas de `getting-started` | Parcial | Bienvenida, registro (paso 1), registro con Apple/Google e inicio de sesión, en ES y EN (iPhone 17). **No hechas:** el paso de edad (exige escribir una contraseña, prohibido) y los avisos de permisos (se piden con sesión iniciada) |
+
+## Lote H — revisión de seguridad (28-nov) y su estado (`release/lote-h` @ `de348567`)
+Detalle y pruebas en `docs/handoff/historial/2026-11-28_lote-h-seguridad-pagos-apagados.md`. Nada aplicado ni desplegado todavía (279 y 7 funciones).
+
+| ID | Qué | Estado |
+|---|---|---|
+| DB-1 | Buckets públicos listables (`post-media`…) | Corregido en 279 (A3) |
+| DB-2 | `reports` con INSERT directo (status, priority, snapshot) | Corregido en 279 (A4) |
+| DB-5 | `anon` lee las 71 columnas de `businesses` y `menu_items` no publicados | Corregido en 279 (A2, A5) |
+| DB-6 | Alta de `businesses` con `is_verified`, `stripe_*`, afiliado | Corregido en 279 (A1) |
+| MOB-2 | `media_url` externa en DM y sala sin moderar | Corregido (279 + `moderate-dm-photo` + app) |
+| MOB-1 | Canales de presencia públicos | **Aplazado**: diseño y borrador SQL listos; exige `private:true` en todos los canales y forzar actualización antes de apagar «Allow public access» |
+| WEB-1 | `isSafeRedirectPath` dejaba pasar `/\t/dominio` | Corregido (`web/lib/redirect.ts` + pruebas) |
+| EDGE-3 | `subscriptions` con `success_url/cancel_url/return_url` del cliente | Corregido |
+| EDGE-1, EDGE-2, EDGE-4…14, DB-3, DB-4, DB-7…15, MOB-3…17, WEB-2…8, SUP-2…10 | Resto del informe parcial del 28-nov | Aplazado, sin cambios en el Lote H |
+| H-092…H-107 | Pagos anónimos | Ya conocidos; los cobros quedan apagados por el interruptor `platform_flags` (A8) mientras no se encienda |
+| S-01…S-04, S-06, H-108 | Endurecimiento de BD | Ya aplicados en 276 (confirmado por Juan) |
