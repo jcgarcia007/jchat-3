@@ -14,7 +14,7 @@ export function ContactEN() {
       <p style={DATE}>Last updated: November 7, 2026</p>
 
       <h2 style={H2}>Safety and abuse reports</h2>
-      <p style={P}><a href="mailto:safety@jchat.cloud" style={LINK}>safety@jchat.cloud</a> — we review every report within 1–2 business days. See <a href="/safety" style={LINK}>Safety &amp; Community Standards</a>.</p>
+      <p style={P}><a href="mailto:safety@jchat.cloud" style={LINK}>safety@jchat.cloud</a> — we review every content report within 24 hours. See <a href="/safety" style={LINK}>Safety &amp; Community Standards</a>.</p>
 
       <h2 style={H2}>Help with your account, orders or payments</h2>
       <p style={P}><a href="mailto:soporte@jchat.cloud" style={LINK}>soporte@jchat.cloud</a> — we answer within 1–2 business days. Include the email on your account and, for orders, the order number. More answers in <a href="/support" style={LINK}>Help &amp; Support</a>.</p>

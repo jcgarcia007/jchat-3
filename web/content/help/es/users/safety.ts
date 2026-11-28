@@ -47,7 +47,7 @@ const chapter: HelpChapter = {
           ],
         },
         { type: 'note', kind: 'important', text: `Si alguien está en peligro inmediato, llama al 911. No esperes a que se revise un reporte.` },
-        { type: 'p', text: `No puedes reportar tu propio contenido, y hay un límite de reportes por día: si lo alcanzas, la app te avisa y puedes intentarlo mañana. Después de enviar un reporte, la app te responde que lo revisamos en 1–2 días hábiles.` },
+        { type: 'p', text: `No puedes reportar tu propio contenido, y hay un límite de reportes por día: si lo alcanzas, la app te avisa y puedes intentarlo mañana. Después de enviar un reporte, la app te responde que lo revisamos en 24 horas.` },
       ],
     },
     {

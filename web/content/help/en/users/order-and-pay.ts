@@ -102,7 +102,7 @@ const chapter: HelpChapter = {
         {
           type: 'note',
           kind: 'important',
-          text: 'Some venues do not take payments in the app yet: you will see **This venue doesn\'t accept in-app payments yet. You can order at the counter.** If you are outside the venue, the app tells you that you need to be there to order; tap **Allow location / Retry**, or **Order for pick-up** if the venue allows it.',
+          text: 'For now venues take payment at the counter: the app does not charge orders yet. When you try to pay you will see **This venue doesn\'t accept in-app payments yet. You can order at the counter.** If you are outside the venue, the app tells you that you need to be there to order; tap **Allow location / Retry**, or **Order for pick-up** if the venue allows it.',
         },
       ],
     },

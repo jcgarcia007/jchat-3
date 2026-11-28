@@ -3565,6 +3565,7 @@
   "tabCodeCaptchaFailed": "Verification error. Please try again.",
   "checkoutChoiceTitle": "How would you like to pay?",
   "checkoutChoicePayNow": "Pay now",
+  "paymentsDisabledNotice": "This venue doesn't accept in-app payments yet. You can order at the counter.",
   "checkoutChoiceAddToTab": "Add to table tab",
   "checkoutChoiceSendToTab": "Send to tab",
   "checkoutChoiceHaveCode": "Do you have your table code?",
@@ -3896,7 +3897,7 @@
       },
       "safety": {
         "title": "Safety & Community Standards — JChat",
-        "description": "Our rules, child safety standards, how to report a problem and our 1–2 business day response commitment."
+        "description": "Our rules, child safety standards, how to report a problem and our commitment to review content reports within 24 hours."
       },
       "contact": {
         "title": "Contact — JChat",

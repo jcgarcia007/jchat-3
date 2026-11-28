@@ -14,6 +14,7 @@ import { resolveParentOrigin } from "@/lib/embedOrigins";
 import { buildOrderPlacedMessage, type OrderPlacedInfo } from "@/lib/embedOrderMessage";
 import { parseTableContextMessage, readyMessage } from "@/lib/embedTableContext";
 import { CheckoutStep } from "./CheckoutStep";
+import { isPaymentsDisabledCode, markPaymentsDisabled } from "@/lib/paymentsEnabled";
 import { supabase } from "@/lib/supabase";
 import { TABLE_CONTEXT_KEY } from "@/components/c/TicketDoor";
 import {
@@ -2539,6 +2540,12 @@ export default function MenuPageClient({
               setStep("stripeQr");
             } catch (err: unknown) {
               const e = err as { code?: string; message?: string };
+              if (isPaymentsDisabledCode(e.code)) {
+                markPaymentsDisabled();
+                alert(t("paymentsDisabledNotice"));
+                setStep("tabBalance");
+                return;
+              }
               // EF already returns human-readable messages for METHOD_LOCKED and other errors
               alert(e.message ?? t("createPaymentError"));
             }

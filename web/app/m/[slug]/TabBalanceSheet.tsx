@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { usePaymentsEnabled } from "@/lib/usePaymentsEnabled";
 import type { TabSummary } from "./TabBalanceFab";
 import { guestTab } from "@/lib/guestTabSession";
 
@@ -36,6 +37,7 @@ export default function TabBalanceSheet({
   onClose,
 }: TabBalanceSheetProps) {
   const t      = useTranslations();
+  const paymentsOff = usePaymentsEnabled() === false;
   const accent = palette.accent ?? "#5C7CFA";
 
   // Robustez: re-consultar el resumen al montar para asegurarnos de que
@@ -161,14 +163,21 @@ export default function TabBalanceSheet({
         )}
 
         {/* Pay button */}
+        {can_pay && balance.due_cents > 0 && paymentsOff && (
+          <p role="status" style={{ textAlign: "center", fontSize: 14, lineHeight: 1.4, opacity: 0.8, margin: "0 0 12px" }}>
+            {t("paymentsDisabledNotice")}
+          </p>
+        )}
         {can_pay && balance.due_cents > 0 && (
           <button
             onClick={onPay}
+            disabled={paymentsOff}
             style={{
               width: "100%", padding: "14px 0",
               background: accent, color: "#fff",
               border: "none", borderRadius: 12,
-              fontSize: 16, fontWeight: 700, cursor: "pointer",
+              fontSize: 16, fontWeight: 700,
+              cursor: paymentsOff ? "not-allowed" : "pointer", opacity: paymentsOff ? 0.45 : 1,
             }}
           >
             {t("tabBalance.payButton", { amount: fmtCents(balance.due_cents, locale) })}

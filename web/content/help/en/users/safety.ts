@@ -47,7 +47,7 @@ const chapter: HelpChapter = {
           ],
         },
         { type: 'note', kind: 'important', text: `If someone is in immediate danger, call 911. Don't wait for a report to be reviewed.` },
-        { type: 'p', text: `You can't report your own content, and there is a daily limit on reports: if you reach it, the app tells you and you can try again tomorrow. After you send a report, the app tells you we will review it in 1–2 business days.` },
+        { type: 'p', text: `You can't report your own content, and there is a daily limit on reports: if you reach it, the app tells you and you can try again tomorrow. After you send a report, the app tells you we will review it within 24 hours.` },
       ],
     },
     {

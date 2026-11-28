@@ -10,6 +10,7 @@
  */
 
 import { useTranslations } from "next-intl";
+import { usePaymentsEnabled } from "@/lib/usePaymentsEnabled";
 
 interface CheckoutChoiceSheetProps {
   posPaymentMode:  "stripe" | "external";
@@ -34,6 +35,8 @@ export default function CheckoutChoiceSheet({
 }: CheckoutChoiceSheetProps) {
   const t      = useTranslations();
   const accent = palette.accent ?? "#5C7CFA";
+  // Pagos apagados en la plataforma: aviso y botón «Pagar ahora» desactivado (el servidor también lo rechaza).
+  const paymentsOff = usePaymentsEnabled() === false;
 
   return (
     <div
@@ -54,15 +57,23 @@ export default function CheckoutChoiceSheet({
           {t("checkoutChoiceTitle")}
         </h2>
 
+        {paymentsOff && (
+          <p role="status" style={{ margin: "0 0 16px", fontSize: 14, lineHeight: 1.4, opacity: 0.8 }}>
+            {t("paymentsDisabledNotice")}
+          </p>
+        )}
+
         {posPaymentMode === "stripe" && (
           <>
             {/* Pagar ahora — flujo Stripe existente */}
             <button
               onClick={onPayNow}
+              disabled={paymentsOff}
               style={{
                 width: "100%", padding: "14px 0", marginBottom: 12,
                 background: accent, color: "#fff",
-                border: "none", borderRadius: 10, fontSize: 16, fontWeight: 700, cursor: "pointer",
+                border: "none", borderRadius: 10, fontSize: 16, fontWeight: 700,
+                cursor: paymentsOff ? "not-allowed" : "pointer", opacity: paymentsOff ? 0.45 : 1,
               }}
             >
               {t("checkoutChoicePayNow")}
@@ -149,10 +160,12 @@ export default function CheckoutChoiceSheet({
               <>
                 <button
                   onClick={onPayNow}
+                  disabled={paymentsOff}
                   style={{
                     width: "100%", padding: "14px 0", marginBottom: 12,
                     background: accent, color: "#fff",
-                    border: "none", borderRadius: 10, fontSize: 16, fontWeight: 700, cursor: "pointer",
+                    border: "none", borderRadius: 10, fontSize: 16, fontWeight: 700,
+                    cursor: paymentsOff ? "not-allowed" : "pointer", opacity: paymentsOff ? 0.45 : 1,
                   }}
                 >
                   {t("checkoutChoicePayNow")}

@@ -102,7 +102,7 @@ const chapter: HelpChapter = {
         {
           type: 'note',
           kind: 'important',
-          text: 'Algunos locales todavía no cobran en la app: verás **Este local todavía no acepta pagos en la app. Puedes pedir en el mostrador.** Si estás fuera del local, la app te dice que necesitas estar en él para pedir; toca **Permitir ubicación / Reintentar**, o **Pedir para recoger** si el local lo permite.',
+          text: 'Por ahora los locales cobran en el mostrador: la app todavía no cobra los pedidos. Cuando intentes pagar verás **Este local todavía no acepta pagos en la app. Puedes pedir en el mostrador.** Si estás fuera del local, la app te dice que necesitas estar en él para pedir; toca **Permitir ubicación / Reintentar**, o **Pedir para recoger** si el local lo permite.',
         },
       ],
     },

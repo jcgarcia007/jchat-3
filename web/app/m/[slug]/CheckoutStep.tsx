@@ -29,6 +29,7 @@ import { decideCheckoutPath } from "@/lib/embedCheckoutPath";
 import { buildOrderOptions } from "@/lib/orderOptions";
 import { readFunctionError } from "@/lib/functionError";
 import { readFunctionErrorCode, venueErrorKey } from "@/lib/venueLocation";
+import { fetchPaymentsEnabled, isPaymentsDisabledCode, markPaymentsDisabled } from "@/lib/paymentsEnabled";
 import { formatCents } from "@/lib/currency";
 import InvisibleCaptcha, { type InvisibleCaptchaHandle } from "@/components/InvisibleCaptcha";
 import type { MenuItemOption, ModifierChoice } from "./page";
@@ -114,6 +115,7 @@ export function CheckoutStep({
 }) {
   const t = useTranslations("checkout");
   const tv = useTranslations("venue");
+  const tRoot = useTranslations();
   const pathname = usePathname();
   const [phase, setPhase] = useState<Phase>("checking");
   const [paidStatus, setPaidStatus] = useState<PaidStatus>("succeeded");
@@ -130,6 +132,8 @@ export function CheckoutStep({
   const [error, setError] = useState<string>("");
   // Golden rule refusal (outside_venue / pickup_disabled): shown as such, never as a failed payment.
   const [venueRefused, setVenueRefused] = useState(false);
+  // Pagos apagados en la plataforma (RPC platform_payments_enabled o función con PAYMENTS_DISABLED): aviso, sin Stripe.
+  const [paymentsOff, setPaymentsOff] = useState(false);
   const [intent, setIntent] = useState<IntentResult | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
   // Name the order is served under — from the pickup screen (presetName). May be
@@ -193,6 +197,11 @@ export function CheckoutStep({
 
     if (fnErr) {
       const venueCode = await readFunctionErrorCode(fnErr);
+      if (isPaymentsDisabledCode(venueCode)) {
+        markPaymentsDisabled();
+        setPaymentsOff(true);
+        return;
+      }
       const venueKey = venueErrorKey(venueCode);
       if (venueKey) {
         onVenueError?.(venueCode as string);
@@ -268,6 +277,11 @@ export function CheckoutStep({
 
     if (fnErr) {
       const venueCode = await readFunctionErrorCode(fnErr);
+      if (isPaymentsDisabledCode(venueCode)) {
+        markPaymentsDisabled();
+        setPaymentsOff(true);
+        return;
+      }
       const venueKey = venueErrorKey(venueCode);
       if (venueKey) {
         onVenueError?.(venueCode as string);
@@ -309,6 +323,12 @@ export function CheckoutStep({
       setPhase("error");
       return;
     }
+    // Fallo cerrado: si la plataforma dice que los pagos están apagados no se crea nada en Stripe.
+    // Si la lectura falla (null) no se bloquea: el servidor responde PAYMENTS_DISABLED si hace falta.
+    if ((await fetchPaymentsEnabled(true)) === false) {
+      setPaymentsOff(true);
+      return;
+    }
     // Embedded: guest, without even asking who the cookie belongs to (getUser would send its token to the server).
     // Otherwise getUser (not getSession) — verifies the token with the server.
     const hasSession = guestOnly ? false : !!(await supabase.auth.getUser()).data.user;
@@ -341,9 +361,23 @@ export function CheckoutStep({
         <span style={{ width: 60 }} />
       </div>
 
-      {(phase === "checking" || phase === "creating") && <Muted>{t("preparingPayment")}</Muted>}
+      {paymentsOff && (
+        <div role="status" style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 12 }}>
+          <Muted>{tRoot("paymentsDisabledNotice")}</Muted>
+          <button
+            type="button"
+            disabled
+            style={{ ...primaryBtn, opacity: 0.45, cursor: "not-allowed" }}
+          >
+            {tRoot("checkoutChoicePayNow")}
+          </button>
+          <button type="button" onClick={onBack} style={linkBtn}>{t("backToOrder")}</button>
+        </div>
+      )}
 
-      {phase === "pay" && intent && stripePromise && (
+      {!paymentsOff && (phase === "checking" || phase === "creating") && <Muted>{t("preparingPayment")}</Muted>}
+
+      {!paymentsOff && phase === "pay" && intent && stripePromise && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {/* Estimated total — the definitive amount is the one on the receipt,
               computed server-side. Marked as estimated so nothing here is trusted. */}
@@ -439,7 +473,7 @@ export function CheckoutStep({
         </div>
       )}
 
-      {phase === "error" && venueRefused && (
+      {!paymentsOff && phase === "error" && venueRefused && (
         <div role="alert" style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ fontSize: 16, fontWeight: 700 }}>{tv("orderNeedsVenue", { business: business.name })}</div>
           <Muted>{error}</Muted>
@@ -458,7 +492,7 @@ export function CheckoutStep({
           <button type="button" onClick={onBack} style={linkBtn}>{t("backToOrder")}</button>
         </div>
       )}
-      {phase === "error" && !venueRefused && (
+      {!paymentsOff && phase === "error" && !venueRefused && (
         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: "#b91c1c" }}>{t("paymentFailedTitle")}</div>
           <Muted>{error || t("tryAgain")}</Muted>
