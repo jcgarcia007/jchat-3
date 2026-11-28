@@ -95,10 +95,10 @@ test('11: the owner alert no longer says "close or transfer it"', () => {
   assert.match(read('screens/settings/SettingsScreen.tsx'), /alerts\.deleteOwnerMessage', \{ contact: ACCOUNT_SUPPORT_EMAIL \}/);
 });
 
-test('12: a single answer deadline, 1-2 business days, and no "24 h" review promise', () => {
-  assert.match(get(json('es', 'common'), 'report.successMessage'), /1–2 días hábiles/);
-  assert.match(get(json('en', 'common'), 'report.successMessage'), /1–2 business days/);
+test('12: Lote H: a content report promises review within 24 h (Apple 1.2); general support keeps 1-2 business days', () => {
+  assert.equal(get(json('es', 'common'), 'report.successMessage'), 'Gracias. Lo revisaremos en menos de 24 horas.');
+  assert.equal(get(json('en', 'common'), 'report.successMessage'), "Thanks. We'll review it within 24 hours.");
   for (const lang of LANGS) {
-    assert.doesNotMatch(get(json(lang, 'common'), 'report.successMessage'), /24/);
+    assert.doesNotMatch(get(json(lang, 'common'), 'report.successMessage'), /1[–-]2/);
   }
 });
