@@ -196,6 +196,20 @@ const config: ExpoConfig = {
       },
     ],
     'expo-image',
+    // Native launch screen: dark #000010 (the colour the intro video starts from) on iOS and Android, light and dark
+    // mode, so there is no white flash between the OS splash and the intro. The plugin only writes a valid iOS
+    // storyboard (background colour) and Android launch drawable when it has an image, so the (small, centred)
+    // app icon art is used; Android 12+ draws its own launch icon on this background anyway.
+    [
+      'expo-splash-screen',
+      {
+        backgroundColor: '#000010',
+        image: './assets/splash-icon.png',
+        imageWidth: 120,
+        resizeMode: 'contain',
+        dark: { backgroundColor: '#000010', image: './assets/splash-icon.png' },
+      },
+    ],
     [
       'expo-image-picker',
       {

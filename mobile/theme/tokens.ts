@@ -105,6 +105,8 @@ export const palette = {
 
   // 1.10 Brand art (Splash / Welcome / Onboarding): fixed artwork, not theme-driven
   brandArtBase: '#060810',
+  /** First frame of the intro video and the native launch screen: the background the intro starts from. */
+  brandArtIntro: '#000010',
   brandArtMid: '#0d1030',
   brandArtDeepA: '#080d1a',
   brandArtDeepB: '#0a0814',
