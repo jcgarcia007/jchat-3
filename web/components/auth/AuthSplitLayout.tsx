@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
-import { IconMessageCircle2, IconMapPin, IconReceipt2 } from "@tabler/icons-react";
+import { IconMapPin } from "@tabler/icons-react";
+import BrandMark from "@/components/brand/BrandMark";
 
 /**
  * Split-screen shell for auth pages.
@@ -156,9 +157,7 @@ export default function AuthSplitLayout({
               zIndex: 1,
             }}
           >
-            <span
-              className="auth-logo-icon"
-              style={{
+            <BrandMark size={44} tabposIconSize={24} tabposClassName="auth-logo-icon" tabposStyle={{
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -168,11 +167,7 @@ export default function AuthSplitLayout({
                 background: "linear-gradient(135deg, var(--land-peach), var(--land-peach-dark))",
                 boxShadow: "0 4px 18px rgb(var(--land-peach-dark-rgb) / .32)",
                 flexShrink: 0,
-              }}
-            >
-              <IconMessageCircle2 className="brand-jchat" size={24} color="var(--on-brand)" />
-              <IconReceipt2 className="brand-tabpos" size={24} />
-            </span>
+              }} />
             <span
               className="auth-logo-name"
               style={{

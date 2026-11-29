@@ -30,6 +30,7 @@ import {
   IconBrandApple,
   IconBuildingStore,
 } from "@tabler/icons-react";
+import BrandMark from "@/components/brand/BrandMark";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 
 // ── City marquee ─────────────────────────────────────────────────────────────
@@ -502,7 +503,8 @@ export default function LandingPage() {
           maxWidth:"1100px", margin:"0 auto", padding:"22px 24px",
           display:"flex", justifyContent:"space-between", alignItems:"center",
         }}>
-          <span className="sg" style={{ fontSize:"18px", fontWeight:800, color:"var(--land-text)", letterSpacing:"-.02em" }}>
+          <span className="sg" style={{ display:"inline-flex", alignItems:"center", gap:"10px", fontSize:"18px", fontWeight:800, color:"var(--land-text)", letterSpacing:"-.02em" }}>
+            <BrandMark size={30} />
             JChat
           </span>
           <div style={{ display:"flex", alignItems:"center", gap:"20px" }}>
@@ -835,7 +837,7 @@ export default function LandingPage() {
         {/* ── Footer ───────────────────────────────────────────────────────── */}
         <footer style={{ position:"relative", zIndex:2, maxWidth:"1100px", margin:"0 auto" }}>
           <div className="land-foot">
-            <span className="sg" style={{ fontWeight:800, color:"var(--land-text)", fontSize:"15px" }}>JChat</span>
+            <span className="sg" style={{ display:"inline-flex", alignItems:"center", gap:"8px", fontWeight:800, color:"var(--land-text)", fontSize:"15px" }}><BrandMark size={24} />JChat</span>
             <span>
               {t("footer.business")}{" "}
               <a href="/pricing" style={{ color:"var(--land-peach)", fontWeight:600, textDecoration:"none" }}>

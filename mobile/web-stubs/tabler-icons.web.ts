@@ -19,7 +19,6 @@ export { default as IconBell } from '@tabler/icons-react-native/IconBell';
 export { default as IconBellOff } from '@tabler/icons-react-native/IconBellOff';
 export { default as IconBellRinging } from '@tabler/icons-react-native/IconBellRinging';
 export { default as IconBluetoothConnected } from '@tabler/icons-react-native/IconBluetoothConnected';
-export { default as IconBrandPagekit } from '@tabler/icons-react-native/IconBrandPagekit';
 export { default as IconBriefcase } from '@tabler/icons-react-native/IconBriefcase';
 export { default as IconBuilding } from '@tabler/icons-react-native/IconBuilding';
 export { default as IconBuildingStore } from '@tabler/icons-react-native/IconBuildingStore';

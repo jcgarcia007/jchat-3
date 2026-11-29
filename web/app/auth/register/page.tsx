@@ -25,10 +25,9 @@ import {
   IconAlertCircle,
   IconLoader2,
   IconCircleCheckFilled,
-  IconMessageCircle2,
-  IconReceipt2,
   IconBrandGoogle,
 } from "@tabler/icons-react";
+import BrandMark from "@/components/brand/BrandMark";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { confirmAge, deleteMyAccount } from "@/lib/account";
 import { useTranslations } from "next-intl";
@@ -154,9 +153,7 @@ function CardHeader() {
   // Both brand marks rendered; styles/brands/tabpos.css picks one by data-brand.
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
-      <span
-        className="auth-brand-icon"
-        style={{
+      <BrandMark size={36} tabposIconSize={20} tabposClassName="auth-brand-icon" tabposStyle={{
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
@@ -165,11 +162,7 @@ function CardHeader() {
           borderRadius: 10,
           background: "var(--color-brand-fill)",
           color: "var(--on-brand)",
-        }}
-      >
-        <IconMessageCircle2 className="brand-jchat" size={20} />
-        <IconReceipt2 className="brand-tabpos" size={20} />
-      </span>
+        }} />
       <div>
         <div className="auth-brand-name" style={{ fontSize: 16, fontWeight: 700 }}>
           <span className="brand-jchat">JChat</span>

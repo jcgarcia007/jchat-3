@@ -21,10 +21,9 @@ import {
   IconBuildingStore,
   IconDeviceMobile,
   IconArrowRight,
-  IconMessageCircle2,
-  IconReceipt2,
   IconBrandAppstore,
 } from "@tabler/icons-react";
+import BrandMark from "@/components/brand/BrandMark";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { APP_STORES_LIVE, DOWNLOAD_PATH } from "@/lib/appLinks";
 import { BUSINESS_PLANS_HREF } from "@/lib/plans";
@@ -218,8 +217,7 @@ export default function WelcomePage() {
           style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 22 }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span
-              style={{
+            <BrandMark size={32} tabposIconSize={18} tabposStyle={{
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -228,11 +226,7 @@ export default function WelcomePage() {
                 borderRadius: 10,
                 background: "linear-gradient(135deg, var(--land-peach), var(--land-peach-dark))",
                 color: "var(--on-brand)",
-              }}
-            >
-              <IconMessageCircle2 className="brand-jchat" size={18} aria-hidden />
-              <IconReceipt2 className="brand-tabpos" size={18} aria-hidden />
-            </span>
+              }} />
             <span style={{ fontSize: 17, fontWeight: 800, letterSpacing: "-.02em" }}>
               <span className="brand-jchat">JChat</span>
               <span className="brand-tabpos">Tab POS</span>

@@ -20,9 +20,8 @@ import {
   IconBrandGoogle,
   IconAlertCircle,
   IconLoader2,
-  IconMessageCircle2,
-  IconReceipt2,
 } from "@tabler/icons-react";
+import BrandMark from "@/components/brand/BrandMark";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import AuthSplitLayout from "@/components/auth/AuthSplitLayout";
@@ -146,9 +145,7 @@ function LoginForm() {
     >
       {/* Brand — both marks rendered; styles/brands/tabpos.css picks one by data-brand */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
-        <span
-          className="auth-brand-icon"
-          style={{
+        <BrandMark size={36} tabposIconSize={20} tabposClassName="auth-brand-icon" tabposStyle={{
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
@@ -157,11 +154,7 @@ function LoginForm() {
             borderRadius: 10,
             background: "var(--color-brand-fill)",
             color: "var(--on-brand)",
-          }}
-        >
-          <IconMessageCircle2 className="brand-jchat" size={20} />
-          <IconReceipt2 className="brand-tabpos" size={20} />
-        </span>
+          }} />
         <div>
           <div className="auth-brand-name" style={{ fontSize: 16, fontWeight: 700 }}>
             <span className="brand-jchat">JChat</span>

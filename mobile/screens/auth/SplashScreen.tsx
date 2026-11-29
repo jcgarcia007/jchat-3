@@ -21,7 +21,7 @@ import Svg, {
   RadialGradient,
   Stop,
 } from 'react-native-svg';
-import { IconMapPin } from '@tabler/icons-react-native';
+import { Image } from 'expo-image';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -323,12 +323,13 @@ export default function SplashScreen() {
 
       {/* Centered content */}
       <Animated.View style={[styles.center, { opacity: contentOpacity }]}>
-        {/* Logo mark — brand-color rounded square with a map pin icon */}
+        {/* Logo mark — the app icon, rounded like an iOS icon (radius ≈ 22.5 % of the side) */}
         <View style={styles.logoSquare}>
-          <IconMapPin
-            size={36}
-            color={palette.bgBase}
-            strokeWidth={2.2}
+          <Image
+            source={require('../../assets/icon.png')}
+            style={styles.logoImage}
+            contentFit="cover"
+            accessibilityLabel={t('appName', { ns: 'common' })}
           />
         </View>
 
@@ -363,18 +364,21 @@ const styles = StyleSheet.create({
 
   // 72×72 brand-color rounded square (r=20 per spec)
   logoSquare: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    backgroundColor: palette.brand,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 92,
+    height: 92,
+    borderRadius: 21, // ≈ 22.5 % of 92: iOS icon corner
+    backgroundColor: palette.brand, // hidden behind the image; lets iOS draw the glow shadow
     // Subtle glow using shadow — gives depth against the dark map
     shadowColor: palette.brand,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.55,
     shadowRadius: 24,
     elevation: 12, // Android fallback
+  },
+  logoImage: {
+    width: 92,
+    height: 92,
+    borderRadius: 21,
   },
 
   wordmark: {

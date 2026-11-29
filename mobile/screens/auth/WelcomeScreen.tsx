@@ -16,7 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useRegistrationEntry } from '../../hooks/useRegistrationEntry';
 import { useTranslation } from 'react-i18next';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { IconBrandPagekit } from '@tabler/icons-react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { safeBottomPadding } from '../../utils/safeBottom';
 
@@ -68,11 +68,12 @@ export default function WelcomeScreen() {
       {/* ── Hero section ── */}
       <View style={styles.hero}>
         {/* Logo icon */}
-        <View style={[styles.logoWrap, { borderColor: palette.brandLight }]}>
-          <IconBrandPagekit
-            size={56}
-            color={palette.brand}
-            strokeWidth={1.5}
+        <View style={styles.logoWrap}>
+          <Image
+            source={require('../../assets/icon.png')}
+            style={styles.logoImage}
+            contentFit="cover"
+            accessibilityLabel={t('appName', { ns: 'common' })}
           />
         </View>
 
@@ -152,12 +153,13 @@ const styles = StyleSheet.create({
   logoWrap: {
     width: 88,
     height: 88,
-    borderRadius: 24,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: 20, // ≈ 22.5 % of 88: iOS icon corner
+    overflow: 'hidden',
     marginBottom: space.xxl,
-    // Subtle glass feel — no opaque background needed; gradient shows through
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     fontWeight: '700',
