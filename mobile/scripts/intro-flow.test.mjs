@@ -186,6 +186,86 @@ test('dispose (unmount) clears every timer and nothing navigates afterwards', ()
   assert.equal(calls(), 0);
 });
 
+// ── waiting for the saved session (signed-in users never reach the intro) ─────────────────────────────────────────
+test('waiting → intro: beginIntro re-arms the 4 s cap from that moment, so a long wait does not cut the video', () => {
+  const { ft, flow, calls } = setup();
+  flow.startCapOnly(); // screen mounted, session still loading
+  ft.advance(3000);
+  flow.startVideo(); // the video mounts (child effect runs before the parent's)
+  flow.beginIntro(); // session answered, nobody signed in
+  ft.advance(1000); // 4000 since mount: the ORIGINAL cap would have fired here
+  assert.equal(calls(), 0, 'the cap was re-armed');
+  flow.videoPlaying();
+  ft.advance(2999); // 3000 + 3999 = 6999 since mount
+  assert.equal(calls(), 0);
+  ft.advance(1); // 4000 after the intro began
+  assert.equal(calls(), 1);
+});
+
+test('the wait itself is capped at 4 s from mount: no session answer → Welcome, once; later calls do nothing', () => {
+  const { ft, flow, calls } = setup();
+  flow.startCapOnly();
+  ft.advance(3999);
+  assert.equal(calls(), 0);
+  ft.advance(1);
+  assert.equal(calls(), 1);
+  flow.beginIntro();
+  flow.startVideo();
+  ft.advance(10000);
+  assert.equal(calls(), 1);
+  assert.equal(ft.pendingCount, 0);
+});
+
+test('a session that appears during the wait unmounts the screen: dispose, no navigation, no timers left, beginIntro is a no-op', () => {
+  const { ft, flow, calls } = setup();
+  flow.startCapOnly();
+  ft.advance(1500);
+  flow.dispose(); // AppNavigator swapped to the main stack
+  assert.equal(ft.pendingCount, 0);
+  flow.beginIntro();
+  flow.startReducedHold();
+  ft.advance(10000);
+  assert.equal(calls(), 0);
+  assert.equal(ft.pendingCount, 0);
+});
+
+test('beginIntro runs once; the video watchdog and the reduced hold start from the intro, not from mount', () => {
+  const a = setup();
+  a.flow.startCapOnly();
+  a.ft.advance(2000);
+  a.flow.beginIntro();
+  a.flow.beginIntro();
+  a.flow.startVideo();
+  a.ft.advance(1199);
+  assert.equal(a.calls(), 0, 'the 1.2 s start watchdog counts from startVideo, not from mount');
+  a.ft.advance(1);
+  assert.equal(a.calls(), 1);
+
+  const b = setup();
+  b.flow.startCapOnly();
+  b.ft.advance(2500);
+  b.flow.beginIntro();
+  b.flow.startReducedHold();
+  b.ft.advance(699);
+  assert.equal(b.calls(), 0);
+  b.ft.advance(1);
+  assert.equal(b.calls(), 1);
+});
+
+test('skip, error and the end hold still end a re-armed intro with a single navigation', () => {
+  const { ft, flow, calls } = setup();
+  flow.startCapOnly();
+  ft.advance(2000);
+  flow.startVideo();
+  flow.beginIntro();
+  flow.skip();
+  flow.videoError();
+  flow.videoEnded();
+  ft.advance(10000);
+  assert.equal(calls(), 1);
+  assert.equal(ft.pendingCount, 0);
+});
+
 // ── watchIntroPlayer: the playingChange race (play() runs in the player setup, before the effect subscribes) ──────
 function fakePlayer({ playing = false, status = 'loading', duration = 2.5, currentTime = 0 } = {}) {
   const log = [];
@@ -333,6 +413,38 @@ test('native splash: muted, mixes with other audio, no background play / now-pla
 test('native splash: the player is wired through watchIntroPlayer (no private playingChange listener that can race)', () => {
   assert.ok(native.includes('watchIntroPlayer(player, flow'));
   assert.ok(!native.includes("addListener('playingChange'"));
+});
+
+test('native splash: it waits for the session — only IntroHold (no poster, no VideoView, no player) while loading; tap only in the intro phase', () => {
+  assert.ok(native.includes("import { useAuth } from '../../context/AuthContext'"));
+  assert.ok(native.includes('const { loading } = useAuth();'));
+  const hold = native.indexOf('if (loading) return <IntroHold />;');
+  assert.ok(hold > 0, 'missing the waiting branch');
+  // everything that loads the poster or creates the player sits after that early return
+  for (const needle of ['<Pressable', 'source={INTRO_POSTER}', '<VideoIntro flow={flow} />', 'onPress={flow.skip}']) {
+    assert.ok(native.indexOf(needle) > hold, `${needle} must come after the waiting branch`);
+  }
+  assert.ok(native.includes('if (!loading) flow.beginIntro();'));
+  assert.ok(native.includes('if (!loading && reduceMotion === true) flow.startReducedHold();'));
+});
+
+test('IntroHold: dark intro colour + splash-icon.png at 120 pt (contain) like the native splash; web has an empty one', () => {
+  const hold = read('components/brand/IntroHold.tsx');
+  const holdWeb = read('components/brand/IntroHold.web.tsx');
+  assert.ok(hold.includes('palette.brandArtIntro'));
+  assert.ok(hold.includes("require('../../assets/splash-icon.png')"));
+  assert.ok(hold.includes('INTRO_HOLD_ICON_WIDTH = 120'));
+  assert.ok(hold.includes('contentFit="contain"'));
+  assert.match(read('app.config.ts'), /imageWidth: 120,/, 'same width as the expo-splash-screen config');
+  assert.ok(!/#[0-9a-fA-F]{6}\b/.test(hold), 'no loose hex');
+  assert.ok(!holdWeb.includes('splash-icon') && !holdWeb.includes('expo-image') && holdWeb.includes('return null'));
+});
+
+test('AppNavigator: the only change is a fallback on NavigationContainer, native only (web keeps none)', () => {
+  const nav = read('navigation/AppNavigator.tsx');
+  assert.equal(nav.split('fallback=').length - 1, 1);
+  assert.ok(nav.includes("fallback={Platform.OS !== 'web' ? <IntroHold /> : undefined}"));
+  assert.ok(nav.includes("import IntroHold from '../components/brand/IntroHold';"));
 });
 
 test('native splash: tap anywhere skips, accessible as a translated button, one Welcome navigation', () => {

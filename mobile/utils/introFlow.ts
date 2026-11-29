@@ -74,8 +74,13 @@ export interface Timers {
 export interface IntroFlow {
   /** Start the hard cap and the "did it start?" watchdog (call once, when a video will play). */
   startVideo(): void;
-  /** Start only the hard cap (while the reduce-motion answer is pending). */
+  /** Start only the hard cap (while waiting for the saved session / the reduce-motion answer). */
   startCapOnly(): void;
+  /**
+   * The intro phase begins (the session answered: nobody is signed in): re-arm the 4 s hard cap from now, so a
+   * long wait does not cut the video. Once only; ignored after the flow finished or was disposed.
+   */
+  beginIntro(): void;
   /** The video is really playing (frames are advancing). */
   videoPlaying(): void;
   /** The video reached its end. */
@@ -99,6 +104,7 @@ export function createIntroFlow(onDone: () => void, timers: Timers): IntroFlow {
   let finished = false;
   let disposed = false;
   let capId: unknown = null;
+  let introBegun = false;
   let startId: unknown = null;
   let endId: unknown = null;
   let reducedId: unknown = null;
@@ -128,6 +134,12 @@ export function createIntroFlow(onDone: () => void, timers: Timers): IntroFlow {
     },
     startCapOnly() {
       armCap();
+    },
+    beginIntro() {
+      if (introBegun || finished || disposed) return;
+      introBegun = true;
+      if (capId !== null) timers.clearTimeout(capId);
+      capId = timers.setTimeout(finish, HARD_CAP_MS);
     },
     videoPlaying() {
       if (startId !== null) {

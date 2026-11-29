@@ -12,6 +12,7 @@ import { setEntryTableToken } from '../services/venueTable';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
+import IntroHold from '../components/brand/IntroHold';
 import * as Notifications from 'expo-notifications';
 import {
   CommonActions,
@@ -373,6 +374,8 @@ export default function AppNavigator() {
     <OrdersBarProvider>
     <NavigationContainer
       linking={linking}
+      // iOS / Android: while the initial link resolves, hold the native launch screen (dark + icon) instead of the white root view. Web: none, as before.
+      fallback={Platform.OS !== 'web' ? <IntroHold /> : undefined}
       onReady={() => {
         setNavigationReady(true);
         setCurrentRoute(navigationRef.getCurrentRoute()?.name ?? null);

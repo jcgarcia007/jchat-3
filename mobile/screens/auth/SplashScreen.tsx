@@ -19,6 +19,8 @@ import { useTranslation } from 'react-i18next';
 import { palette } from '../../theme/tokens';
 import type { AuthStackParamList } from '../../navigation/AppNavigator';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useAuth } from '../../context/AuthContext';
+import IntroHold from '../../components/brand/IntroHold';
 import {
   ICON_FADE_MS,
   createIntroFlow,
@@ -112,6 +114,9 @@ export default function SplashScreen() {
   const navigation = useNavigation<SplashNav>();
   const { t } = useTranslation('auth');
   const reduceMotion = useReduceMotion();
+  // While the saved session is still being read nobody knows yet whether this user will see the intro at all:
+  // signed-in users go straight to the app, so they must not get the poster or the video.
+  const { loading } = useAuth();
 
   const navigated = useRef(false);
   const flow = useMemo(
@@ -130,16 +135,26 @@ export default function SplashScreen() {
     [navigation],
   );
 
-  // Hard cap from the moment the screen mounts, whatever the video or the OS answer does.
+  // Hard cap from the moment the screen mounts, whatever the session, the video or the OS answer does.
   useEffect(() => {
     flow.startCapOnly();
     return () => flow.dispose();
   }, [flow]);
 
+  // The session answered and this screen is still here (nobody signed in): the intro starts and the 4 s cap is
+  // re-armed from now, so a long wait does not cut the video.
+  useEffect(() => {
+    if (!loading) flow.beginIntro();
+  }, [loading, flow]);
+
   // Reduce motion: no video, the real icon for ~700 ms, then Welcome.
   useEffect(() => {
-    if (reduceMotion === true) flow.startReducedHold();
-  }, [reduceMotion, flow]);
+    if (!loading && reduceMotion === true) flow.startReducedHold();
+  }, [loading, reduceMotion, flow]);
+
+  // Waiting for the session: only the hold screen (same as the native launch screen). No poster, no VideoView, no
+  // player is created, and a tap does nothing.
+  if (loading) return <IntroHold />;
 
   return (
     <Pressable
