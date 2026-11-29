@@ -119,7 +119,7 @@ const config: ExpoConfig = {
     // The session must not travel in Google backups (Auto Backup / device-to-device transfer).
     allowBackup: false,
     adaptiveIcon: {
-      backgroundColor: '#4263EB',
+      backgroundColor: '#EEEDFD',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
