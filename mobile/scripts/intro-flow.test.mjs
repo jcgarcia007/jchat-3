@@ -186,6 +186,130 @@ test('dispose (unmount) clears every timer and nothing navigates afterwards', ()
   assert.equal(calls(), 0);
 });
 
+// ── watchIntroPlayer: the playingChange race (play() runs in the player setup, before the effect subscribes) ──────
+function fakePlayer({ playing = false, status = 'loading', duration = 2.5, currentTime = 0 } = {}) {
+  const log = [];
+  const listeners = { playingChange: [], playToEnd: [], statusChange: [] };
+  const p = {
+    duration,
+    currentTime,
+    get playing() {
+      log.push('read:playing');
+      return playing;
+    },
+    get status() {
+      log.push('read:status');
+      return status;
+    },
+    addListener(event, cb) {
+      log.push(`listen:${event}`);
+      listeners[event].push(cb);
+      return {
+        remove() {
+          listeners[event] = listeners[event].filter((x) => x !== cb);
+        },
+      };
+    },
+    emit(event, payload) {
+      for (const cb of [...listeners[event]]) cb(payload);
+    },
+    listenerCount: () => Object.values(listeners).reduce((n, l) => n + l.length, 0),
+    log,
+  };
+  return p;
+}
+
+function watchSetup(playerOpts) {
+  const ft = fakeTimers();
+  let navigations = 0;
+  const flow = F.createIntroFlow(() => {
+    navigations += 1;
+  }, ft.timers);
+  const fades = [];
+  let fadeNow = 0;
+  const player = fakePlayer(playerOpts);
+  flow.startVideo();
+  const stop = F.watchIntroPlayer(player, flow, { scheduleFade: (ms) => fades.push(ms), fadeNow: () => (fadeNow += 1) });
+  return { ft, flow, player, stop, fades, navigations: () => navigations, fadeNow: () => fadeNow };
+}
+
+test('the fade delay discounts what has already played', () => {
+  assert.equal(F.iconFadeRemainingMs(2.5, 0), 2100);
+  assert.equal(F.iconFadeRemainingMs(2.5, 0.8), 1300);
+  assert.equal(F.iconFadeRemainingMs(2.5, 2.3), 0);
+  assert.equal(F.iconFadeRemainingMs(2.5, 9), 0);
+  assert.equal(F.iconFadeRemainingMs(null, null), 2100);
+  assert.equal(F.iconFadeRemainingMs(0, undefined), 2100);
+  assert.equal(F.iconFadeRemainingMs(2.5, -1), 2100);
+});
+
+test('already playing when we subscribe: playback is seen once, the 1.2 s watchdog is off, the fade is scheduled with the remaining time', () => {
+  const w = watchSetup({ playing: true, currentTime: 0.5 });
+  assert.deepEqual(w.fades, [1600]); // 2100 - 500
+  w.ft.advance(1200);
+  assert.equal(w.navigations(), 0, 'the video was NOT cut at 1.2 s');
+  w.ft.advance(2800); // 4000: only the hard cap is left
+  assert.equal(w.navigations(), 1);
+});
+
+test('listeners are registered before the current state is read (so nothing falls in the gap)', () => {
+  const w = watchSetup({ playing: true });
+  const firstRead = w.player.log.findIndex((e) => e.startsWith('read:'));
+  const lastListen = w.player.log.map((e, i) => (e.startsWith('listen:') ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
+  assert.ok(lastListen >= 0 && firstRead > lastListen, w.player.log.join(' > '));
+  assert.deepEqual(w.player.log.filter((e) => e.startsWith('listen:')), ['listen:playingChange', 'listen:playToEnd', 'listen:statusChange']);
+});
+
+test('playingChange later: same routine, and a repeated event does not run it twice', () => {
+  const w = watchSetup({ playing: false });
+  assert.deepEqual(w.fades, []);
+  w.ft.advance(300);
+  w.player.currentTime = 0.3;
+  w.player.emit('playingChange', { isPlaying: true });
+  w.player.emit('playingChange', { isPlaying: true });
+  assert.deepEqual(w.fades, [1800]);
+  w.ft.advance(1500); // 1800 total: watchdog off
+  assert.equal(w.navigations(), 0);
+});
+
+test('listener and initial check share the routine: playing at subscribe + a later event is still one run', () => {
+  const w = watchSetup({ playing: true });
+  w.player.emit('playingChange', { isPlaying: true });
+  w.player.emit('playingChange', { isPlaying: false });
+  w.player.emit('playingChange', { isPlaying: true });
+  assert.equal(w.fades.length, 1);
+});
+
+test('never started: the 1.2 s watchdog still sends to Welcome', () => {
+  const w = watchSetup({ playing: false });
+  w.ft.advance(1200);
+  assert.equal(w.navigations(), 1);
+});
+
+test('status already "error" at mount → Welcome at once; an error later does the same', () => {
+  const a = watchSetup({ status: 'error' });
+  assert.equal(a.navigations(), 1);
+  assert.deepEqual(a.fades, []);
+  const b = watchSetup({ status: 'loading' });
+  b.player.emit('statusChange', { status: 'readyToPlay' });
+  assert.equal(b.navigations(), 0);
+  b.player.emit('statusChange', { status: 'error' });
+  assert.equal(b.navigations(), 1);
+});
+
+test('playToEnd fades the icon in now and holds 350 ms before Welcome; cleanup removes every listener', () => {
+  const w = watchSetup({ playing: true });
+  w.player.emit('playToEnd');
+  assert.equal(w.fadeNow(), 1);
+  w.ft.advance(349);
+  assert.equal(w.navigations(), 0);
+  w.ft.advance(1);
+  assert.equal(w.navigations(), 1);
+  assert.equal(w.player.listenerCount(), 3);
+  w.stop();
+  assert.equal(w.player.listenerCount(), 0);
+});
+
 // ── wiring rules (source checks: the screen needs the native player, so it is not rendered here) ──────────────
 const native = read('screens/auth/SplashScreen.tsx');
 const web = read('screens/auth/SplashScreen.web.tsx');
@@ -204,6 +328,11 @@ test('native splash: muted, mixes with other audio, no background play / now-pla
   ]) {
     assert.ok(native.includes(needle), `missing: ${needle}`);
   }
+});
+
+test('native splash: the player is wired through watchIntroPlayer (no private playingChange listener that can race)', () => {
+  assert.ok(native.includes('watchIntroPlayer(player, flow'));
+  assert.ok(!native.includes("addListener('playingChange'"));
 });
 
 test('native splash: tap anywhere skips, accessible as a translated button, one Welcome navigation', () => {

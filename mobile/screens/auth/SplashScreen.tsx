@@ -22,8 +22,8 @@ import { useReduceMotion } from '../../hooks/useReduceMotion';
 import {
   ICON_FADE_MS,
   createIntroFlow,
-  iconFadeDelayMs,
   introIconRect,
+  watchIntroPlayer,
   type IntroFlow,
 } from '../../utils/introFlow';
 
@@ -77,24 +77,18 @@ function VideoIntro({ flow }: { flow: IntroFlow }) {
       Animated.timing(iconOpacity, { toValue: 1, duration: ICON_FADE_MS, useNativeDriver: true }).start();
     };
 
-    const playing = player.addListener('playingChange', ({ isPlaying }) => {
-      if (!isPlaying || fadeTimer !== null) return;
-      flow.videoPlaying();
-      fadeTimer = setTimeout(fadeIconIn, iconFadeDelayMs(player.duration));
-    });
-    const ended = player.addListener('playToEnd', () => {
-      fadeIconIn();
-      flow.videoEnded();
-    });
-    const status = player.addListener('statusChange', ({ status: s }) => {
-      if (s === 'error') flow.videoError();
+    // Listeners first, then the player's current state (play() already ran in the setup above).
+    const stop = watchIntroPlayer(player, flow, {
+      scheduleFade: (delayMs) => {
+        if (delayMs <= 0) fadeIconIn();
+        else fadeTimer = setTimeout(fadeIconIn, delayMs);
+      },
+      fadeNow: fadeIconIn,
     });
 
     return () => {
       if (fadeTimer !== null) clearTimeout(fadeTimer);
-      playing.remove();
-      ended.remove();
-      status.remove();
+      stop();
     };
   }, [player, flow, iconOpacity]);
 

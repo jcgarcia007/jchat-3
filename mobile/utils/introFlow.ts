@@ -60,6 +60,12 @@ export function iconFadeDelayMs(durationSeconds: number | null | undefined): num
   return Math.max(0, Math.round(d * 1000) - ICON_FADE_LEAD_MS);
 }
 
+/** How long to wait (ms) before fading the icon in, counting what has already played. */
+export function iconFadeRemainingMs(durationSeconds: number | null | undefined, currentTimeSeconds: number | null | undefined): number {
+  const played = currentTimeSeconds && currentTimeSeconds > 0 ? Math.round(currentTimeSeconds * 1000) : 0;
+  return Math.max(0, iconFadeDelayMs(durationSeconds) - played);
+}
+
 export interface Timers {
   setTimeout: (fn: () => void, ms: number) => unknown;
   clearTimeout: (id: unknown) => void;
@@ -150,5 +156,61 @@ export function createIntroFlow(onDone: () => void, timers: Timers): IntroFlow {
     get done() {
       return finished;
     },
+  };
+}
+
+/** The part of the native video player the intro reads: lets the watcher be tested with a fake player. */
+export interface IntroPlayerLike {
+  readonly playing: boolean;
+  readonly status: string;
+  readonly duration: number;
+  currentTime: number;
+  addListener(event: 'playingChange', cb: (e: { isPlaying: boolean }) => void): { remove(): void };
+  addListener(event: 'playToEnd', cb: () => void): { remove(): void };
+  addListener(event: 'statusChange', cb: (e: { status: string }) => void): { remove(): void };
+}
+
+export interface IntroPlayerActions {
+  /** Fade the real icon in after `delayMs` (0 = now). Called at most once, when playback is first seen. */
+  scheduleFade(delayMs: number): void;
+  /** Fade the real icon in right now (the video ended). */
+  fadeNow(): void;
+}
+
+/**
+ * Wires a player to the flow. The listeners are registered FIRST and the player's current state is read
+ * AFTER, so a player that already started (or already failed) before the subscription is not missed:
+ * `playingChange` only fires on changes, and `play()` runs in the player's setup, before any effect.
+ * "Playback seen" runs once, whether it comes from the listener or from the initial check; the fade delay
+ * discounts what has already played. Returns the cleanup that removes the listeners.
+ */
+export function watchIntroPlayer(player: IntroPlayerLike, flow: IntroFlow, actions: IntroPlayerActions): () => void {
+  let seenPlaying = false;
+  const onPlaying = () => {
+    if (seenPlaying) return;
+    seenPlaying = true;
+    flow.videoPlaying();
+    actions.scheduleFade(iconFadeRemainingMs(player.duration, player.currentTime));
+  };
+
+  const subs = [
+    player.addListener('playingChange', ({ isPlaying }) => {
+      if (isPlaying) onPlaying();
+    }),
+    player.addListener('playToEnd', () => {
+      actions.fadeNow();
+      flow.videoEnded();
+    }),
+    player.addListener('statusChange', ({ status }) => {
+      if (status === 'error') flow.videoError();
+    }),
+  ];
+
+  // State that was already true when we subscribed.
+  if (player.status === 'error') flow.videoError();
+  else if (player.playing) onPlaying();
+
+  return () => {
+    for (const sub of subs) sub.remove();
   };
 }
