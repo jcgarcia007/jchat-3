@@ -447,6 +447,18 @@ test('AppNavigator: the only change is a fallback on NavigationContainer, native
   assert.ok(nav.includes("import IntroHold from '../components/brand/IntroHold';"));
 });
 
+test('AppNavigator: Splash and Welcome get a dark container (no light flash); no global theme, defaultScreenOptions untouched', () => {
+  const nav = read('navigation/AppNavigator.tsx');
+  assert.match(nav, /const introScreenOptions: NativeStackNavigationOptions = \{\s*contentStyle: \{ backgroundColor: palette\.brandArtIntro \},\s*\};/);
+  assert.ok(nav.includes('<AuthStack.Screen name="Splash" component={SplashScreen} options={introScreenOptions} />'));
+  assert.match(nav, /<AuthStack\.Screen name="Welcome" component=\{WelcomeScreen\} options=\{\{ \.\.\.introScreenOptions, animation: 'none' \}\} \/>/);
+  // the other auth screens keep the default options (they are light in light mode)
+  assert.ok(nav.includes('<AuthStack.Screen name="Login" component={LoginScreen} />'));
+  assert.equal(nav.split('introScreenOptions').length - 1, 3, 'declared once, used by Splash and Welcome only');
+  assert.match(nav, /const defaultScreenOptions: NativeStackNavigationOptions = \{\s*headerShown: false,\s*\};/);
+  assert.ok(!/<NavigationContainer[^>]*\btheme=/.test(nav), 'no global theme on the NavigationContainer');
+});
+
 test('native splash: tap anywhere skips, accessible as a translated button, one Welcome navigation', () => {
   assert.ok(native.includes('onPress={flow.skip}'));
   assert.ok(native.includes('accessibilityRole="button"'));

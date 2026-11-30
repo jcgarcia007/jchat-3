@@ -12,6 +12,7 @@ import { setEntryTableToken } from '../services/venueTable';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
+import { palette } from '../theme/tokens';
 import IntroHold from '../components/brand/IntroHold';
 import * as Notifications from 'expo-notifications';
 import {
@@ -205,6 +206,12 @@ const defaultScreenOptions: NativeStackNavigationOptions = {
   headerShown: false,
 };
 
+// Splash → Welcome: the container behind the screens is the navigation theme's light grey, which flashed for ~0.2 s
+// between the intro and Welcome. Both screens are dark, so their container is dark too (only these two screens).
+const introScreenOptions: NativeStackNavigationOptions = {
+  contentStyle: { backgroundColor: palette.brandArtIntro },
+};
+
 const linking: LinkingOptions<MainStackParamList> = {
   prefixes: ['jchat://'],
   // Venue-entry URLs (jchat://v/…, jchat://c/…) are NOT screens: useEntryLinkCapture + EntryBridge own them.
@@ -391,8 +398,8 @@ export default function AppNavigator() {
         </RecoveryStack.Navigator>
       ) : !isAuthenticated ? (
         <AuthStack.Navigator screenOptions={defaultScreenOptions}>
-          <AuthStack.Screen name="Splash" component={SplashScreen} />
-          <AuthStack.Screen name="Welcome" component={WelcomeScreen} />
+          <AuthStack.Screen name="Splash" component={SplashScreen} options={introScreenOptions} />
+          <AuthStack.Screen name="Welcome" component={WelcomeScreen} options={{ ...introScreenOptions, animation: 'none' }} />
           <AuthStack.Screen name="Login" component={LoginScreen} />
           <AuthStack.Screen name="LoginEmail" component={LoginEmailScreen} />
           <AuthStack.Screen name="RegisterStep1" component={RegisterStep1Screen} />
