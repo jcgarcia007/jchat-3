@@ -417,15 +417,57 @@ test('native splash: the player is wired through watchIntroPlayer (no private pl
 
 test('native splash: it waits for the session — only IntroHold (no poster, no VideoView, no player) while loading; tap only in the intro phase', () => {
   assert.ok(native.includes("import { useAuth } from '../../context/AuthContext'"));
-  assert.ok(native.includes('const { loading } = useAuth();'));
-  const hold = native.indexOf('if (loading) return <IntroHold />;');
-  assert.ok(hold > 0, 'missing the waiting branch');
+  assert.ok(native.includes('const { loading, isAuthenticated } = useAuth();'));
+  const hold = native.indexOf('if (loading || isAuthenticated) return <IntroHold />;');
+  assert.ok(hold > 0, 'missing the waiting / signed-in branch');
   // everything that loads the poster or creates the player sits after that early return
   for (const needle of ['<Pressable', 'source={INTRO_POSTER}', '<VideoIntro flow={flow} />', 'onPress={flow.skip}']) {
     assert.ok(native.indexOf(needle) > hold, `${needle} must come after the waiting branch`);
   }
-  assert.ok(native.includes('if (!loading) flow.beginIntro();'));
-  assert.ok(native.includes('if (!loading && reduceMotion === true) flow.startReducedHold();'));
+  assert.ok(native.includes('if (!loading && !isAuthenticated) flow.beginIntro();'));
+  assert.ok(native.includes('if (!loading && !isAuthenticated && reduceMotion === true) flow.startReducedHold();'));
+});
+
+test('native splash: with a session (at launch or arriving mid-intro) only IntroHold, no player, no navigation; a playing video is paused on the way out', () => {
+  // signed in: the flow is disposed (no timers, no navigation) and the hold screen is returned before any player exists
+  assert.ok(native.includes('if (isAuthenticated) flow.dispose();'));
+  assert.equal(native.split('<IntroHold').length - 1, 1, 'one hold branch for waiting and signed-in');
+  assert.ok(native.indexOf('useVideoPlayer(INTRO_VIDEO') < native.indexOf('export default function SplashScreen'), 'the player lives in VideoIntro, never in SplashScreen');
+  assert.equal(native.split('useVideoPlayer(').length - 1, 1);
+  // explicit pause in the cleanup of the video effect (guarded: the unmount may already have released the player)
+  assert.match(native, /stop\(\);\s*\/\/[^\n]*\n\s*try \{\s*player\.pause\(\);\s*\} catch \{/);
+  // never navigates for a signed-in user: the only navigation is the single guarded replace('Welcome')
+  assert.equal(native.split('navigation.replace(').length - 1, 1);
+});
+
+test('a session that arrives mid-intro (video playing): dispose → no navigation, no timers, even with the video events still firing', () => {
+  const { ft, flow, calls } = setup();
+  flow.startCapOnly();
+  flow.beginIntro();
+  flow.startVideo();
+  flow.videoPlaying(2.5);
+  ft.advance(1200); // the video is part-way through
+  flow.dispose(); // the session arrived: AppNavigator swaps the stack
+  assert.equal(ft.pendingCount, 0);
+  flow.videoEnded();
+  flow.videoError();
+  flow.skip();
+  ft.advance(10000);
+  assert.equal(calls(), 0, 'nothing navigates after the session arrived');
+  assert.equal(ft.pendingCount, 0);
+});
+
+test('a session already there when the screen mounts: dispose before the intro begins → beginIntro, reduced hold and video events are no-ops', () => {
+  const { ft, flow, calls } = setup();
+  flow.startCapOnly();
+  flow.dispose(); // isAuthenticated true on the first render
+  flow.beginIntro();
+  flow.startReducedHold();
+  flow.startVideo();
+  flow.videoPlaying(2.5);
+  ft.advance(10000);
+  assert.equal(calls(), 0);
+  assert.equal(ft.pendingCount, 0);
 });
 
 test('IntroHold: dark intro colour + splash-icon.png at 120 pt (contain) like the native splash; web has an empty one', () => {

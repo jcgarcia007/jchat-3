@@ -91,6 +91,12 @@ function VideoIntro({ flow }: { flow: IntroFlow }) {
     return () => {
       if (fadeTimer !== null) clearTimeout(fadeTimer);
       stop();
+      // Leaving (a session arrived, Welcome, skip): stop the video explicitly so it cannot keep playing behind the next screen.
+      try {
+        player.pause();
+      } catch {
+        // already released by the unmount
+      }
     };
   }, [player, flow, iconOpacity]);
 
@@ -116,7 +122,7 @@ export default function SplashScreen() {
   const reduceMotion = useReduceMotion();
   // While the saved session is still being read nobody knows yet whether this user will see the intro at all:
   // signed-in users go straight to the app, so they must not get the poster or the video.
-  const { loading } = useAuth();
+  const { loading, isAuthenticated } = useAuth();
 
   const navigated = useRef(false);
   const flow = useMemo(
@@ -141,20 +147,26 @@ export default function SplashScreen() {
     return () => flow.dispose();
   }, [flow]);
 
+  // A session exists (restored at launch, or it arrived while the intro was playing): this screen is on its way out,
+  // because the navigator swaps the stack. Nothing here may navigate any more.
+  useEffect(() => {
+    if (isAuthenticated) flow.dispose();
+  }, [isAuthenticated, flow]);
+
   // The session answered and this screen is still here (nobody signed in): the intro starts and the 4 s cap is
   // re-armed from now, so a long wait does not cut the video.
   useEffect(() => {
-    if (!loading) flow.beginIntro();
-  }, [loading, flow]);
+    if (!loading && !isAuthenticated) flow.beginIntro();
+  }, [loading, isAuthenticated, flow]);
 
   // Reduce motion: no video, the real icon for ~700 ms, then Welcome.
   useEffect(() => {
-    if (!loading && reduceMotion === true) flow.startReducedHold();
-  }, [loading, reduceMotion, flow]);
+    if (!loading && !isAuthenticated && reduceMotion === true) flow.startReducedHold();
+  }, [loading, isAuthenticated, reduceMotion, flow]);
 
-  // Waiting for the session: only the hold screen (same as the native launch screen). No poster, no VideoView, no
-  // player is created, and a tap does nothing.
-  if (loading) return <IntroHold />;
+  // Waiting for the session, or signed in: only the hold screen (same as the native launch screen). No poster, no
+  // VideoView, no player is created (a video already playing is paused when it unmounts), and a tap does nothing.
+  if (loading || isAuthenticated) return <IntroHold />;
 
   return (
     <Pressable
