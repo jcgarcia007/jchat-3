@@ -459,6 +459,14 @@ test('AppNavigator: Splash and Welcome get a dark container (no light flash); no
   assert.ok(!/<NavigationContainer[^>]*\btheme=/.test(nav), 'no global theme on the NavigationContainer');
 });
 
+test('ConfirmAgeScreen: cold start with a saved session shows IntroHold (not the light spinner) while the age is read; sign-in/sign-up and web keep the spinner', () => {
+  const age = read('screens/auth/ConfirmAgeScreen.tsx');
+  assert.ok(age.includes("import IntroHold from '../../components/brand/IntroHold';"));
+  assert.match(age, /const \{ ageStatus, refreshAge, signOut, justSignedIn \} = useAuth\(\);/);
+  assert.match(age, /if \(ageStatus === 'loading'\) \{[\s\S]*?if \(Platform\.OS !== 'web' && !justSignedIn\) return <IntroHold \/>;\s*return \(\s*<View style=\{\[\.\.\.frame, styles\.centerFill\]\}>\s*<Spinner color=\{c\.brandText\} \/>/);
+  assert.equal(age.split('<IntroHold').length - 1, 1, 'only the loading branch');
+});
+
 test('native splash: tap anywhere skips, accessible as a translated button, one Welcome navigation', () => {
   assert.ok(native.includes('onPress={flow.skip}'));
   assert.ok(native.includes('accessibilityRole="button"'));

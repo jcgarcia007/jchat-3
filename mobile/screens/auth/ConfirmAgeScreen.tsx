@@ -17,6 +17,7 @@
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StatusBar,
@@ -28,6 +29,7 @@ import {
   type TextInputKeyPressEventData,
 } from 'react-native';
 import { Spinner } from '../../components/common/Spinner';
+import IntroHold from '../../components/brand/IntroHold';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import * as WebBrowser from 'expo-web-browser';
@@ -76,7 +78,7 @@ export default function ConfirmAgeScreen() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
   const { t, i18n } = useTranslation('auth');
-  const { ageStatus, refreshAge, signOut } = useAuth();
+  const { ageStatus, refreshAge, signOut, justSignedIn } = useAuth();
 
   const order = fieldOrder(i18n.language);
   const keys = FIELD_KEYS[order];
@@ -173,6 +175,9 @@ export default function ConfirmAgeScreen() {
 
   // Still reading users.age_confirmed_at.
   if (ageStatus === 'loading') {
+    // Cold start with a saved session (iOS / Android): keep the dark launch screen (dark + icon) instead of a light spinner
+    // page. A fresh sign-in or sign-up (justSignedIn) and the web keep the spinner exactly as before.
+    if (Platform.OS !== 'web' && !justSignedIn) return <IntroHold />;
     return (
       <View style={[...frame, styles.centerFill]}>
         <Spinner color={c.brandText} />
