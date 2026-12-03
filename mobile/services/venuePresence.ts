@@ -9,7 +9,7 @@
 
 import { isSupabaseConfigured, supabase } from './supabase';
 import { limitCountIds, parsePeopleCounts } from '../utils/venuePeople';
-import { PRESENT_QUERY_LIMIT } from '../utils/presentUsers';
+import { parsePresentRows, type PresentPerson } from '../utils/roomPresence';
 
 const warned = new Set<string>();
 
@@ -79,22 +79,20 @@ export async function resumeVenueSessionOnServer(businessId: string): Promise<bo
 }
 
 /**
- * Migration 243: of these people (the room's presence list), who is still CONFIRMED in the venue by the server's clock (the same
- * room_geo_presence that gift_available needs). At most PRESENT_QUERY_LIMIT ids are sent. Null when the call fails or the
- * function does not exist yet (the caller then leaves the list as it is). Never throws.
+ * Migration 282: who is in the room, only for someone who can be in it right now (otherwise an empty list). Ask with the
+ * venue's entry room: the current geo-presence exists for that one. Null when the call fails (keep the last list).
  */
-export async function fetchPresentUsers(businessId: string, userIds: readonly string[]): Promise<string[] | null> {
-  if (!isSupabaseConfigured || !businessId || userIds.length === 0) return null;
+export async function fetchRoomPresentUsers(roomId: string, fallbackName: string): Promise<PresentPerson[] | null> {
+  if (!isSupabaseConfigured || !roomId) return null;
   try {
-    const { data, error } = await supabase.rpc('venue_present_users' as never, { p_business_id: businessId, p_user_ids: userIds.slice(0, PRESENT_QUERY_LIMIT) } as never);
+    const { data, error } = await supabase.rpc('room_present_users' as never, { p_room: roomId } as never);
     if (error) {
-      warnOnce('venue_present_users', error);
+      warnOnce('room_present_users', error);
       return null;
     }
-    if (!Array.isArray(data)) return null;
-    return (data as unknown[]).filter((id): id is string => typeof id === 'string');
+    return parsePresentRows(data, fallbackName);
   } catch (err) {
-    warnOnce('venue_present_users', err);
+    warnOnce('room_present_users', err);
     return null;
   }
 }

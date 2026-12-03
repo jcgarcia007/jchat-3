@@ -79,7 +79,7 @@ import { changeMyAvatar } from '../../services/avatar';
 import { subscribeMyProfileChanged } from '../../services/profileEvents';
 import { GiftSheet } from '../../components/gift/GiftSheet';
 import { useGiftAvailable } from '../../hooks/useGiftAvailable';
-import { usePresentUsers } from '../../hooks/usePresentUsers';
+import { useRoomPresence } from '../../hooks/useRoomPresence';
 import { useOrdersBar } from '../../context/OrdersBarContext';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useDmUnread } from '../../hooks/useDmUnread';
@@ -134,7 +134,7 @@ import { CreateOfferSheet } from '../../components/chat/CreateOfferSheet';
 import { ServiceCallSheet } from '../../components/chat/ServiceCallSheet';
 import { UserActionSheet } from '../../components/chat/UserActionSheet';
 import type { ViewerRole } from '../../components/chat/UserActionSheet';
-import { usePresenceChannels, type SelfProfile } from './usePresenceChannels';
+import { usePresenceChannels } from './usePresenceChannels';
 import { getOrCreateConversation, DmGateError } from '../../services/dms';
 import { blockUser, getBlockRelations } from '../../services/blocks';
 import { ReportReasonSheet } from '../../components/report/ReportReasonSheet';
@@ -363,8 +363,8 @@ export default function ChatRoomScreen() {
   // With the inverted list, "near bottom" means scroll offset near 0 (newest).
   const isNearBottomRef = useRef(true);
 
-  // Own name/avatar for presence (undefined until read, so presence is not published early).
-  const [selfProfile, setSelfProfile] = useState<SelfProfile | undefined>(undefined);
+  // Bumped when I change my name / photo: the people list is asked again.
+  const [selfRevision, setSelfRevision] = useState(0);
 
   // Users related to me by a block (either direction): their messages and presence are hidden.
   const [blockedIds, setBlockedIds] = useState<Set<string>>(new Set());
@@ -402,19 +402,26 @@ export default function ChatRoomScreen() {
     return () => setWebThemeColorOverride(null);
   }, [chatTheme.topBg]);
 
-  // ── Multi-room presence (main + anchor + visited) ───────────────────────────
+  // ── Who is here ─────────────────────────────────────────────────────────────
+  // The list comes from the server (entry room: the one with geo-presence). The public presence channels carry no
+  // identities and only tell us that something changed.
 
   const anchorRoomId = rootRoomId;
   const mainRoomId = subRooms.find((r) => r.is_main)?.id;
 
-  const { presenceByRoom } = usePresenceChannels({
+  const { people, signal: presenceChanged } = useRoomPresence({
+    roomId: rootRoomId,
+    enabled: isSupabaseConfigured && !entryVisible && !!user?.id,
+    fallbackName: t('chatRoom.fallbackUserName'),
+    refreshKey: `${blockedIds.size}:${hiddenUserIds.size}:${selfRevision}`,
+  });
+
+  usePresenceChannels({
     mainRoomId,
     anchorRoomId,
-    activeRoomId,
-    user,
-    selfProfile,
-    enteredIncognito,
+    signedIn: !!user?.id,
     entryVisible,
+    onChange: presenceChanged,
   });
 
   // ── Geofence gate (regla de oro — épica geocerca Fase 3.2) ─────────────────
@@ -617,18 +624,10 @@ export default function ChatRoomScreen() {
     });
   }, [business?.name, venue]);
 
-  // The online row shows the room on screen; demo mode falls back to demo users.
-  const liveUsers = presenceByRoom[activeRoomId] ?? [];
-  const visibleUsers = (isSupabaseConfigured ? liveUsers : DEMO_USERS).filter(
+  // The people in the venue's chat; demo mode falls back to demo users. A block or a removal hides the person at once.
+  const usersInRoom = (isSupabaseConfigured ? people : DEMO_USERS).filter(
     (u) => !hiddenUserIds.has(u.id) && !blockedIds.has(u.id),
   );
-  // Migration 243: only the people the server still confirms in the venue (a lapsed geo-presence leaves the list, like the gift
-  // button already did). Not while the entry screen is up, and a failed call leaves the list as it was.
-  const usersInRoom = usePresentUsers(visibleUsers, {
-    businessId: room?.business_id,
-    selfId: user?.id,
-    enabled: isSupabaseConfigured && !entryVisible && !isOwner,
-  });
   const activeCount = usersInRoom.length;
   // The quick card reads the same presence list as the avatar row (see utils/quickCardAvatar.ts).
   const usersInRoomRef = useRef(usersInRoom);
@@ -908,7 +907,7 @@ export default function ChatRoomScreen() {
   // Sembrar el nombre propio en la caché (para envío optimista y para resolver
   // el bubble propio). public_profiles es legible por authenticated.
   useEffect(() => {
-    if (!isSupabaseConfigured) { setSelfProfile({ name: null, avatarUrl: null }); return; }
+    if (!isSupabaseConfigured) return;
     if (!user?.id) return;
     let cancelled = false;
     void (async () => {
@@ -929,8 +928,6 @@ export default function ChatRoomScreen() {
       profileCache.prime(user.id, { name, avatar: avatarUrl });
       // Messages of mine sent before this arrived are patched with my photo / name.
       setMessages((prev) => prev.map((m) => (m.user_id === user.id && !isIncognitoMessage(m) ? profileCache.apply(m, { incognito: false }) : m)));
-      // Presence waits for this: it is published once, with the real name.
-      setSelfProfile({ name, avatarUrl });
     })();
     return () => { cancelled = true; };
   }, [user?.id, profileCache]);
@@ -1543,10 +1540,7 @@ export default function ChatRoomScreen() {
         if (!user?.id || change.userId !== user.id) return;
         if (change.displayName !== undefined && change.displayName) userNameCacheRef.current.set(user.id, change.displayName);
         if (change.avatarUrl !== undefined) userAvatarCacheRef.current.set(user.id, change.avatarUrl);
-        setSelfProfile((prev) => ({
-          name: change.displayName !== undefined && change.displayName ? change.displayName : prev?.name ?? null,
-          avatarUrl: change.avatarUrl !== undefined ? change.avatarUrl : prev?.avatarUrl ?? null,
-        }));
+        setSelfRevision((value) => value + 1); // ask the server for the list again
         setMessages((prev) =>
           prev.map((m) =>
             m.user_id === user.id && !m.is_system

@@ -1,9 +1,8 @@
 /**
  * JChat 3.0 — what the user quick card shows for a person (pure: no I/O, runs in Node tests).
  *
- * The card must show the SAME picture as the room's row of avatars, and that row is fed by the realtime presence payload
- * (usePresenceChannels): whatever each person published when they entered, which for an incognito entry is a null avatar and a
- * nickname. So the card reads the presence payload too — never the public profile, which would reveal an incognito person's real
+ * The card must show the SAME picture as the room's row of avatars, and that row is fed by the server's list
+ * (room_present_users, hooks/useRoomPresence.ts). So the card reads that list too — never the public profile, which would reveal an incognito person's real
  * photo. Someone who is not in the live presence list (they left, or are only an author of an old message) gets no photo: the card
  * falls back to the initial, as it always has.
  */

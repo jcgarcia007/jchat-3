@@ -40,6 +40,7 @@ export function createPresentPoller<R>(deps: PresentPollerDeps<R>): PresentPolle
   let repeat: unknown = null;
   let pending: unknown = null;
   let generation = 0;
+  let again = false;
 
   const run = () => {
     inFlight = true;
@@ -51,11 +52,19 @@ export function createPresentPoller<R>(deps: PresentPollerDeps<R>): PresentPolle
       .then((result) => {
         inFlight = false;
         if (running && mine === generation) deps.onResult(result);
+        if (again) {
+          again = false;
+          trigger(); // asked while this call was in flight: its answer may already be old
+        }
       });
   };
 
   const trigger = () => {
-    if (!running || inFlight || !deps.isForeground()) return;
+    if (!running || !deps.isForeground()) return;
+    if (inFlight) {
+      again = true;
+      return;
+    }
     const wait = lastAt + minGapMs - deps.now();
     if (wait > 0) {
       if (pending === null) {
@@ -79,6 +88,7 @@ export function createPresentPoller<R>(deps: PresentPollerDeps<R>): PresentPolle
     },
     stop() {
       running = false;
+      again = false;
       generation += 1;
       if (repeat !== null) deps.clearRepeat(repeat);
       if (pending !== null) deps.clearTimer(pending);
