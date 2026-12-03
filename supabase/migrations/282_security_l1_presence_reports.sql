@@ -1,5 +1,5 @@
 -- 282 — Seguridad L1-3: lista de presentes solo dentro del chat, reportes de Match sin abuso y privacidad del denunciante.
--- ESTADO: NO APLICADA. La aplica Planning por MCP cuando Juan diga «aplica 282».
+-- ESTADO: APLICADA en producción el 2026-12-02 (Planning, MCP).
 --
 -- Aditiva: no quita políticas ni permisos; la app (builds 18/19) y la web publicadas llaman igual y reciben la misma forma.
 --   A. room_present_users(room): nueva (la usará el build 20). MOB-1 sigue abierto hasta que los canales Realtime cambien.
