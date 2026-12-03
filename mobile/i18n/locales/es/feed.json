@@ -12,7 +12,8 @@
     "unlikeA11y": "Quitar me gusta",
     "commentsA11y": "Ver comentarios ({{count}})",
     "shareA11y": "Compartir publicación",
-    "shareOnJChat": "@{{username}} en JChat"
+    "shareOnJChat": "@{{username}} en JChat",
+    "openProfileA11y": "Abrir el perfil de {{name}}"
   },
   "list": {
     "loadError": "No se pudo cargar el feed. Desliza hacia abajo para reintentar.",
@@ -81,6 +82,7 @@
       "inappropriate": "Contenido inapropiado",
       "impersonation": "Suplantación de identidad",
       "other": "Otro"
-    }
+    },
+    "blockUser": "Bloquear a @{{username}}"
   }
 }

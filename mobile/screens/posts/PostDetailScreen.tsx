@@ -22,6 +22,7 @@ import { formatLocalDateTime } from '../../utils/localTime';
 import { ReportReasonSheet } from '../../components/report/ReportReasonSheet';
 import {
   IconArrowLeft,
+  IconBan,
   IconDots,
   IconFlag,
   IconHeart,
@@ -49,6 +50,7 @@ import {
   type PostRow,
 } from '../../services/posts';
 import { getPublicProfile, type PublicProfileRow } from '../../services/users';
+import { blockUser, getBlockRelations } from '../../services/blocks';
 import BusinessAvatar from '../../components/megaphone/BusinessAvatar';
 import { toUserMessage } from '../../utils/errors';
 import { checkMessage } from '../../utils/messageFilter';
@@ -93,16 +95,17 @@ export default function PostDetailScreen(): React.JSX.Element {
     try {
       const postRow = await getPostById(params.postId);
       if (!postRow) throw new Error(t('detail.notFound'));
-      const [authorRow, commentRows, count, likedByMe] = await Promise.all([
+      const [authorRow, commentRows, count, likedByMe, blockedIds] = await Promise.all([
         // Business posts show the business, never the owner's personal profile.
         postRow.business_id ? Promise.resolve(null) : getPublicProfile(postRow.user_id),
         getComments(postRow.id),
         getLikeCount(postRow.id),
         user?.id ? isPostLiked(postRow.id, user.id) : Promise.resolve(false),
+        getBlockRelations().catch(() => new Set<string>()),
       ]);
       setPost(postRow);
       setAuthor(authorRow);
-      setComments(commentRows);
+      setComments(commentRows.filter((row) => !blockedIds.has(row.user_id)));
       setLikeCount(count);
       setLiked(likedByMe);
     } catch (error) {
@@ -140,7 +143,8 @@ export default function PostDetailScreen(): React.JSX.Element {
     try {
       await addComment(post.id, user.id, body);
       setComment('');
-      setComments(await getComments(post.id));
+      const [rows, blockedIds] = await Promise.all([getComments(post.id), getBlockRelations().catch(() => new Set<string>())]);
+      setComments(rows.filter((row) => !blockedIds.has(row.user_id)));
     } catch {
       showAlert(t('detail.actionFailedTitle'), t('detail.commentFailed'));
     } finally { setBusy(false); }
@@ -159,15 +163,34 @@ export default function PostDetailScreen(): React.JSX.Element {
     });
   }, [navigation, post, t, user?.id]);
 
-  // Long-press a comment of someone else → offer to report it (the sheet below sends it as content_type 'comment').
+  // Same confirmation, texts and RPC as blocking from the profile. Blocking the post's author leaves the post;
+  // blocking a commenter removes their comments from the list.
+  const confirmBlock = useCallback((targetId: string, username: string) => {
+    if (!post || busy) return;
+    void confirm(t('block.title', { ns: 'profile', username }), t('report.blockMessage', { ns: 'common' }), { confirmText: t('block.confirm', { ns: 'profile' }), cancelText: t('detail.cancel'), destructive: true }).then((accepted) => {
+      if (!accepted) return;
+      setBusy(true);
+      void blockUser(targetId)
+        .then(() => {
+          if (targetId === post.user_id) navigation.goBack();
+          else setComments((rows) => rows.filter((row) => row.user_id !== targetId));
+        })
+        .catch(() => showAlert(t('actions.errorTitle', { ns: 'profile' }), t('block.error', { ns: 'profile' })))
+        .finally(() => setBusy(false));
+    });
+  }, [busy, navigation, post, t]);
+
+  const openProfile = useCallback((userId: string) => {
+    navigation.navigate('UserProfile', { userId });
+  }, [navigation]);
+
+  // Long-press a comment of someone else → report it (content_type 'comment') or block its author.
+  const [commentMenu, setCommentMenu] = useState<{ id: string; userId: string; name: string; username: string | null } | null>(null);
   const [reportComment, setReportComment] = useState<{ id: string; name: string } | null>(null);
   const handleCommentLongPress = useCallback((item: CommentRow, name: string) => {
     if (!user?.id || item.user_id === user.id) return;
-    void confirm(name, undefined, { confirmText: t('common:report.comment'), cancelText: t('detail.cancel') }).then((accepted) => {
-      if (!accepted) return;
-      setReportComment({ id: item.id, name });
-    });
-  }, [t, user?.id]);
+    setCommentMenu({ id: item.id, userId: item.user_id, name, username: item.author?.username ?? null });
+  }, [user?.id]);
 
   if (loading || !post) {
     return <View style={[styles.center, { backgroundColor: c.bgBase }]}><Spinner color={c.brandText} /></View>;
@@ -192,13 +215,19 @@ export default function PostDetailScreen(): React.JSX.Element {
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled">
-          <View style={styles.authorRow}>
+          <TouchableOpacity
+            style={styles.authorRow}
+            disabled={Boolean(post.business_id)}
+            onPress={() => openProfile(post.user_id)}
+            accessibilityRole={post.business_id ? undefined : 'button'}
+            accessibilityLabel={post.business_id ? undefined : t('post.openProfileA11y', { name: authorName })}
+          >
             {post.business_id ? <BusinessAvatar emoji={business?.icon_emoji ?? null} iconUrl={business?.icon_url ?? null} logoUrl={business?.logo_url ?? null} size={42} /> : author?.avatar_url ? <Image source={{ uri: author.avatar_url }} style={[styles.avatar, { backgroundColor: c.bgSurface }]} /> : <View style={[styles.avatar, { backgroundColor: c.bgSurface }]} />}
             <View style={styles.authorCopy}>
               <Text style={[styles.authorName, { color: c.textPrimary }]}>{authorName}</Text>
               <Text style={[styles.date, { color: c.textTertiary }]}>{date}</Text>
             </View>
-          </View>
+          </TouchableOpacity>
 
           {post.media_urls.length > 0 ? (
             <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} accessibilityLabel={t('post.photosA11y')}>
@@ -224,7 +253,17 @@ export default function PostDetailScreen(): React.JSX.Element {
             <Text style={[styles.commentsTitle, { color: c.textPrimary }]}>{t('detail.comments')}</Text>
             {comments.length === 0 ? <Text style={[styles.emptyComments, { color: c.textTertiary }]}>{t('detail.noComments')}</Text> : comments.map((item) => (
               <Pressable key={item.id} onLongPress={() => handleCommentLongPress(item, item.author?.display_name || item.author?.username || t('post.unknownAuthor'))} delayLongPress={350} style={[styles.commentRow, { borderBottomColor: c.borderSubtle }]}>
-                <Text style={[styles.commentAuthor, { color: c.textPrimary }]}>{item.author?.display_name || item.author?.username || t('post.unknownAuthor')}</Text>
+                <Pressable
+                  style={styles.commentAuthorRow}
+                  onPress={() => openProfile(item.user_id)}
+                  onLongPress={() => handleCommentLongPress(item, item.author?.display_name || item.author?.username || t('post.unknownAuthor'))}
+                  delayLongPress={350}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('post.openProfileA11y', { name: item.author?.display_name || item.author?.username || t('post.unknownAuthor') })}
+                >
+                  {item.author?.avatar_url ? <Image source={{ uri: item.author.avatar_url }} style={[styles.commentAvatar, { backgroundColor: c.bgSurface }]} /> : <View style={[styles.commentAvatar, { backgroundColor: c.bgSurface }]} />}
+                  <Text style={[styles.commentAuthor, { color: c.textPrimary }]}>{item.author?.display_name || item.author?.username || t('post.unknownAuthor')}</Text>
+                </Pressable>
                 <Text style={[styles.commentBody, { color: c.textSecondary }]}>{item.body}</Text>
                 <Text style={[styles.commentDate, { color: c.textTertiary }]}>{formatLocalDateTime(item.created_at, i18n.language)}</Text>
               </Pressable>
@@ -247,7 +286,18 @@ export default function PostDetailScreen(): React.JSX.Element {
         <View style={[styles.sheet, { backgroundColor: c.bgElevated, borderColor: c.borderSubtle }]}>
           <View style={styles.sheetHandleWrap}><View style={[styles.sheetHandle, { backgroundColor: c.borderSubtle }]} /></View>
           {isOwner ? <SheetRow label={t('detail.delete')} color={c.dangerText} borderColor={c.borderSubtle} icon={<IconTrash size={20} color={c.dangerText} />} onPress={confirmDelete} /> : <SheetRow label={t('detail.reportPost')} color={c.dangerText} borderColor={c.borderSubtle} icon={<IconFlag size={20} color={c.dangerText} />} onPress={() => { setMenuVisible(false); setReportVisible(true); }} />}
+          {!isOwner && !post.business_id && author?.username ? <SheetRow label={t('detail.blockUser', { username: author.username })} color={c.dangerText} borderColor={c.borderSubtle} icon={<IconBan size={20} color={c.dangerText} />} onPress={() => { setMenuVisible(false); confirmBlock(post.user_id, author.username); }} /> : null}
           <SheetRow label={t('detail.cancel')} color={c.textSecondary} borderColor={c.borderSubtle} icon={<IconX size={20} color={c.textSecondary} />} onPress={() => setMenuVisible(false)} />
+        </View>
+      </AppModal>
+
+      <AppModal visible={commentMenu !== null} transparent animationType="slide" onRequestClose={() => setCommentMenu(null)}>
+        <Pressable accessible={false} style={[styles.backdrop, { backgroundColor: c.scrim }]} onPress={() => setCommentMenu(null)} />
+        <View style={[styles.sheet, { backgroundColor: c.bgElevated, borderColor: c.borderSubtle }]}>
+          <View style={styles.sheetHandleWrap}><View style={[styles.sheetHandle, { backgroundColor: c.borderSubtle }]} /></View>
+          {commentMenu ? <SheetRow label={t('common:report.comment')} color={c.dangerText} borderColor={c.borderSubtle} icon={<IconFlag size={20} color={c.dangerText} />} onPress={() => { setCommentMenu(null); setReportComment({ id: commentMenu.id, name: commentMenu.name }); }} /> : null}
+          {commentMenu?.username ? <SheetRow label={t('detail.blockUser', { username: commentMenu.username })} color={c.dangerText} borderColor={c.borderSubtle} icon={<IconBan size={20} color={c.dangerText} />} onPress={() => { const { userId, username } = commentMenu; setCommentMenu(null); if (username) confirmBlock(userId, username); }} /> : null}
+          <SheetRow label={t('detail.cancel')} color={c.textSecondary} borderColor={c.borderSubtle} icon={<IconX size={20} color={c.textSecondary} />} onPress={() => setCommentMenu(null)} />
         </View>
       </AppModal>
 
@@ -278,7 +328,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingVertical: 14 }, caption: { fontSize: 15, lineHeight: 22 }, placeRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 }, place: { fontSize: 13 },
   engagementRow: { flexDirection: 'row', gap: 22, marginTop: 16 }, engagementButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }, engagementText: { fontSize: 14, fontWeight: '700' },
   commentsTitle: { marginTop: 14, fontSize: 17, fontWeight: '800' }, emptyComments: { marginTop: 10, fontSize: 14 },
-  commentRow: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth }, commentAuthor: { fontSize: 13, fontWeight: '700' }, commentBody: { marginTop: 3, fontSize: 14, lineHeight: 20 }, commentDate: { marginTop: 5, fontSize: 11 },
+  commentRow: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth }, commentAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }, commentAvatar: { width: 24, height: 24, borderRadius: 12 }, commentAuthor: { fontSize: 13, fontWeight: '700' }, commentBody: { marginTop: 3, fontSize: 14, lineHeight: 20 }, commentDate: { marginTop: 5, fontSize: 11 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderTopWidth: StyleSheet.hairlineWidth },
   commentInput: { flex: 1, minHeight: 42, maxHeight: 100, borderRadius: 21, borderWidth: 1, paddingHorizontal: 15, paddingVertical: 9 }, sendButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }, sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingBottom: 30 },

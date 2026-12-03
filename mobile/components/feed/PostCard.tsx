@@ -64,6 +64,8 @@ export interface PostCardProps {
   onToggleLike: (post: PostRow) => void;
   /** Called when the user taps the comment area — parent owns the sheet. */
   onOpenComments: (post: PostRow) => void;
+  /** Called when the user taps the author's avatar or name. */
+  onOpenAuthor: (post: PostRow) => void;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -72,6 +74,7 @@ export default function PostCard({
   post,
   onToggleLike,
   onOpenComments,
+  onOpenAuthor,
 }: PostCardProps) {
   const c = useThemeColors();
   // The photo (index) open full screen; the viewer pages through all the post's photos.
@@ -144,7 +147,12 @@ export default function PostCard({
       ]}
     >
       {/* ── Header: avatar + name + timestamp ── */}
-      <View style={styles.header}>
+      <TouchableOpacity
+        style={styles.header}
+        onPress={() => onOpenAuthor(post)}
+        accessibilityRole="button"
+        accessibilityLabel={t('post.openProfileA11y', { name: authorName })}
+      >
         {post.author?.avatar_url ? (
           <Image
             source={{ uri: post.author.avatar_url }}
@@ -171,7 +179,7 @@ export default function PostCard({
             {relativeTime(post.created_at, t)}
           </Text>
         </View>
-      </View>
+      </TouchableOpacity>
 
       {/* ── Caption ── */}
       {post.caption ? (

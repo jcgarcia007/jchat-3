@@ -47,6 +47,7 @@ import {
   type PostRow,
 } from '../../services/posts';
 import PostCard from '../../components/feed/PostCard';
+import { subscribeBlockChanges } from '../../services/blocks';
 
 // ─── Local helper — get IDs the current user follows ─────────────────────────
 
@@ -253,6 +254,15 @@ export default function FeedScreen() {
     [user?.id],
   );
 
+  // ── Blocking someone (from a post or their profile) drops their posts without a reload ──
+  useEffect(() => subscribeBlockChanges(({ userId, blocked }) => {
+    if (blocked) setPosts((prev) => prev.filter((p) => p.user_id !== userId));
+  }), []);
+
+  const handleOpenAuthor = useCallback((post: PostRow) => {
+    navigation.navigate('UserProfile', { userId: post.user_id });
+  }, [navigation]);
+
   // ── 7. Open comments — PostDetail already lists and creates comments ──────
   const handleOpenComments = useCallback((post: PostRow) => {
     navigation.navigate('PostDetail', { postId: post.id });
@@ -266,9 +276,10 @@ export default function FeedScreen() {
         post={item}
         onToggleLike={handleToggleLike}
         onOpenComments={handleOpenComments}
+        onOpenAuthor={handleOpenAuthor}
       />
     ),
-    [handleToggleLike, handleOpenComments],
+    [handleToggleLike, handleOpenComments, handleOpenAuthor],
   );
 
   const keyExtractor = useCallback((item: PostRow) => item.id, []);

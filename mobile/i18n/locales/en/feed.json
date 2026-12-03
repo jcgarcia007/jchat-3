@@ -12,7 +12,8 @@
     "unlikeA11y": "Unlike post",
     "commentsA11y": "View comments ({{count}})",
     "shareA11y": "Share post",
-    "shareOnJChat": "@{{username}} on JChat"
+    "shareOnJChat": "@{{username}} on JChat",
+    "openProfileA11y": "Open {{name}}'s profile"
   },
   "list": {
     "loadError": "Could not load feed. Pull down to retry.",
@@ -81,6 +82,7 @@
       "inappropriate": "Inappropriate content",
       "impersonation": "Impersonation",
       "other": "Other"
-    }
+    },
+    "blockUser": "Block @{{username}}"
   }
 }
