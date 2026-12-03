@@ -1,9 +1,8 @@
 /**
  * JChat 3.0 — Auth context (Stage 1 prerequisite, replaces Task 0.7 useAuthStub)
  *
- * Wraps Supabase auth session. `isAuthenticated` is derived from a live session
- * OR a local dev bypass (so the nav shell stays testable before real login is
- * wired end-to-end against a backend). Screens consume this via `useAuth()`.
+ * Wraps Supabase auth session. `isAuthenticated` is derived from a live session.
+ * Screens consume this via `useAuth()`.
  */
 
 import React, {
@@ -68,8 +67,6 @@ interface AuthContextValue {
   refreshAge: () => Promise<void>;
   /** Keep the gate in 'loading' while a sign-up flow calls confirm_age itself. */
   holdAgeGate: (hold: boolean) => void;
-  /** Dev-only: enter the app without a real session (placeholder buttons). */
-  devBypass: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -81,7 +78,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Error monitoring knows the user by ID only (never e-mail / name); cleared on sign-out.
   useEffect(() => setMonitoringUser(session?.user?.id ?? null), [session?.user?.id]);
   const [loading, setLoading] = useState(true);
-  const [bypass, setBypass] = useState(false);
   const [locked, setLocked] = useState(false);
   const [justSignedIn, setJustSignedIn] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
@@ -301,7 +297,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.removeItem(RECOVERY_PENDING_KEY);
     setIsRecovering(false);
   }, []);
-  const devBypass = useCallback(() => setBypass(true), []);
   const signOut = useCallback(async () => {
     const userId = session?.user?.id;
     if (userId) {
@@ -318,7 +313,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.warn('[AuthContext] Failed to clear push token before sign out:', message);
       }
     }
-    setBypass(false);
     setLocked(false);
     setJustSignedIn(false);
     setAgeHold(false);
@@ -326,9 +320,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut({ scope: 'local' });
   }, [session?.user?.id]);
 
-  const ageStatus: AgeStatus = bypass && !session
-    ? 'confirmed'
-    : ageHold || !session || ageState?.userId !== session.user.id
+  const ageStatus: AgeStatus = ageHold || !session || ageState?.userId !== session.user.id
       ? 'loading'
       : ageState.status;
 
@@ -337,7 +329,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session,
       user: session?.user ?? null,
       loading,
-      isAuthenticated: !!session || bypass,
+      isAuthenticated: !!session,
       locked,
       unlock,
       justSignedIn,
@@ -348,10 +340,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ageStatus,
       refreshAge,
       holdAgeGate,
-      devBypass,
       signOut,
     }),
-    [ageStatus, refreshAge, holdAgeGate, session, loading, bypass, locked, unlock, justSignedIn, clearJustSignedIn, isRecovering, beginRecovery, clearRecovery, devBypass, signOut],
+    [ageStatus, refreshAge, holdAgeGate, session, loading, locked, unlock, justSignedIn, clearJustSignedIn, isRecovering, beginRecovery, clearRecovery, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
