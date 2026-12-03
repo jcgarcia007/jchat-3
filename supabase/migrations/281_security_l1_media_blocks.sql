@@ -1,5 +1,5 @@
 -- 281 · Seguridad L1-2: una foto con fila no se puede sustituir + el bloqueo funciona en comentarios y «me gusta»
--- ESTADO: NO APLICADA. La aplica Planning por MCP cuando Juan diga «aplica 281».
+-- ESTADO: APLICADA en producción el 2026-12-02 (Planning, MCP).
 -- Hallazgos: P07A-04 (parte A) · P07A-02 (parte B).
 -- No destructiva y re-ejecutable: no borra ni cambia datos. Todo son políticas AS RESTRICTIVE (se suman a las existentes) para authenticated;
 -- service_role (delete-account, purgas, moderación, borrado de super-admin) no se ve afectado.
