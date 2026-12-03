@@ -23,26 +23,24 @@ import type { CartModifierSelection } from '../../context/CartContext';
 import type { MenuItem, MenuOptionChoice } from '../../services/menu';
 import type { MainStackParamList } from '../../navigation/AppNavigator';
 import { showAlert } from '../../utils/dialog';
+import { webViewNavigation } from '../../utils/webViewNavigation';
 
 type WebRoute = RouteProp<MainStackParamList, 'MenuWebPreview'>;
 type WebNav = NativeStackNavigationProp<MainStackParamList, 'MenuWebPreview'>;
 
-const OWN_DOMAIN = /^https:\/\/([a-z0-9-]+\.)*jchat\.cloud(\/|$|\?)/i;
-
 /**
- * The WebView's top-level page may only navigate inside our own domain; anything else opens in the
- * system browser. Sub-frames (the Stripe.js iframe the web menu loads from js.stripe.com) are page
- * content, not navigation: on iOS they reach this callback too, and must NOT be sent to Safari.
+ * Which navigations stay in the WebView, open outside or are blocked: utils/webViewNavigation.ts.
+ * Sub-frames (the Stripe.js iframe the web menu loads from js.stripe.com) are page content, not
+ * navigation: on iOS they reach this callback too, and must NOT be sent to Safari.
  * `originWhitelist` is therefore wide open — react-native-webview applies it to every request,
  * sub-frames included, and would itself open the non-matching ones with Linking before this runs.
  */
 const WEB_ORIGIN_WHITELIST = ['*'];
 
 function shouldStartLoad(request: { url: string; isTopFrame?: boolean }): boolean {
-  if (request.url === 'about:blank' || OWN_DOMAIN.test(request.url)) return true;
-  if (request.isTopFrame === false) return true;
-  void Linking.openURL(request.url).catch(() => undefined);
-  return false;
+  const action = webViewNavigation(request.url, request.isTopFrame);
+  if (action === 'external') void Linking.openURL(request.url).catch(() => undefined);
+  return action === 'load';
 }
 
 // What the web sends when the user taps "Continuar al pago" in app mode
