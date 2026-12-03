@@ -16,7 +16,7 @@ R="$ROOT/supabase/rollbacks/281_security_l1_media_blocks_rollback.sql"
 TMP=$(mktemp)
 {
 printf '\\set ON_ERROR_STOP on\nbegin;\n'
-for m in $(cd "$ROOT/supabase/migrations" && ls 2[5-7][0-9]_*.sql | sed 's/\.sql$//' | awk -F_ '$1>=258 && $1<=280'); do
+for m in $(cd "$ROOT/supabase/migrations" && ls 2[5-8][0-9]_*.sql | sed 's/\.sql$//' | awk -F_ '$1>=258 && $1<=280'); do
   cat "$ROOT/supabase/migrations/$m.sql"
 done
 [ -n "${PRE:-}" ] || cat "$M" "$M" "$R"
