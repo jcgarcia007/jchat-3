@@ -61,3 +61,17 @@ export function createSignalDebounce(
     },
   };
 }
+
+/**
+ * The owner enters without a geofence, so the server's list does not include them: put them first in their OWN row.
+ * Local only (nothing is published or written), and only for the owner who is not incognito.
+ */
+export function withOwnerSelf(
+  people: PresentPerson[],
+  self: { id: string | null | undefined; display_name: string; avatar_url: string | null },
+  options: { isOwner: boolean; incognito: boolean },
+): PresentPerson[] {
+  const { id, display_name, avatar_url } = self;
+  if (!options.isOwner || options.incognito || !id || people.some((person) => person.id === id)) return people;
+  return [{ id, display_name, avatar_url }, ...people];
+}

@@ -80,6 +80,7 @@ import { subscribeMyProfileChanged } from '../../services/profileEvents';
 import { GiftSheet } from '../../components/gift/GiftSheet';
 import { useGiftAvailable } from '../../hooks/useGiftAvailable';
 import { useRoomPresence } from '../../hooks/useRoomPresence';
+import { withOwnerSelf } from '../../utils/roomPresence';
 import { useOrdersBar } from '../../context/OrdersBarContext';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useDmUnread } from '../../hooks/useDmUnread';
@@ -625,7 +626,17 @@ export default function ChatRoomScreen() {
   }, [business?.name, venue]);
 
   // The people in the venue's chat; demo mode falls back to demo users. A block or a removal hides the person at once.
-  const usersInRoom = (isSupabaseConfigured ? people : DEMO_USERS).filter(
+  // The owner has no geo-presence: they are added to their own row, with the name / photo this screen already holds.
+  const peopleWithOwner = withOwnerSelf(
+    people,
+    {
+      id: user?.id,
+      display_name: (user?.id ? userNameCacheRef.current.get(user.id) : undefined) ?? t('chatRoom.fallbackUserName'),
+      avatar_url: (user?.id ? userAvatarCacheRef.current.get(user.id) : undefined) ?? null,
+    },
+    { isOwner, incognito: !!enteredIncognito?.enabled },
+  );
+  const usersInRoom = (isSupabaseConfigured ? peopleWithOwner : DEMO_USERS).filter(
     (u) => !hiddenUserIds.has(u.id) && !blockedIds.has(u.id),
   );
   const activeCount = usersInRoom.length;

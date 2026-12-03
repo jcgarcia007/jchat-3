@@ -14,7 +14,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const dir = mkdtempSync(join(tmpdir(), 'present-users-'));
 const opts = { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } };
 for (const name of ['roomPresence', 'presentPoller']) writeFileSync(join(dir, `${name}.mjs`), ts.transpileModule(read(`utils/${name}.ts`), opts).outputText);
-const { PRESENCE_SIGNAL_PAYLOAD, PRESENCE_SIGNAL_DEBOUNCE_MS, presenceConnectionKey, parsePresentRows, createSignalDebounce } = await import(pathToFileURL(join(dir, 'roomPresence.mjs')).href);
+const { PRESENCE_SIGNAL_PAYLOAD, PRESENCE_SIGNAL_DEBOUNCE_MS, presenceConnectionKey, parsePresentRows, createSignalDebounce, withOwnerSelf } = await import(pathToFileURL(join(dir, 'roomPresence.mjs')).href);
 const { createPresentPoller, PRESENT_POLL_INTERVAL_MS, PRESENT_POLL_MIN_GAP_MS } = await import(pathToFileURL(join(dir, 'presentPoller.mjs')).href);
 
 // ── nothing about a person travels on a public channel ──────────────────────────────────────────────────────
@@ -243,7 +243,32 @@ test('hook: a failed call keeps the last list; no calls unless enabled; foregrou
 test('ChatRoomScreen: the avatar row and the count are the server list of the entry room', () => {
   const room = read('screens/chat/ChatRoomScreen.tsx');
   assert.match(room, /useRoomPresence\(\{\s*roomId: rootRoomId,\s*enabled: isSupabaseConfigured && !entryVisible && !!user\?\.id,/);
-  assert.match(room, /const usersInRoom = \(isSupabaseConfigured \? people : DEMO_USERS\)\.filter\(/);
+  assert.match(room, /const usersInRoom = \(isSupabaseConfigured \? peopleWithOwner : DEMO_USERS\)\.filter\(/);
   assert.match(room, /const activeCount = usersInRoom\.length;/);
   assert.match(room, /onChange: presenceChanged,/);
+});
+
+// ── the owner sees themself (they have no geo-presence) ─────────────────────────────────────────────────────
+const self = { id: 'owner', display_name: 'Olga', avatar_url: null };
+const ana = { id: 'a', display_name: 'Ana', avatar_url: null };
+const asOwner = { isOwner: true, incognito: false };
+
+test('withOwnerSelf: the owner missing from the list goes first; an empty list becomes just the owner', () => {
+  assert.deepEqual(withOwnerSelf([ana], self, asOwner), [self, ana]);
+  assert.deepEqual(withOwnerSelf([], self, asOwner), [self]);
+});
+
+test('withOwnerSelf: untouched when already listed, incognito, not the owner, or without an id', () => {
+  const listed = [ana, { ...self }];
+  assert.equal(withOwnerSelf(listed, self, asOwner), listed);
+  const people = [ana];
+  assert.equal(withOwnerSelf(people, self, { isOwner: true, incognito: true }), people);
+  assert.equal(withOwnerSelf(people, self, { isOwner: false, incognito: false }), people);
+  assert.equal(withOwnerSelf(people, { ...self, id: undefined }, asOwner), people);
+});
+
+test('ChatRoomScreen: the owner is added only locally, with the incognito and owner flags', () => {
+  const room = read('screens/chat/ChatRoomScreen.tsx');
+  assert.match(room, /withOwnerSelf\(\s*people,/);
+  assert.match(room, /\{ isOwner, incognito: !!enteredIncognito\?\.enabled \}/);
 });
