@@ -38,8 +38,8 @@ export interface SendMapReactionParams {
 
 /** Payload broadcast on the Realtime channel for each reaction. */
 export interface MapReactionBroadcastPayload {
+  // No person data: this is a public topic (MOB-1). Who reacted stays in the table, under RLS.
   emoji: string;
-  userId: string;
   businessId: string;
   roomId: string;
   sentAt: string; // ISO timestamp
@@ -106,7 +106,6 @@ export async function sendMapReaction(
 
   const broadcastPayload: MapReactionBroadcastPayload = {
     emoji,
-    userId,
     businessId,
     roomId,
     sentAt,
@@ -167,7 +166,8 @@ export function subscribeMapReactions(
       'broadcast',
       { event: 'emoji' },
       ({ payload }: { payload: MapReactionBroadcastPayload }) => {
-        cb(payload);
+        // Only these fields: older builds still send a user id, which is dropped here.
+        cb({ emoji: payload.emoji, businessId: payload.businessId, roomId: payload.roomId, sentAt: payload.sentAt });
       },
     )
     .subscribe();
