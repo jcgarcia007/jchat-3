@@ -11,8 +11,8 @@
  * Only gifts.from_user / to_user are SET NULL (the gift stays, without the person); orders, offers and logs keep their rows
  * without the person's identity (SET NULL on nullable columns).
  *
- * Stripe: users.stripe_customer_id / stripe_subscription_id are NOT touched here (cancelling the subscription and the customer
- * belongs to the business-owner deletion flow, not yet built; see the audit, B2-3).
+ * Stripe: a live subscription (users.stripe_subscription_id) is cancelled before anything is deleted, for ANY account (an owner's inside
+ * the owner flow, everyone else's in step 2c). If Stripe fails, the account stays. The Stripe customer is NOT deleted (billing records).
  *
  * radius_increase_requests references the user with NO ACTION FKs, so those
  * rows must be cleared BEFORE the delete or the cascade fails.
@@ -23,11 +23,14 @@
  * Errors answer with a CODED reason (never the raw error text): the body is { error: <code>, code: <code> } and the app shows
  * "We couldn't delete your account. Write to us at <contact> (code: <code>)". Codes:
  *   GET (dry run, changes nothing): 200 { owner: false } | 200 { owner: true, businesses: [{id, name, city}] } | the owner blockers below.
+ *       With a subscription the 200 answers also carry subscription_will_cancel: true.
  *   401 missing_auth · 401 invalid_session · 405 method_not_allowed
  *   409 owner_has_business   — LEGACY: the caller owns a venue and did not send confirmOwnerClose (old app); nothing was deleted
  *   409 owner_open_orders    — (owner) orders in progress / open tables: { open: [{business_id, business_name, kind, n}] }; nothing was closed
  *   409 stripe_balance_pending — (owner) Connect balance > 0: { balances: [{business_id, business_name, currency, amount(cents)}] }; nothing was closed
- *   502 stripe_balance_check_failed · subscription_cancel_failed — (owner) Stripe failed; nothing was closed
+ *   502 stripe_balance_check_failed — (owner) Stripe failed; nothing was closed
+ *   502 subscription_cancel_failed — the subscription could not be cancelled (Stripe error or no key); nothing was closed or deleted
+ *       (security_logs 'delete_subscription_cancel_failed' / 'owner_delete_subscription_cancel_failed'); retry is safe
  *   500 owner_close_failed   — (owner) a venue could not be closed: { state: { subscriptionCancelled, closed, total } }; retry is safe
  *   500 server_misconfigured · owner_check_failed · cleanup_failed
  *   500 evidence_copy_failed — (D7) the files of reported content (a report pending or inside the NCMEC term) could not be copied to the private
@@ -59,7 +62,7 @@ import { classifyDeleteError } from "../_shared/deleteAccountErrors.ts";
 import { purgeUserObjects, type PurgeAdmin } from "../_shared/deleteAccountStorage.ts";
 import { copyHeldEvidence, runEvidenceStep, type EvidenceDeps, type EvidenceEntry, type HeldEvidenceRow } from "../_shared/reportEvidence.ts";
 import { revokeAppleOnDelete, type RevokeAdmin } from "../_shared/appleRevoke.ts";
-import { closeOwnerBusinesses, ownerPreflight, type OwnerDeps } from "../_shared/ownerClose.ts";
+import { cancelSubscriptionBeforeDelete, closeOwnerBusinesses, ownerPreflight, subscriptionNotice, type OwnerDeps } from "../_shared/ownerClose.ts";
 import { deliverClosedReservationEmails, type EmailDeps } from "../_shared/ownerCloseEmails.ts";
 import { getPublishableKey, getSecretKey } from "../_shared/supabaseAdmin.ts";
 
@@ -136,8 +139,10 @@ function buildOwnerDeps(admin: SupabaseClient, userId: string): OwnerDeps {
         };
       },
       async cancelSubscription(subscriptionId) {
-        // Immediately, no proration, no refund of the period already paid.
-        await (await getStripe()).subscriptions.cancel(subscriptionId, { prorate: false, invoice_now: false });
+        // Immediately, no proration, no refund of the period already paid. Cancelling is a DELETE (idempotent at Stripe by itself).
+        await (await getStripe()).subscriptions.cancel(subscriptionId, { prorate: false, invoice_now: false }, {
+          idempotencyKey: `delete-account:cancel:${subscriptionId}`,
+        });
       },
       async disconnectAccount(accountId) {
         await (await getStripe()).accounts.del(accountId);
@@ -248,11 +253,12 @@ Deno.serve(async (req) => {
     }
 
     if (checkOnly) {
-      if (!ownsVenues) return jsonResponse({ owner: false });
+      const notice = await subscriptionNotice(ownerDeps, userId);
+      if (!ownsVenues) return jsonResponse({ owner: false, ...notice });
       try {
         const pre = await ownerPreflight(ownerDeps, userId);
-        if (pre.kind === "ok") return jsonResponse({ owner: true, businesses: pre.businesses });
-        if (pre.kind === "not_owner") return jsonResponse({ owner: false });
+        if (pre.kind === "ok") return jsonResponse({ owner: true, businesses: pre.businesses, ...notice });
+        if (pre.kind === "not_owner") return jsonResponse({ owner: false, ...notice });
         const { kind: _k, status, code, ...extra } = pre;
         return failureWith(code, status, extra);
       } catch (e) {
@@ -286,6 +292,9 @@ Deno.serve(async (req) => {
         return failure("owner_close_failed");
       }
     }
+
+    // 2c. Subscription of an account that owns no venue (P02-01): cancelled before anything is touched; if that fails, nothing is deleted.
+    if (!(await cancelSubscriptionBeforeDelete(ownerDeps, userId, ownsVenues))) return failure("subscription_cancel_failed", 502);
 
     // 3. Clear NO ACTION references that would block the cascade.
     //    requested_by → the user owns these requests, delete them.

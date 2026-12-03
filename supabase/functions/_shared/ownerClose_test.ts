@@ -1,5 +1,5 @@
 import { assertEquals, assert } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { closeOwnerBusinesses, ownerPreflight, type OwnerDeps, type OwnedBusiness, type OpenItem, type MoneyLine } from "./ownerClose.ts";
+import { cancelSubscriptionBeforeDelete, closeOwnerBusinesses, ownerPreflight, subscriptionNotice, type OwnerDeps, type OwnedBusiness, type OpenItem, type MoneyLine } from "./ownerClose.ts";
 import { buildClosedReservationEmail, deliverClosedReservationEmails, formatWhen, type EmailDeps, type EmailRow } from "./ownerCloseEmails.ts";
 
 const UID = "3ddf4a2e-1111-4222-8333-444455556666";
@@ -214,4 +214,72 @@ Deno.test("email: nothing to send -> no work; a thrown fetch never throws out", 
   const boom = emailDeps([ROW("e1")]);
   boom.deps.fetchFn = () => Promise.reject(new Error("offline"));
   assertEquals((await deliverClosedReservationEmails(boom.deps, ["e1"])).failed, 1);
+});
+
+// ── P02-01: the subscription of any account that is being deleted ───────────────────────────────
+
+const cancels = (calls: string[]) => calls.filter((c) => c.startsWith("cancelSub:"));
+
+Deno.test("delete: no subscription -> Stripe is not called, the delete goes on", async () => {
+  const f = fake({ owned: [], subscription: null });
+  assertEquals(await cancelSubscriptionBeforeDelete(f.deps, UID, false), true);
+  assertEquals(f.calls, []);
+});
+
+Deno.test("delete: subscription and no venue -> cancelled once, the delete goes on", async () => {
+  const f = fake({ owned: [], subscription: "sub_1" });
+  assertEquals(await cancelSubscriptionBeforeDelete(f.deps, UID, false), true);
+  assertEquals(cancels(f.calls), ["cancelSub:sub_1"]);
+  assertEquals(f.logs, []);
+});
+
+Deno.test("delete: an owner with a subscription -> exactly one cancellation, the owner flow's", async () => {
+  const f = fake({ subscription: "sub_1" });
+  const closed = await closeOwnerBusinesses(f.deps, UID);
+  assert(closed.ok && closed.state.subscriptionCancelled);
+  assertEquals(await cancelSubscriptionBeforeDelete(f.deps, UID, true), true);
+  assertEquals(cancels(f.calls), ["cancelSub:sub_1"]);
+});
+
+Deno.test("delete: Stripe says already cancelled / no such subscription -> the delete goes on", async () => {
+  for (const cancelError of [{ code: "resource_missing" }, new Error("No such subscription: 'sub_1'"), new Error("This subscription has already been canceled")]) {
+    const f = fake({ owned: [], subscription: "sub_1", cancelError });
+    assertEquals(await cancelSubscriptionBeforeDelete(f.deps, UID, false), true);
+    assertEquals(f.logs, []);
+  }
+});
+
+Deno.test("delete: Stripe fails or has no key -> do not delete; the log carries only a code", async () => {
+  for (const [cancelError, detail] of [[{ code: "api_error", message: "boom someone@example.com" }, "api_error"], [new Error("stripe_not_configured"), "stripe_error"]] as const) {
+    const f = fake({ owned: [], subscription: "sub_1", cancelError });
+    assertEquals(await cancelSubscriptionBeforeDelete(f.deps, UID, false), false);
+    assertEquals(f.logs, [{ action: "delete_subscription_cancel_failed", target: null, detail }]);
+  }
+});
+
+Deno.test("delete: the subscription cannot be read -> do not delete", async () => {
+  const f = fake({ owned: [] });
+  f.deps.subscriptionId = () => Promise.reject(new Error("owner_check_failed"));
+  assertEquals(await cancelSubscriptionBeforeDelete(f.deps, UID, false), false);
+  assertEquals(f.logs[0].detail, "subscription_lookup_failed");
+});
+
+Deno.test("dry run: reports the subscription without calling Stripe", async () => {
+  const withSub = fake({ owned: [], subscription: "sub_1" });
+  assertEquals(await subscriptionNotice(withSub.deps, UID), { subscription_will_cancel: true });
+  assertEquals(withSub.calls, []);
+  assertEquals(await subscriptionNotice(fake({ owned: [] }).deps, UID), {});
+});
+
+Deno.test("index.ts: the step runs on POST only, before the cleanup, the evidence copy, the purge and the delete", async () => {
+  const src = await Deno.readTextFile(new URL("../delete-account/index.ts", import.meta.url));
+  const at = (s: string) => {
+    const i = src.indexOf(s);
+    assert(i >= 0, s);
+    return i;
+  };
+  const step = at("await cancelSubscriptionBeforeDelete(ownerDeps, userId, ownsVenues)");
+  assert(at("if (checkOnly) {") < step);
+  for (const later of ['.from("radius_increase_requests")', "await runEvidenceStep(", "await purgeUserObjects(", "admin.auth.admin.deleteUser("]) assert(step < at(later), later);
+  assertEquals(src.split("subscriptions.cancel(").length, 2);
 });

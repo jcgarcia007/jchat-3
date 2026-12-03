@@ -134,26 +134,61 @@ export type OwnerClose =
   | { ok: true; state: OwnerCloseState; emailIds: string[] }
   | { ok: false; status: number; code: "subscription_cancel_failed" | "owner_close_failed" | "owner_open_orders"; state: OwnerCloseState };
 
+/** What cancelling the person's own subscription needs: the same dependencies the owner flow uses. */
+export type SubscriptionDeps = Pick<OwnerDeps, "subscriptionId" | "log"> & { stripe: Pick<OwnerDeps["stripe"], "cancelSubscription"> };
+
+export type SubscriptionCancel = { ok: true; cancelled: boolean } | { ok: false };
+
+/**
+ * Cancels users.stripe_subscription_id, if any. "Already cancelled / does not exist" counts as done. Any other Stripe failure (or no
+ * Stripe key) answers ok: false and logs only the Stripe error code. Reading the id may throw: the caller must not delete then.
+ */
+export async function cancelUserSubscription(deps: SubscriptionDeps, userId: string, logAction: string): Promise<SubscriptionCancel> {
+  const subId = await deps.subscriptionId(userId);
+  if (!subId) return { ok: true, cancelled: false };
+  try {
+    await deps.stripe.cancelSubscription(subId);
+  } catch (e) {
+    if (!isSubscriptionGone(e)) {
+      await deps.log(logAction, null, errorCode(e) || "stripe_error");
+      return { ok: false };
+    }
+  }
+  return { ok: true, cancelled: true };
+}
+
+/**
+ * delete-account (P02-01): the subscription of someone who owns NO venue. An owner's is cancelled by closeOwnerBusinesses (step 3), so
+ * nothing happens here for them: one cancellation per request. Fails closed, never throws: false means "do not delete the account".
+ */
+export async function cancelSubscriptionBeforeDelete(deps: SubscriptionDeps, userId: string, ownsVenues: boolean): Promise<boolean> {
+  if (ownsVenues) return true;
+  try {
+    return (await cancelUserSubscription(deps, userId, "delete_subscription_cancel_failed")).ok;
+  } catch {
+    await deps.log("delete_subscription_cancel_failed", null, "subscription_lookup_failed");
+    return false;
+  }
+}
+
+/** GET dry run: an extra field only when there is a subscription the delete will cancel. Reads our database, never Stripe. */
+export async function subscriptionNotice(deps: Pick<OwnerDeps, "subscriptionId">, userId: string): Promise<{ subscription_will_cancel?: true }> {
+  try {
+    return (await deps.subscriptionId(userId)) ? { subscription_will_cancel: true } : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Steps 3, 4 and 5. Call it only after a preflight "ok". */
 export async function closeOwnerBusinesses(deps: OwnerDeps, userId: string): Promise<OwnerClose> {
   const owned = await deps.listOwned(userId);
   const state: OwnerCloseState = { subscriptionCancelled: false, closed: 0, total: owned.length };
 
   // 3. subscription
-  const subId = await deps.subscriptionId(userId);
-  if (subId) {
-    try {
-      await deps.stripe.cancelSubscription(subId);
-      state.subscriptionCancelled = true;
-    } catch (e) {
-      if (isSubscriptionGone(e)) {
-        state.subscriptionCancelled = true;
-      } else {
-        await deps.log("owner_delete_subscription_cancel_failed", null, errorCode(e) || "stripe_error");
-        return { ok: false, status: 502, code: "subscription_cancel_failed", state };
-      }
-    }
-  }
+  const sub = await cancelUserSubscription(deps, userId, "owner_delete_subscription_cancel_failed");
+  if (!sub.ok) return { ok: false, status: 502, code: "subscription_cancel_failed", state };
+  state.subscriptionCancelled = sub.cancelled;
 
   // 4. close every venue (DB)
   const emailIds: string[] = [];
