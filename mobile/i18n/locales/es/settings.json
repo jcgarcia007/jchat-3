@@ -89,7 +89,8 @@
     "errorTooShort": "La contraseña debe tener al menos 8 caracteres.",
     "errorMismatch": "Las contraseñas no coinciden.",
     "successTitle": "Contraseña actualizada",
-    "successMessage": "Tu contraseña se cambió exitosamente."
+    "successMessage": "Tu contraseña se cambió exitosamente.",
+    "successOthersFailed": "Tu contraseña se cambió, pero no pudimos cerrar sesión en tus otros dispositivos. Si no reconoces alguno, vuelve a cambiar la contraseña."
   },
   "ownerDelete": {
     "title_one": "Tienes un local",

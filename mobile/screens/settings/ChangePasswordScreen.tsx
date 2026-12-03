@@ -104,12 +104,22 @@ export default function ChangePasswordScreen() {
       return;
     }
     const { error } = await supabase.auth.updateUser({ password: newPassword });
-    setLoading(false);
     if (error) {
+      setLoading(false);
       showAlert(t('changePassword.errorTitle'), toUserMessage(error));
       return;
     }
-    showAlert(t('changePassword.successTitle'), t('changePassword.successMessage'), [
+    // Sign out every other device (MOB-5). The password is already changed: a failure here only changes the notice.
+    let othersSignedOut = true;
+    try {
+      const { error: signOutOthersError } = await supabase.auth.signOut({ scope: 'others' });
+      if (signOutOthersError) throw signOutOthersError;
+    } catch (signOutError) {
+      othersSignedOut = false;
+      console.warn('[ChangePassword] could not revoke other sessions:', signOutError);
+    }
+    setLoading(false);
+    showAlert(t('changePassword.successTitle'), t(othersSignedOut ? 'changePassword.successMessage' : 'changePassword.successOthersFailed'), [
       { text: t('actions.ok', { ns: 'common' }), onPress: () => navigation.goBack() },
     ]);
   }, [currentPassword, newPassword, confirmPassword, t, tAuth, navigation, captchaEnabled, getCaptchaToken]);
