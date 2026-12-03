@@ -1,5 +1,5 @@
 -- 280 · Seguridad L1-1: un negocio no escribe sobre lo de otro + tope del radio de geovalla
--- ESTADO: NO APLICADA. La aplica Planning por MCP cuando Juan diga «aplica 280».
+-- ESTADO: APLICADA en producción el 2026-12-02 (Planning, MCP).
 -- Hallazgos: P09-01, P09-02, P03D-01 (parte A) · P05C-02, P09-03 (parte B).
 -- No destructiva y re-ejecutable: sin drop/delete/truncate, no cambia ningún dato ni el radio de ningún local.
 --
