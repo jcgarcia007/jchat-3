@@ -27,8 +27,6 @@ export const MAIN_SCREEN_FILES = [
   'screens/match/MatchHomeScreen.tsx', 'screens/match/MatchProfileScreen.tsx', 'screens/match/MatchActivityScreen.tsx',
   'screens/match/MatchInterestsScreen.tsx', 'screens/match/MatchItsAMatchScreen.tsx', 'screens/match/MatchMyProfileScreen.tsx',
   'screens/games/TodHomeScreen.tsx', 'components/games/TodCardModal.tsx', 'components/games/TodDrawResult.tsx', 'components/games/TodRoundCard.tsx',
-  // stories (reported and blocked from here)
-  'screens/stories/StoryViewerScreen.tsx',
 ];
 
 const PRESSABLES = new Set(['Pressable', 'TouchableOpacity', 'TouchableHighlight', 'TouchableWithoutFeedback', 'TouchableNativeFeedback']);

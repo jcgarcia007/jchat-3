@@ -1,8 +1,8 @@
-// Apple 1.2 / Google UGC: stories and Truth or Dare results must be reportable (and their author blockable) from a visible control,
+// Apple 1.2 / Google UGC: Truth or Dare results must be reportable (and their author blockable) from a visible control,
 // with the same report sheet as the chat. Static check of the sources + the 250 draft migration.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -10,17 +10,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const json = (p) => JSON.parse(read(p));
 
-test("'story' is a report content type on the app and on the web mirror", () => {
-  assert.match(read('mobile/utils/reportReasons.ts'), /'dm_message' \| 'story'/);
-  assert.match(read('web/lib/reportReasons.ts'), /'dm_message' \| 'story'/);
-});
-
-test('the story viewer shows Report and Block for other people\'s stories, with the chat report sheet', () => {
-  const src = read('mobile/screens/stories/StoryViewerScreen.tsx');
-  assert.match(src, /import \{ ReportReasonSheet \} from '\.\.\/\.\.\/components\/report\/ReportReasonSheet'/);
-  assert.match(src, /contentType="story"/);
-  assert.match(src, /!isOwnStory \?[\s\S]*testID="story-report"[\s\S]*testID="story-block"/);
-  assert.match(src, /blockUser\(currentGroup\.userId\)/);
+// Stories are not part of 1.0: the app must not offer them anywhere (the server objects stay until a later clean-up).
+test('the app has no stories: no screen, component, service, report type or text', () => {
+  for (const p of ['mobile/services/stories.ts', 'mobile/components/stories', 'mobile/screens/stories']) assert.ok(!existsSync(join(root, p)), p);
+  assert.doesNotMatch(read('mobile/utils/reportReasons.ts'), /'story'/);
+  assert.doesNotMatch(read('mobile/screens/feed/FeedScreen.tsx'), /Stor(y|ies)/);
+  assert.doesNotMatch(read('mobile/screens/settings/PrivacyScreen.tsx'), /Stories/);
+  for (const lang of ['en', 'es']) {
+    assert.deepEqual(Object.keys(json(`mobile/i18n/locales/${lang}/feed.json`)).filter((k) => /stor/i.test(k)), []);
+    assert.deepEqual(Object.keys(json(`mobile/i18n/locales/${lang}/settings.json`).privacy).filter((k) => /stor/i.test(k)), []);
+  }
 });
 
 test('the Truth or Dare result has a visible Report that opens the chat message sheet (report / block)', () => {
@@ -30,10 +29,6 @@ test('the Truth or Dare result has a visible Report that opens the chat message 
 
 test('texts exist in en and es', () => {
   for (const lang of ['en', 'es']) {
-    const sv = json(`mobile/i18n/locales/${lang}/feed.json`).storyViewer;
-    for (const k of ['reportA11y', 'blockA11y', 'blockTitle', 'block', 'cancel', 'blockErrorTitle', 'blockError']) {
-      assert.ok(typeof sv[k] === 'string' && sv[k].length > 0, `${lang} storyViewer.${k}`);
-    }
     const r = json(`mobile/i18n/locales/${lang}/tod.json`).result;
     assert.ok(r.report && r.reportA11y, `${lang} tod result.report`);
   }

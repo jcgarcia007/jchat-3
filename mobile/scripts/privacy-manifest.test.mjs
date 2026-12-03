@@ -68,7 +68,7 @@ test('location is Precise Location, App Functionality, as agreed', () => {
   assert.equal(loc.purpose, 'AppFunctionality');
 });
 
-test('photos or videos are declared (profile, stories and verification selfies)', () => {
+test('photos or videos are declared (profile, posts and verification selfies)', () => {
   assert.ok(inConfig.some((d) => d.type === 'PhotosorVideos'));
 });
 

@@ -31,7 +31,7 @@ import {
   View,
 } from 'react-native';
 import { Spinner } from '../../components/common/Spinner';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { IconUsers } from '@tabler/icons-react-native';
@@ -47,7 +47,6 @@ import {
   type PostRow,
 } from '../../services/posts';
 import PostCard from '../../components/feed/PostCard';
-import StoriesRow from '../../components/stories/StoriesRow';
 
 // ─── Local helper — get IDs the current user follows ─────────────────────────
 
@@ -324,34 +323,6 @@ export default function FeedScreen() {
     );
   }
 
-  // ── Stories row header ────────────────────────────────────────────────────
-
-  // Own avatar comes from the database (public_profiles), never from auth metadata.
-  const [ownAvatarUrl, setOwnAvatarUrl] = useState<string | null>(null);
-  // Re-read on focus so a new photo from Edit profile shows up when coming back.
-  useFocusEffect(
-    useCallback(() => {
-      if (!user?.id || !isSupabaseConfigured) return undefined;
-      let active = true;
-      void supabase
-        .from('public_profiles')
-        .select('avatar_url')
-        .eq('id', user.id)
-        .maybeSingle()
-        .then(({ data }) => {
-          if (active) setOwnAvatarUrl(data?.avatar_url ?? null);
-        });
-      return () => {
-        active = false;
-      };
-    }, [user?.id]),
-  );
-
-  const StoriesHeader = useMemo(() => {
-    if (!user?.id) return null;
-    return <StoriesRow currentUserId={user.id} currentUserAvatarUrl={ownAvatarUrl} />;
-  }, [user?.id, ownAvatarUrl]);
-
   return (
     <View style={[styles.container, { backgroundColor: c.bgBase }]}>
       <FlatList<PostRow>
@@ -361,7 +332,6 @@ export default function FeedScreen() {
         refreshControl={refreshControl}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.4}
-        ListHeaderComponent={StoriesHeader}
         ListEmptyComponent={ListEmptyComponent}
         ListFooterComponent={ListFooterComponent}
         contentContainerStyle={

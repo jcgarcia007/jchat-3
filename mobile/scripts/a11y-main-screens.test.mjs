@@ -1,4 +1,4 @@
-// The main screens (room, DMs, profile, gift, menu, cart, checkout, settings, Match, Truth or Dare, stories) must keep:
+// The main screens (room, DMs, profile, gift, menu, cart, checkout, settings, Match, Truth or Dare) must keep:
 //   · no icon-only button without an accessibility label (scanner of a11y-icon-buttons.mjs, here limited to these files and with NO exceptions)
 //   · no pressable that declares a size under 44 pt without hitSlop (Rule T)
 //   · no image without a description that is not hidden from screen readers (Rule I)

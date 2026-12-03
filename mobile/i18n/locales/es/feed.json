@@ -82,36 +82,5 @@
       "impersonation": "Suplantación de identidad",
       "other": "Otro"
     }
-  },
-  "storiesRow": {
-    "errorTitle": "Error",
-    "storyPermission": "Permite el acceso a las fotos en Ajustes para añadir una historia.",
-    "addTextTitle": "Agregar texto (opcional)",
-    "addTextMessage": "Este texto aparecerá en tu historia.",
-    "skip": "Omitir",
-    "add": "Agregar",
-    "createError": "No se pudo crear tu historia. Inténtalo de nuevo.",
-    "addYourStoryA11y": "Agregar tu historia",
-    "yourStory": "Tu historia",
-    "viewA11y": "Ver {{name}}",
-    "storyFallback": "historia",
-    "userFallback": "Usuario",
-    "typeSomething": "Escribe algo…"
-  },
-  "storyViewer": {
-    "closeA11y": "Cerrar historias",
-    "prevA11y": "Historia anterior",
-    "nextA11y": "Historia siguiente",
-    "viewersBtnA11y": "Ver quién vio esta historia",
-    "viewers": "Espectadores",
-    "noViews": "Aún no hay vistas.",
-    "reportA11y": "Reportar esta historia",
-    "blockA11y": "Bloquear a esta persona",
-    "blockTitle": "¿Bloquear a {{name}}?",
-    "block": "Bloquear",
-    "cancel": "Cancelar",
-    "blockErrorTitle": "No se pudo bloquear",
-    "blockError": "Algo salió mal. Inténtalo de nuevo.",
-    "imageA11y": "Historia de {{name}}"
   }
 }

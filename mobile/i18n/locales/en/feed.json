@@ -82,36 +82,5 @@
       "impersonation": "Impersonation",
       "other": "Other"
     }
-  },
-  "storiesRow": {
-    "errorTitle": "Error",
-    "storyPermission": "Allow photo access in Settings to add a story.",
-    "addTextTitle": "Add text (optional)",
-    "addTextMessage": "This text will appear on your story.",
-    "skip": "Skip",
-    "add": "Add",
-    "createError": "Could not create your story. Please try again.",
-    "addYourStoryA11y": "Add your story",
-    "yourStory": "Your Story",
-    "viewA11y": "View {{name}}",
-    "storyFallback": "story",
-    "userFallback": "User",
-    "typeSomething": "Type something…"
-  },
-  "storyViewer": {
-    "closeA11y": "Close stories",
-    "prevA11y": "Previous story",
-    "nextA11y": "Next story",
-    "viewersBtnA11y": "See who viewed this story",
-    "viewers": "Viewers",
-    "noViews": "No views yet.",
-    "reportA11y": "Report this story",
-    "blockA11y": "Block this person",
-    "blockTitle": "Block {{name}}?",
-    "block": "Block",
-    "cancel": "Cancel",
-    "blockErrorTitle": "Could not block",
-    "blockError": "Something went wrong. Try again.",
-    "imageA11y": "Story by {{name}}"
   }
 }

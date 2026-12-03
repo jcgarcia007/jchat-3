@@ -74,14 +74,12 @@ export interface PrivacySettings {
 
   // Content
   whoSeesMyPosts: VisibilityOption;
-  whoSeesMyStories: VisibilityOption;
   whoSeesPlacesTab: VisibilityOption;
   whoSeesGiftsTab: VisibilityOption;
   /** Always off by default; manual text entry only — NEVER GPS. */
   geotagEnabled: boolean;
   /** Visible profile tabs */
   tabPosts: boolean;
-  tabStories: boolean;
   tabPlaces: boolean;
   tabGifts: boolean;
   tabSaved: boolean;
@@ -101,13 +99,11 @@ const DEFAULT_SETTINGS: PrivacySettings = {
 
   // Content
   whoSeesMyPosts: 'everyone',
-  whoSeesMyStories: 'everyone',
   // Safe default: only the owner sees their places until they choose otherwise (anyone who already chose keeps it).
   whoSeesPlacesTab: DEFAULT_PLACES_VISIBILITY,
   whoSeesGiftsTab: 'everyone',
   geotagEnabled: false, // OFF by default per spec
   tabPosts: true,
-  tabStories: true,
   tabPlaces: true,
   tabGifts: true,
   tabSaved: true,
@@ -148,12 +144,10 @@ function parseSettings(raw: unknown): PrivacySettings {
     showActiveStatus: r.showActiveStatus ?? DEFAULT_SETTINGS.showActiveStatus,
     offlineMode: r.offlineMode ?? DEFAULT_SETTINGS.offlineMode,
     whoSeesMyPosts: r.whoSeesMyPosts ?? DEFAULT_SETTINGS.whoSeesMyPosts,
-    whoSeesMyStories: r.whoSeesMyStories ?? DEFAULT_SETTINGS.whoSeesMyStories,
     whoSeesPlacesTab: r.whoSeesPlacesTab ?? DEFAULT_SETTINGS.whoSeesPlacesTab,
     whoSeesGiftsTab: r.whoSeesGiftsTab ?? DEFAULT_SETTINGS.whoSeesGiftsTab,
     geotagEnabled: r.geotagEnabled ?? DEFAULT_SETTINGS.geotagEnabled,
     tabPosts: r.tabPosts ?? DEFAULT_SETTINGS.tabPosts,
-    tabStories: r.tabStories ?? DEFAULT_SETTINGS.tabStories,
     tabPlaces: r.tabPlaces ?? DEFAULT_SETTINGS.tabPlaces,
     tabGifts: r.tabGifts ?? DEFAULT_SETTINGS.tabGifts,
     tabSaved: r.tabSaved ?? DEFAULT_SETTINGS.tabSaved,
@@ -676,20 +670,6 @@ export default function PrivacyScreen() {
           valueColor={valueColor}
         />
 
-        {/* Who sees my stories */}
-        <SelectRow
-          icon={<IconEye size={20} color={iconColor} strokeWidth={1.5} />}
-          label={t('privacy.whoSeesStories')}
-          options={VISIBILITY_OPTIONS}
-          value={settings.whoSeesMyStories}
-          onSelect={(v) => updateSettings({ whoSeesMyStories: v as VisibilityOption })}
-          displayMap={VIS_LABELS}
-          bgColor={rowBg}
-          borderColor={rowBorder}
-          labelColor={labelColor}
-          valueColor={valueColor}
-        />
-
         {/* Places visited tab (NO timestamps ever) */}
         <SelectRow
           icon={<IconMapPin size={20} color={iconColor} strokeWidth={1.5} />}
@@ -718,7 +698,7 @@ export default function PrivacyScreen() {
           valueColor={valueColor}
         />
 
-        {/* Geotag on posts & stories — OFF by default, manual text only, NEVER GPS */}
+        {/* Geotag on posts — OFF by default, manual text only, NEVER GPS */}
         <ToggleRow
           icon={<IconMapPin size={20} color={iconColor} strokeWidth={1.5} />}
           label={t('privacy.geotag')}
@@ -737,18 +717,6 @@ export default function PrivacyScreen() {
           label={t('privacy.showPostsTab')}
           value={settings.tabPosts}
           onValueChange={(v) => updateSettings({ tabPosts: v })}
-          bgColor={rowBg}
-          borderColor={rowBorder}
-          labelColor={labelColor}
-          subLabelColor={subLabelColor}
-        />
-
-        {/* Visible profile tabs — Stories */}
-        <ToggleRow
-          testID="setting-tabStories"
-          label={t('privacy.showStoriesTab')}
-          value={settings.tabStories}
-          onValueChange={(v) => updateSettings({ tabStories: v })}
           bgColor={rowBg}
           borderColor={rowBorder}
           labelColor={labelColor}

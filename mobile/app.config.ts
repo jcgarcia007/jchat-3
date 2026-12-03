@@ -29,7 +29,7 @@ const COLLECTED_DATA_TYPES = [
   collected('Name'),
   collected('PhoneNumber'), // optional: contact phone of a guest order
   collected('PreciseLocation'), // sent to the server to check presence in the venue; coordinates are not stored
-  collected('PhotosorVideos'), // profile, posts, stories, DMs, Match, verification selfies
+  collected('PhotosorVideos'), // profile, posts, DMs, Match, verification selfies
   collected('AudioData'), // voice messages
   collected('OtherUserContent'), // messages, posts, comments, reviews
   collected('UserID'), // account id, push token

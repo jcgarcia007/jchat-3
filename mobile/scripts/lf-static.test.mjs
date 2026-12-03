@@ -75,7 +75,6 @@ test('10c: one block explanation, shared by the five block dialogs', () => {
     // the old, contradictory texts are gone from the other namespaces
     assert.equal(get(json(lang, 'chat'), 'userAction.blockMessage'), undefined);
     assert.equal(get(json(lang, 'profile'), 'block.message'), undefined);
-    assert.equal(get(json(lang, 'feed'), 'storyViewer.blockMessage'), undefined);
     assert.doesNotMatch(get(json(lang, 'chat'), 'quickCard.blockConfirm'), /mensajes|messages/);
   }
   assert.match(read('screens/dms/DMChatScreen.tsx'), /tc\('report\.blockMessage'\)/);
@@ -83,7 +82,6 @@ test('10c: one block explanation, shared by the five block dialogs', () => {
   assert.match(read('components/chat/UserActionSheet.tsx'), /report\.blockMessageRoom/);
   assert.match(read('components/chat/UserQuickCard.tsx'), /report\.blockMessageRoom/);
   assert.match(read('screens/profile/ProfileScreen.tsx'), /t\('report\.blockMessage', \{ ns: 'common' \}\)/);
-  assert.match(read('screens/stories/StoryViewerScreen.tsx'), /t\('report\.blockMessage', \{ ns: 'common' \}\)/);
 });
 
 test('11: the owner alert no longer says "close or transfer it"', () => {
