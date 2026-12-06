@@ -86,3 +86,9 @@ loadtest/results/
 
 # Store listing screenshots (local deliverable, not versioned)
 docs/store-assets/
+
+# Signing keys and certificates: never commit
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
