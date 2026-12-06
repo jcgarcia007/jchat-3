@@ -28,7 +28,8 @@ import { untypedDb } from "@/lib/untypedDb";
 interface MatchReport {
   id: string;
   reported_user_id: string | null;
-  reason: string | null;
+  /** Reason CODE only (the reporter's free text never reaches the venue owner: owner_business_reports, migration 284). */
+  reason_code: string | null;
   status: string | null;
   created_at: string;
 }
@@ -51,6 +52,8 @@ interface ConfirmTarget {
 }
 
 const REPORT_STATUSES = ["pending", "reviewing", "dismissed", "resolved"];
+/** Reason codes a Match report can carry (match_report). Anything else shows as «other». */
+const MATCH_REASONS = ["harassment", "explicit", "minor", "scam", "other"];
 /** Statuses that still need the owner's attention (migration 194 resolves both on kick). */
 const OPEN_STATUSES = ["pending", "reviewing"];
 
@@ -83,13 +86,9 @@ export default function DashboardMatchPage() {
     async (bizId: string) => {
       setError(null);
       const [{ data: reportRows, error: reportErr }, { data: kickRows, error: kickErr }] = await Promise.all([
-        untypedDb
-          .from("reports")
-          .select("id, reported_user_id, reason, status, created_at")
-          .eq("content_type", "match")
-          .eq("business_id", bizId)
-          .order("created_at", { ascending: false })
-          .limit(100),
+        // The owner no longer reads the `reports` table (it carries reporter_id, details and platform notes): the function returns only
+        // what the panel needs, newest first, already filtered to Match reports.
+        untypedDb.rpc("owner_business_reports", { p_business: bizId, p_kind: "match" }),
         untypedDb
           .from("match_kicks")
           .select("user_id, reason, created_at")
@@ -100,7 +99,7 @@ export default function DashboardMatchPage() {
         setError(t("matchLoadError"));
         return;
       }
-      const reportList = (reportRows ?? []) as MatchReport[];
+      const reportList = ((reportRows ?? []) as MatchReport[]).slice(0, 100);
       const kickList = (kickRows ?? []) as KickRow[];
       setReports(reportList);
       setKicks(kickList);
@@ -346,7 +345,7 @@ export default function DashboardMatchPage() {
                   </span>
                 </div>
                 <p style={{ fontSize: "13px", color: "var(--db-text-secondary)", margin: "0 0 10px" }}>
-                  {r.reason ?? t("matchNoReason")}
+                  {r.reason_code ? t(`matchReportReason_${MATCH_REASONS.includes(r.reason_code) ? r.reason_code : "other"}`) : t("matchNoReason")}
                 </p>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                   {r.reported_user_id && (

@@ -9,7 +9,7 @@
  *  - Today: tod_rounds (24 h) + published tod_draws (24 h). Hide → tod_staff_hide(message_id, reason); Close → tod_close_round.
  *    Card texts are joined on the client against tod_cards by concept_id (dashboard locale, fallback es).
  *  - Official round: tod_create_round(room_id, category, true). terms_required → rules dialog → tod_accept_terms(version) → retry.
- *  - Reports: reports.content_type = 'message' AND business_id = venue AND snapshot.type in (tod_round, tod_draw)
+ *  - Reports: owner_business_reports(venue, 'tod') = message reports whose snapshot.type is tod_round or tod_draw (no reporter, no free text)
  *    (reports_read_owner, 192 + trigger 226). Hide → tod_staff_hide(content_id); Remove from game → tod_kick;
  *    Resolved / Dismissed → tod_resolve_report (227).
  *  - Removed: tod_kicks with lifted_at is null, Undo → tod_unkick.
@@ -76,15 +76,14 @@ interface ReportRow {
   id: string;
   content_id: string | null;
   reported_user_id: string | null;
-  reason: string | null;
-  details: string | null;
+  /** Reason CODE only; the reporter's free text and the snapshot never reach the venue owner (owner_business_reports, migration 284). */
+  reason_code: string | null;
   status: string | null;
   created_at: string;
-  snapshot: {
-    type?: string;
-    metadata?: { category?: string } | null;
-    card_text?: Record<string, string> | null;
-  } | null;
+  /** From the snapshot of the reported content (the author's, not the reporter's): only the type, the round's category and the card text. */
+  tod_kind: string | null;
+  tod_category: string | null;
+  tod_card_text: Record<string, string> | null;
 }
 
 interface KickRow {
@@ -261,14 +260,8 @@ export default function DashboardTruthOrDarePage() {
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .limit(100),
-        untypedDb
-          .from("reports")
-          .select("id, content_id, reported_user_id, reason, details, status, created_at, snapshot")
-          .eq("content_type", "message")
-          .eq("business_id", bizId)
-          .in("snapshot->>type", ["tod_round", "tod_draw"])
-          .order("created_at", { ascending: false })
-          .limit(100),
+        // The owner does not read the `reports` table (reporter_id, details, platform notes): the function returns only what this panel shows.
+        untypedDb.rpc("owner_business_reports", { p_business: bizId, p_kind: "tod" }),
         untypedDb
           .from("tod_kicks")
           .select("user_id, reason, created_at")
@@ -302,9 +295,9 @@ export default function DashboardTruthOrDarePage() {
       }
       const roundList = (roundsRes.data ?? []) as RoundRow[];
       const drawList = (drawsRes.data ?? []) as DrawRow[];
-      const reportList = ((reportsRes.data ?? []) as ReportRow[]).filter((r) =>
-        ["tod_round", "tod_draw"].includes(r.snapshot?.type ?? ""),
-      );
+      const reportList = ((reportsRes.data ?? []) as ReportRow[])
+        .filter((r) => r.tod_kind === "tod_round" || r.tod_kind === "tod_draw")
+        .slice(0, 100);
       const kickList = (kicksRes.data ?? []) as KickRow[];
       const logList = (logRes.data ?? []) as LogRow[];
       const roomList = (roomsRes.data ?? []) as RoomRow[];
@@ -846,10 +839,10 @@ export default function DashboardTruthOrDarePage() {
           ) : (
             <ul style={list}>
               {visibleReports.map((r) => {
-                const type = r.snapshot?.type === "tod_round" ? "tod_round" : "tod_draw";
-                const snapshotCard = r.snapshot?.card_text;
+                const type = r.tod_kind === "tod_round" ? "tod_round" : "tod_draw";
+                const snapshotCard = r.tod_card_text;
                 const text = snapshotCard ? (snapshotCard[locale] ?? snapshotCard.es ?? null) : null;
-                const roundCategory = r.snapshot?.metadata?.category;
+                const roundCategory = r.tod_category;
                 const alreadyKicked = r.reported_user_id ? kickedIds.has(r.reported_user_id) : false;
                 const hidden = !!r.content_id && hiddenIds.has(r.content_id);
                 const open = r.status === "pending";
@@ -873,8 +866,7 @@ export default function DashboardTruthOrDarePage() {
                       </p>
                     )}
                     <p style={{ fontSize: "13px", color: "var(--db-text-secondary)", margin: "0 0 10px" }}>
-                      {r.reason ? (KNOWN_REPORT_REASONS.has(r.reason) ? t(`todReportReason_${r.reason}`) : r.reason) : t("todNoReason")}
-                      {r.details ? ` — ${r.details}` : ""}
+                      {r.reason_code ? t(`todReportReason_${KNOWN_REPORT_REASONS.has(r.reason_code) ? r.reason_code : "other"}`) : t("todNoReason")}
                     </p>
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                       {hideButton(r.content_id, hidden)}
