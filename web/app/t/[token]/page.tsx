@@ -20,7 +20,7 @@ import { getTranslations } from "next-intl/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
-  return { title: t("table.title") };
+  return { title: t("table.title"), robots: { index: false, follow: false } };
 }
 
 interface ResolvedTable {

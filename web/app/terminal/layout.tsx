@@ -12,6 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("terminalMetaTitle"),
     description: t("terminalMetaDescription"),
+    robots: { index: false, follow: false },
   };
 }
 

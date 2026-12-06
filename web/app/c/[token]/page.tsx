@@ -17,7 +17,7 @@ import { getTranslations } from "next-intl/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
-  return { title: t("qrEntry.title") };
+  return { title: t("qrEntry.title"), robots: { index: false, follow: false } };
 }
 
 interface VenueRow {
