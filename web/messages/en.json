@@ -2707,6 +2707,7 @@
       "searchButton": "Search",
       "noResultsMessage": "No businesses found for “{query}”",
       "statusChangedToast": "Business \"{name}\" {status}.",
+      "silentAccessLogFailed": "The access could not be recorded, so it was NOT granted. Please try again.",
       "silentAccessLoggedToast": "Silent access logged for \"{name}\".",
       "silentAccessTooltip": "Silent access (logged)",
       "accessButton": "Access",

@@ -2707,6 +2707,7 @@
       "searchButton": "Buscar",
       "noResultsMessage": "No se encontraron negocios para “{query}”",
       "statusChangedToast": "Negocio \"{name}\" {status}.",
+      "silentAccessLogFailed": "No se pudo registrar el acceso, así que NO se concede. Inténtalo de nuevo.",
       "silentAccessLoggedToast": "Acceso silencioso registrado para \"{name}\".",
       "silentAccessTooltip": "Acceso silencioso (registrado)",
       "accessButton": "Acceso",

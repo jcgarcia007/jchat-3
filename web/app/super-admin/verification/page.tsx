@@ -4,7 +4,7 @@
  * Manual approval console. Approving a business sets businesses.status='verified' — the
  * flag that ENABLES ITS PAYMENTS — via the is_platform_admin()-gated RPC
  * admin_set_business_status(). Approve stamps verified_by/verified_at; revoke returns it
- * to 'pending_verification' (cutting payments) and clears provenance.
+ * to 'pending_verification' (cutting payments); verified_by/verified_at are kept as the last approval record (migration 284) and shown only while status = 'verified'.
  *
  * LEGACY rows (status='verified' with verified_by NULL) were set by the old /api/verify
  * bug and never passed a real approval — surfaced explicitly so they can be re-reviewed.

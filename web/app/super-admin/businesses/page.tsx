@@ -28,6 +28,7 @@ import {
   IconAlertTriangle,
 } from "@tabler/icons-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { untypedDb } from "@/lib/untypedDb";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -207,16 +208,19 @@ export default function SuperAdminBusinessesPage() {
     }
 
     if (actionType === "silent_access") {
-      // Log to security_logs — requires service role key in production.
-      // TODO(server): this must be done server-side with service-role key to avoid RLS bypass exposure.
+      // The server writes the audit row (actor from the session, business, reason). If it cannot be recorded, access is NOT granted:
+      // the modal stays open with the reason and no «logged» toast is shown. (Before, the browser inserted into security_logs, had no INSERT
+      // policy, never checked the result and still said «logged».)
       if (isSupabaseConfigured) {
-        await supabase.from("security_logs").insert({
-          action: "super_admin_silent_access",
-          target_id: actionBiz.id,
-          target_type: "business",
-          detail: note || "Silent access by Super Admin.",
-          // actor_id: current admin user id — TODO(roles)
+        const { error } = await untypedDb.rpc("admin_log_business_access", {
+          p_business: actionBiz.id,
+          p_reason: note.trim() || null,
         });
+        if (error) {
+          setSaveError(t("silentAccessLogFailed"));
+          setSaving(false);
+          return;
+        }
       }
       setSuccessMsg(t("silentAccessLoggedToast", { name: actionBiz.name }));
     }
