@@ -36,7 +36,7 @@ Todo lo que se prepara aquí está **sin aplicar**. Nada toca producción hasta 
 Las notas afirman rutas de la interfaz que leí en el código, pero **no ejecuté la app**:
 - que "JChat Demo" salga en la pestaña **Cercanos** (si no, el enlace `https://jchat-demo.jchat.cloud` es la vía principal);
 - **+ → Games** para Match y Verdad o Reto, y que ambos muestren cartas/perfiles con las 4 personas de demo (el seed activa los juegos y da presencia a todos; el mazo de Match puede salir vacío si exige fotos aprobadas, que el seed no crea);
-- **Ajustes → Privacidad → Usuarios bloqueados** y los botones de reportar/bloquear de las historias (están en la rama `fix/store-blockers`, que debe estar fusionada y en el build);
+- **Ajustes → Privacidad → Usuarios bloqueados** (está en la rama `fix/store-blockers`, que debe estar fusionada y en el build);
 - que el pedido con tarjeta de prueba funciona con la cuenta Stripe del paso 2.
 
 ## C. Después de la revisión

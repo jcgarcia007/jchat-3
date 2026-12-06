@@ -12,7 +12,7 @@ Misma tabla que `COLLECTED_DATA_TYPES` en `mobile/app.config.ts` (el privacy man
 | Name | Contact Info | Sí | No | App Functionality |
 | Phone Number | Contact Info | Sí | No | App Functionality (opcional, pedidos de invitado) |
 | Precise Location | Location | Sí | No | App Functionality (comprobar presencia en el local; no se guardan las coordenadas) |
-| Photos or Videos | User Content | Sí | No | App Functionality (perfil, posts, stories, DMs, Match, selfies de verificación) |
+| Photos or Videos | User Content | Sí | No | App Functionality (perfil, posts, DMs, Match, selfies de verificación) |
 | Audio Data | User Content | Sí | No | App Functionality (mensajes de voz) |
 | Other User Content | User Content | Sí | No | App Functionality (mensajes, publicaciones, comentarios, reseñas) |
 | User ID | Identifiers | Sí | No | App Functionality (id de cuenta, token de notificaciones) |

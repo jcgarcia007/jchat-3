@@ -20,7 +20,7 @@
 | Sensitive Info | **Sí (Match)** | Sí | No | App Functionality | Sexo declarado e interés (`seeking`) del perfil de Match v2 (`match_profiles.gender/seeking`, migración 254). Apple lo trata como orientación sexual | ✔ `app.config.ts:41` |
 | Contacts | No | — | — | — | No hay `expo-contacts` en `mobile/package.json` | — |
 | User Content › Emails or Text Messages | Sí | Sí | No | App Functionality | Chat, DMs (`messages`, `dm_messages`) | (cubierto por `OtherUserContent`, `:34`) |
-| User Content › Photos or Videos | Sí, opcional | Sí | No | App Functionality | Perfil, posts, historias, DMs, Match, selfies de verificación (`expo-image-picker`/`expo-camera`, `app.config.ts:203-215`) | ✔ `:32` |
+| User Content › Photos or Videos | Sí, opcional | Sí | No | App Functionality | Perfil, posts, DMs, Match, selfies de verificación (`expo-image-picker`/`expo-camera`, `app.config.ts:203-215`) | ✔ `:32` |
 | User Content › Audio Data | Sí, opcional | Sí | No | App Functionality | Notas de voz (`expo-audio`, `app.config.ts:267-277`) | ✔ `:33` |
 | User Content › Customer Support | Sí | Sí | No | App Functionality | Reportes (`report_content`, `services/reports.ts:35`), "Contacto" | (cubierto por `OtherUserContent`) |
 | User Content › Other User Content | Sí | Sí | No | App Functionality | Posts, comentarios, reseñas, cartas de Verdad o Reto, intereses de Match | ✔ `:34` |

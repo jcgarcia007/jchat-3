@@ -12,7 +12,7 @@
 | Contact Info → Phone Number | Sí (opcional) | Sí | No | App Functionality | Teléfono de contacto en pedidos de invitado | ✔ `PhoneNumber` |
 | Location → **Precise Location** | Sí | Sí | No | App Functionality | Coordenadas que se envían a la función de geocerca para comprobar que estás en el local. **No se guardan**; no se muestran a nadie; solo "mientras se usa" | ✔ `PreciseLocation` |
 | Location → Coarse Location | No como dato aparte | — | — | — | Lo cubre Precise Location | (no declarada, correcto) |
-| User Content → Photos or Videos | Sí (opcional) | Sí | No | App Functionality | Foto de perfil, publicaciones, historias, DMs, Match, selfies de verificación | ✔ `PhotosorVideos` |
+| User Content → Photos or Videos | Sí (opcional) | Sí | No | App Functionality | Foto de perfil, publicaciones, DMs, Match, selfies de verificación | ✔ `PhotosorVideos` |
 | User Content → Audio Data | Sí (opcional) | Sí | No | App Functionality | Notas de voz | ✔ `AudioData` |
 | User Content → Other User Content | Sí | Sí | No | App Functionality | Mensajes, publicaciones, comentarios, reseñas, respuestas de Verdad o Reto, perfil de Match (intereses) | ✔ `OtherUserContent` |
 | Identifiers → User ID | Sí | Sí | No | App Functionality | Id de cuenta | ✔ `UserID` |

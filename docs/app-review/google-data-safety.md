@@ -32,7 +32,7 @@ Los proveedores que procesan datos por cuenta de JChat (Supabase, Stripe, Sentry
 | Información financiera | Información de pago | Sí | No | Opcional (solo al pagar) | Funciones de la app; los números de tarjeta los recoge Stripe |
 | Información financiera | Historial de compras | Sí | No | Opcional | Funciones de la app (pedidos y regalos) |
 | Mensajes | Otros mensajes en la app | Sí | No | Obligatorio para usar el chat | Funciones de la app |
-| Fotos y vídeos | Fotos | Sí | No | Opcional | Funciones de la app (perfil, publicaciones, historias, chat, Match, selfies de verificación) |
+| Fotos y vídeos | Fotos | Sí | No | Opcional | Funciones de la app (perfil, publicaciones, chat, Match, selfies de verificación) |
 | Archivos de audio | Grabaciones de voz | Sí | No | Opcional | Funciones de la app (notas de voz) |
 | Actividad en la app | Otro contenido generado por usuarios | Sí | No | Opcional | Funciones de la app (publicaciones, comentarios, reseñas) |
 | Información y rendimiento de la app | Registros de fallos | Sí | No | Obligatorio | Analítica (Sentry) |
