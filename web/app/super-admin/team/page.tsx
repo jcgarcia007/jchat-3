@@ -1,10 +1,11 @@
 /**
  * JChat 3.0 — Super Admin Team (Task 3.13)
  *
- * Admin team management: list admin_roles, add admin by email/@username,
- * assign role + permissions.
+ * Admin team management: list admin_roles, add admin by @username, assign a role.
+ * Roles are granted and revoked ONLY through admin_grant_role / admin_revoke_role (migration 284): they check that the caller is a
+ * super_admin, refuse self-revocation, and write security_logs. The browser has no INSERT/DELETE on admin_roles (migration 285).
+ * Every call's error is shown; the list changes only when the database accepted the change.
  *
- * TODO(roles): gate to Super Admin only.
  * TODO(server): invitation email on add.
  *
  * Tokens: var(--bg-*) / var(--text-*) / var(--color-*) / var(--border-*)
@@ -27,6 +28,7 @@ import {
   IconUser,
 } from "@tabler/icons-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { untypedDb } from "@/lib/untypedDb";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -85,6 +87,17 @@ const DEMO_TEAM: AdminMember[] = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+/** Translated reason for a refused admin_grant_role / admin_revoke_role call (the RPC raises a short code as its message). */
+function teamErrorKey(err: { message?: string; code?: string }): string {
+  const m = `${err.message ?? ""}`;
+  if (m.includes("last_super_admin")) return "team.errLastSuperAdmin";
+  if (m.includes("invalid_target")) return "team.errSelfRevoke";
+  if (m.includes("invalid_role")) return "team.errInvalidRole";
+  if (m.includes("not_found")) return "team.errNotFound";
+  if (m.includes("forbidden") || err.code === "42501") return "team.errForbidden";
+  return "team.errGeneric";
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function SuperAdminTeamPage() {
@@ -104,6 +117,7 @@ export default function SuperAdminTeamPage() {
   // Remove confirm
   const [removeTarget, setRemoveTarget] = useState<AdminMember | null>(null);
   const [removeSaving, setRemoveSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // ── Fetch ─────────────────────────────────────────────────────────────────
 
@@ -120,9 +134,9 @@ export default function SuperAdminTeamPage() {
     const { data, error } = await supabase
       .from("admin_roles")
       .select(
-        "id, user_id, role, permissions, granted_at, users(email, username, display_name)"
+        "id, user_id, role, permissions, created_at, users(username, display_name)"
       )
-      .order("granted_at", { ascending: true });
+      .order("created_at", { ascending: true });
 
     if (error) {
       setFetchError(error.message);
@@ -135,8 +149,8 @@ export default function SuperAdminTeamPage() {
       user_id: string;
       role: string;
       permissions: string[];
-      granted_at: string;
-      users: { email: string | null; username: string | null; display_name: string | null } | { email: string | null; username: string | null; display_name: string | null }[] | null;
+      created_at: string;
+      users: { username: string | null; display_name: string | null } | { username: string | null; display_name: string | null }[] | null;
     };
 
     const mapped: AdminMember[] = ((data ?? []) as unknown as RawRow[]).map((row) => {
@@ -144,12 +158,12 @@ export default function SuperAdminTeamPage() {
       return {
         id: row.id,
         user_id: row.user_id,
-        email: u?.email ?? null,
+        email: null, // public.users has no email column
         username: u?.username ?? null,
         display_name: u?.display_name ?? null,
         role: row.role as AdminRole,
         permissions: row.permissions ?? [],
-        granted_at: row.granted_at,
+        granted_at: row.created_at,
       };
     });
 
@@ -184,15 +198,11 @@ export default function SuperAdminTeamPage() {
         return;
       }
 
-      const { error: insertErr } = await supabase.from("admin_roles").insert({
-        user_id: found.id,
-        role: addRole,
-        permissions: [],
-        // TODO(server): send invitation/notification email to the new admin.
-      });
+      // TODO(server): send invitation/notification email to the new admin.
+      const { error: grantErr } = await untypedDb.rpc("admin_grant_role", { p_user: found.id, p_role: addRole });
 
-      if (insertErr) {
-        setAddError(insertErr.message);
+      if (grantErr) {
+        setAddError(tt(teamErrorKey(grantErr)));
         setAddSaving(false);
         return;
       }
@@ -225,8 +235,17 @@ export default function SuperAdminTeamPage() {
     if (!removeTarget) return;
     setRemoveSaving(true);
 
+    setActionError(null);
     if (isSupabaseConfigured) {
-      await supabase.from("admin_roles").delete().eq("id", removeTarget.id);
+      const { error: revokeErr } = await untypedDb.rpc("admin_revoke_role", { p_user: removeTarget.user_id, p_role: removeTarget.role });
+      if (revokeErr) {
+        // Refused (not a super_admin, yourself, the last super_admin, already gone…): the row stays and the reason is shown.
+        setActionError(tt(teamErrorKey(revokeErr)));
+        if (teamErrorKey(revokeErr) === "team.errNotFound") void fetchTeam();
+        setRemoveTarget(null);
+        setRemoveSaving(false);
+        return;
+      }
     }
 
     setTeam((prev) => prev.filter((m) => m.id !== removeTarget.id));
@@ -276,6 +295,7 @@ export default function SuperAdminTeamPage() {
         <Banner type="success" message={successMsg} onDismiss={() => setSuccessMsg(null)} />
       )}
       {fetchError && <Banner type="error" message={fetchError} />}
+      {actionError && <Banner type="error" message={actionError} onDismiss={() => setActionError(null)} />}
 
       {loading && (
         <div style={{ display: "flex", justifyContent: "center", padding: "60px" }}>
