@@ -53,6 +53,7 @@ import SuppliersTab from "./SuppliersTab";
 import LocationsTab from "./LocationsTab";
 import StockByLocationPanel from "./StockByLocationPanel";
 import PurchaseOrderModal from "./PurchaseOrderModal";
+import { csvDocument, csvNumber, type CsvCell } from "@/lib/csv";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -369,9 +370,9 @@ interface ExportRow {
   supplier: string;
   stock: number;
   threshold: number;
-  par: string;
-  cost: string;
-  value: string;
+  par: CsvCell;
+  cost: CsvCell;
+  value: CsvCell;
   status: string;
 }
 
@@ -380,11 +381,7 @@ function buildExportCsv(
   cols: ExportCol[],
   colLabels: Record<ExportCol, string>,
 ): string {
-  const header = cols.map((c) => `"${colLabels[c].replace(/"/g, '""')}"`).join(",");
-  const body = rows.map((r) =>
-    cols.map((c) => `"${String(r[c]).replace(/"/g, '""')}"`).join(","),
-  );
-  return "﻿" + [header, ...body].join("\r\n");
+  return csvDocument([cols.map((c) => colLabels[c]), ...rows.map((r) => cols.map((c) => r[c]))]);
 }
 
 function downloadBlob(content: string, filename: string) {
@@ -1396,17 +1393,20 @@ export default function InventoryPage() {
       return cat ? catDisplayName(cat, locale) : "";
     };
 
-    const rows: ExportRow[] = sourceItems.map((item) => ({
-      name:      item.name,
-      category:  catName(item),
-      supplier:  item.supplier_id ? (supplierById[item.supplier_id]?.name ?? "") : "",
-      stock:     item.stock_count,
-      threshold: item.low_stock_threshold,
-      par:       item.par_level != null ? String(item.par_level) : "",
-      cost:      formatCents(costMap[item.id], locale),
-      value:     formatCents(item.stock_count * (costMap[item.id] ?? 0) || (costMap[item.id] == null ? null : 0), locale),
-      status:    statusLabel(item),
-    }));
+    const rows: ExportRow[] = sourceItems.map((item) => {
+      const cents = costMap[item.id];
+      return {
+        name:      item.name,
+        category:  catName(item),
+        supplier:  item.supplier_id ? (supplierById[item.supplier_id]?.name ?? "") : "",
+        stock:     item.stock_count,
+        threshold: item.low_stock_threshold,
+        par:       item.par_level,
+        cost:      cents == null ? "—" : csvNumber(cents / 100),
+        value:     cents == null ? "—" : csvNumber((item.stock_count * cents || 0) / 100),
+        status:    statusLabel(item),
+      };
+    });
 
     const today = new Date().toISOString().slice(0, 10);
     const csv = buildExportCsv(rows, cols, colLabels);

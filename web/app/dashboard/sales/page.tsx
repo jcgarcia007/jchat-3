@@ -20,6 +20,7 @@ import {
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { resolveActiveBusiness } from "@/lib/business";
 import { formatCents } from "@/lib/currency";
+import { csvDocument, csvNumber, type CsvCell } from "@/lib/csv";
 import { NoBusinessCTA } from "@/components/dashboard/NoBusinessCTA";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -840,7 +841,7 @@ function SalesPageInner() {
       t("csvColDiscount"), t("csvColTip"), t("csvColTotal"), t("csvColOrigin"),
     ];
 
-    const rows: string[][] = [];
+    const rows: CsvCell[][] = [];
     for (const seller of sellers) {
       for (const o of seller.orders) {
         const dt = new Date(o.paid_at);
@@ -853,26 +854,17 @@ function SalesPageInner() {
           o.table_label ?? "",
           o.order_type ?? "",
           o.status,
-          ((o.subtotal_cents ?? 0) / 100).toFixed(2),
-          ((o.tax_cents ?? 0) / 100).toFixed(2),
-          ((o.discount_cents ?? 0) / 100).toFixed(2),
-          ((o.tip_cents ?? 0) / 100).toFixed(2),
-          (o.total_cents / 100).toFixed(2),
+          csvNumber((o.subtotal_cents ?? 0) / 100),
+          csvNumber((o.tax_cents ?? 0) / 100),
+          csvNumber((o.discount_cents ?? 0) / 100),
+          csvNumber((o.tip_cents ?? 0) / 100),
+          csvNumber(o.total_cents / 100),
           (o.source === "customer_tab" || o.source === "customer_stripe") ? t("csvOriginCustomer") : t("csvOriginStaff"),
         ]);
       }
     }
 
-    function csvEsc(v: string): string {
-      return `"${v.replace(/"/g, '""')}"`;
-    }
-
-    const lines = [
-      headers.map(csvEsc).join(","),
-      ...rows.map((r) => r.map(csvEsc).join(",")),
-    ];
-
-    const content = "﻿" + lines.join("\r\n");
+    const content = csvDocument([headers, ...rows]);
     const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

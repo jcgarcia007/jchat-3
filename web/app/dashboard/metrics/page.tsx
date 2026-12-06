@@ -28,6 +28,7 @@ import {
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { resolveActiveBusiness } from "@/lib/business";
 import { NoBusinessCTA } from "@/components/dashboard/NoBusinessCTA";
+import { csvDocument, type CsvCell } from "@/lib/csv";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -237,10 +238,6 @@ function heatColor(heat: SlaHeat): string {
   if (heat === "warning") return "var(--db-warning)";
   if (heat === "normal") return "var(--db-success)";
   return "var(--db-text-tertiary)";
-}
-
-function csvEsc(v: string): string {
-  return `"${v.replace(/"/g, '""')}"`;
 }
 
 // ── Demo data ─────────────────────────────────────────────────────────────────
@@ -553,13 +550,13 @@ export default function MetricsPage() {
   // ── CSV export ────────────────────────────────────────────────────────────
   function downloadCsv() {
     const { fromStr, toStr } = calcRange(preset, customStart, customEnd);
-    const rows: string[] = [
+    const rows: CsvCell[][] = [
       [
         t("metricsCSVDate"), t("metricsCSVTime"), t("metricsCSVOrder"),
         t("metricsCSVTable"), t("metricsCSVWaiter"), t("metricsCSVProduct"),
         t("metricsCSVStation"), t("metricsCSVQueueSecs"), t("metricsCSVPrepSecs"),
         t("metricsCSVPickupSecs"), t("metricsCSVTotalSecs"), t("metricsCSVWithinSla"),
-      ].map(csvEsc).join(","),
+      ],
     ];
 
     for (const order of orders) {
@@ -581,24 +578,24 @@ export default function MetricsPage() {
         const withinSla = heat === "none" ? "—" : heat === "normal" ? t("metricsCSVYes") : t("metricsCSVNo");
 
         rows.push([
-          csvEsc(datePart),
-          csvEsc(timePart),
-          csvEsc(ordShort),
-          csvEsc(order.table_label ?? "—"),
-          csvEsc(waiterName),
-          csvEsc(mi?.name ?? "—"),
-          csvEsc(mi?.station ?? "—"),
-          csvEsc(qS != null ? String(qS) : "—"),
-          csvEsc(pS != null ? String(pS) : "—"),
-          csvEsc(pkS != null ? String(pkS) : "—"),
-          csvEsc(totS != null ? String(totS) : "—"),
-          csvEsc(withinSla),
-        ].join(","));
+          datePart,
+          timePart,
+          ordShort,
+          order.table_label ?? "—",
+          waiterName,
+          mi?.name ?? "—",
+          mi?.station ?? "—",
+          qS ?? "—",
+          pS ?? "—",
+          pkS ?? "—",
+          totS ?? "—",
+          withinSla,
+        ]);
       }
     }
 
-    const bom = "﻿";
-    const blob = new Blob([bom + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const content = csvDocument(rows);
+    const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

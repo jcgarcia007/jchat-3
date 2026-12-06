@@ -53,6 +53,7 @@ import { isBusinessProFor } from "@/lib/roles";
 import { resolveActiveBusiness, type ActiveBusiness } from "@/lib/business";
 import { NoBusinessCTA } from "@/components/dashboard/NoBusinessCTA";
 import { formatCents, formatDollars } from "@/lib/currency";
+import { csvDocument, csvNumber, type CsvCell } from "@/lib/csv";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -524,16 +525,16 @@ function UpgradePrompt() {
 // ── Export Helpers ────────────────────────────────────────────────────────────
 
 function exportCSV(revenue: DailyRevenue[], products: ProductStat[]) {
-  const rows: string[] = [
-    "Section,Field,Value",
-    ...revenue.map((d) => `Revenue,${d.date} revenue,$${d.revenue}`),
-    ...revenue.map((d) => `Revenue,${d.date} tips,$${d.tips}`),
-    ...revenue.map((d) => `Revenue,${d.date} orders,${d.orders}`),
-    "",
-    "Products,Name,Units,Revenue",
-    ...products.map((p) => `Products,${p.name},${p.units},$${p.revenue}`),
+  const rows: CsvCell[][] = [
+    ["Section", "Field", "Value"],
+    ...revenue.map((d): CsvCell[] => ["Revenue", `${d.date} revenue`, csvNumber(d.revenue)]),
+    ...revenue.map((d): CsvCell[] => ["Revenue", `${d.date} tips`, csvNumber(d.tips)]),
+    ...revenue.map((d): CsvCell[] => ["Revenue", `${d.date} orders`, d.orders]),
+    [],
+    ["Products", "Name", "Units", "Revenue"],
+    ...products.map((p): CsvCell[] => ["Products", p.name, p.units, csvNumber(p.revenue)]),
   ];
-  const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+  const blob = new Blob([csvDocument(rows)], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
