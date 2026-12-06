@@ -36,7 +36,8 @@ export interface TicketDoorProps {
   menuHref: string | null;
   menuExternal: boolean;
   /** Where "Enter the chat" and "Open in the app" go: https://{venue}.jchat.cloud/c/{token} or /t/{token}. */
-  enterUrl: string;
+  /** The venue's chat on its own host; null when the venue has no valid host (no chat button, no "open in app" link). */
+  enterUrl: string | null;
   /** Under the ticket (the language switcher). */
   children?: React.ReactNode;
 }
@@ -187,18 +188,22 @@ export function TicketDoor({ businessId, businessName, businessSlug, logoUrl, ta
             {t("requestAssistance")}
           </button>
 
-          <button type="button" onClick={() => window.location.assign(enterUrl)} style={primary}>
-            <IconMessages size={20} />
-            {t("enterChat")}
-          </button>
+          {enterUrl && (
+            <button type="button" onClick={() => window.location.assign(enterUrl)} style={primary}>
+              <IconMessages size={20} />
+              {t("enterChat")}
+            </button>
+          )}
         </div>
 
-        <p style={{ margin: "18px 0 0", textAlign: "center", fontSize: 13, color: "var(--text-secondary)" }}>
-          {t("haveApp")}{" "}
-          <a href={enterUrl} style={{ color: "var(--color-brand)", fontWeight: 700 }}>
-            {t("openInApp")}
-          </a>
-        </p>
+        {enterUrl && (
+          <p style={{ margin: "18px 0 0", textAlign: "center", fontSize: 13, color: "var(--text-secondary)" }}>
+            {t("haveApp")}{" "}
+            <a href={enterUrl} style={{ color: "var(--color-brand)", fontWeight: 700 }}>
+              {t("openInApp")}
+            </a>
+          </p>
+        )}
       </div>
 
       {children}

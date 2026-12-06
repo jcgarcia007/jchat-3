@@ -17,6 +17,7 @@ import { createSupabaseServerClient, isSupabaseConfigured } from "@/lib/supabase
 import { TicketDoor } from "@/components/c/TicketDoor";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { getTranslations } from "next-intl/server";
+import { venueHostUrl } from "@/lib/venueHost";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -86,7 +87,7 @@ export default async function TableQrPage({
     );
   }
 
-  const host = business.subdomain || business.slug;
+  const host = venueHostUrl(business.subdomain, business.slug);
   const menuExternal = business.menu_mode === "external" && !!business.external_menu_url;
   const menuHref = menuExternal ? business.external_menu_url : business.menu_mode === "web" ? `/m/${business.slug}` : null;
 
@@ -99,7 +100,7 @@ export default async function TableQrPage({
       table={{ token, label: resolved.table_label }}
       menuHref={menuHref}
       menuExternal={menuExternal}
-      enterUrl={`https://${host}.jchat.cloud/t/${encodeURIComponent(token)}`}
+      enterUrl={host ? `${host}/t/${encodeURIComponent(token)}` : null}
     >
       <LanguageSwitcher />
     </TicketDoor>

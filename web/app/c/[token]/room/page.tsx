@@ -11,6 +11,7 @@ import {
   createSupabaseServerClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/server";
+import { venueHostUrl } from "@/lib/venueHost";
 
 export default async function RoomRedirectPage({
   params,
@@ -30,8 +31,8 @@ export default async function RoomRedirectPage({
         .select("slug, subdomain")
         .eq("id", room.business_id)
         .maybeSingle();
-      const host = venue?.subdomain || venue?.slug;
-      if (host) redirect(`https://${host}.jchat.cloud${door}`);
+      const host = venueHostUrl(venue?.subdomain, venue?.slug);
+      if (host) redirect(`${host}${door}`);
     }
   }
 

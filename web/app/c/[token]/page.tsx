@@ -14,6 +14,7 @@ import {
 import { TicketDoor } from "@/components/c/TicketDoor";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { getTranslations } from "next-intl/server";
+import { venueHostUrl } from "@/lib/venueHost";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
@@ -143,7 +144,7 @@ export default async function QREntryPage({
   }
 
   // ── Valid QR — the venue's ticket ────────────────────────────────────────────
-  const host = venue.subdomain || venue.slug;
+  const host = venueHostUrl(venue.subdomain, venue.slug);
   const menuExternal = venue.menu_mode === "external" && !!venue.external_menu_url;
   const menuHref = menuExternal ? venue.external_menu_url : venue.menu_mode === "web" ? `/m/${venue.slug}` : null;
 
@@ -156,7 +157,7 @@ export default async function QREntryPage({
       roomLabel={room.is_sub_room ? room.room_name : null}
       menuHref={menuHref}
       menuExternal={menuExternal}
-      enterUrl={`https://${host}.jchat.cloud/c/${encodeURIComponent(token)}`}
+      enterUrl={host ? `${host}/c/${encodeURIComponent(token)}` : null}
     >
       <LanguageSwitcher />
     </TicketDoor>
