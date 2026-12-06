@@ -54,6 +54,7 @@ import LocationsTab from "./LocationsTab";
 import StockByLocationPanel from "./StockByLocationPanel";
 import PurchaseOrderModal from "./PurchaseOrderModal";
 import { csvDocument, csvNumber, type CsvCell } from "@/lib/csv";
+import { parseInventoryCsv } from "@/lib/inventoryCsv";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -337,30 +338,7 @@ function chipStyle(active: boolean): React.CSSProperties {
 
 // ── CSV import helpers ────────────────────────────────────────────────────────
 
-interface CsvRow {
-  name: string;
-  stock: number;
-}
-
-function parseCsv(text: string): CsvRow[] {
-  const lines = text.trim().split(/\r?\n/);
-  if (lines.length < 2) return [];
-
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
-  const nameIdx  = headers.findIndex((h) => h === "name");
-  const stockIdx = headers.findIndex((h) => h === "stock" || h === "stock_count");
-
-  if (nameIdx === -1 || stockIdx === -1) return [];
-
-  const rows: CsvRow[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i].split(",");
-    const name  = cols[nameIdx]?.trim() ?? "";
-    const stock = parseInt(cols[stockIdx]?.trim() ?? "0", 10);
-    if (name && !isNaN(stock)) rows.push({ name, stock });
-  }
-  return rows;
-}
+// The reader lives in lib/inventoryCsv.ts (quoted cells, BOM, translated headers, the export's protective apostrophe).
 
 // ── Export CSV helper ─────────────────────────────────────────────────────────
 
@@ -951,7 +929,7 @@ export default function InventoryPage() {
       const text = ev.target?.result;
       if (typeof text !== "string") return;
 
-      const rows = parseCsv(text);
+      const rows = parseInventoryCsv(text);
       if (rows.length === 0) {
         setError(t("inventoryCsvParseError"));
         return;
