@@ -36,6 +36,7 @@ import { getUsageAndLimits, type UsageAndLimits } from "@/lib/planLimits";
 import { categoryLabel } from "@/lib/categoryLabel";
 import { registerErrorKind, type RegisterErrorKind } from "@/lib/registerErrors";
 import { APIProvider, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { businessSlug } from "@/lib/businessSlug";
 import {
   coordsFrom,
   geocodeAddress,
@@ -143,15 +144,6 @@ const INITIAL_DATA: WizardData = {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Derive a URL-safe slug from a business name. */
-function toSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .substring(0, 60);
-}
-
 // ─── Shared style atoms ───────────────────────────────────────────────────────
 
 const S = {
@@ -1319,8 +1311,7 @@ function BusinessRegisterWizard() {
       // 1) Insert business row (owned by the signed-in user)
       // Append a short random suffix so the slug never collides with an
       // existing business (businesses_slug_key is UNIQUE).
-      const slugSuffix = (Math.random().toString(36) + "0000").slice(2, 6);
-      const slug = `${toSlug(data.name)}-${slugSuffix}`;
+      const slug = businessSlug(data.name);
       const { data: inserted, error: bizError } = await supabase
         .from("businesses")
         .insert({
