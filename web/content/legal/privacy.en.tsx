@@ -82,7 +82,7 @@ export function PrivacyEN() {
           confirm that you are here.
         </li>
         <li>
-          <em>Content you create:</em> chat messages, direct messages, posts, photos, stories, reviews, voice
+          <em>Content you create:</em> chat messages, direct messages, posts, photos, reviews, voice
           notes and anything else you share. Photos require camera or photo-library permission; voice notes
           require microphone permission.
         </li>

@@ -91,7 +91,7 @@ const chapter: HelpChapter = {
         {
           type: 'list',
           items: [
-            `**Who sees my posts** and **Who sees my stories**: choose **Everyone**, **Followers** or **Only me**.`,
+            `**Who sees my posts**: choose **Everyone**, **Followers** or **Only me**.`,
             `**Who can DM me**: choose **Everyone**, **Followers** or **Nobody**.`,
             `**Who can mention me (@)**: choose who can mention you.`,
             `**Read receipts**: let others see, or not, when you have read their messages.`,

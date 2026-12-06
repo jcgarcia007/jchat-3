@@ -82,7 +82,7 @@ export function PrivacyES() {
           confirmamos que estás aquí.
         </li>
         <li>
-          <em>Contenido que creas:</em> mensajes de chat, mensajes directos, publicaciones, fotos, historias,
+          <em>Contenido que creas:</em> mensajes de chat, mensajes directos, publicaciones, fotos,
           reseñas, notas de voz y cualquier otra cosa que compartas. Las fotos requieren permiso de cámara o
           galería; las notas de voz, de micrófono.
         </li>

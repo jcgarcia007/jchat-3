@@ -65,7 +65,7 @@ const chapter: HelpChapter = {
           items: [
             `Tu perfil: nombre, usuario, biografía y fotos.`,
             `Tus mensajes (chats de locales y mensajes directos) y tus comentarios.`,
-            `Tus publicaciones, historias, seguidos, bloqueos, reseñas, notificaciones y ajustes.`,
+            `Tus publicaciones, seguidos, bloqueos, reseñas, notificaciones y ajustes.`,
           ],
         },
         { type: 'p', text: `Se conserva, sin tu identidad o por tiempo limitado:` },

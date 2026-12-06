@@ -91,7 +91,7 @@ const chapter: HelpChapter = {
         {
           type: 'list',
           items: [
-            `**Quién ve mis publicaciones** y **Quién ve mis historias**: elige entre **Todos**, **Seguidores** o **Solo yo**.`,
+            `**Quién ve mis publicaciones**: elige entre **Todos**, **Seguidores** o **Solo yo**.`,
             `**Quién puede enviarme MD**: elige entre **Todos**, **Seguidores** o **Nadie**.`,
             `**Quién puede mencionarme (@)**: elige quién puede mencionarte.`,
             `**Confirmaciones de lectura**: permite o no que otros vean cuándo leíste sus mensajes.`,

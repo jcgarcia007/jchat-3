@@ -34,7 +34,6 @@ const chapter: HelpChapter = {
             `En el chat de un local: mantén presionado un mensaje de otra persona y toca **Reportar mensaje**. También puedes tocar a la persona y elegir **Reportar**.`,
             `En un perfil: abre el menú del perfil y toca **Reportar**.`,
             `En una publicación: abre el menú de acciones y toca **Reportar publicación**.`,
-            `En una historia: toca el icono de reporte (**Reportar esta historia**).`,
             `En un mensaje directo: abre el menú del chat y toca **Reportar usuario**, o mantén presionado un mensaje recibido y toca **Reportar mensaje**.`,
           ],
         },

@@ -65,7 +65,7 @@ const chapter: HelpChapter = {
           items: [
             `Your profile: name, username, bio and photos.`,
             `Your messages (venue chats and direct messages) and your comments.`,
-            `Your posts, stories, follows, blocks, reviews, notifications and settings.`,
+            `Your posts, follows, blocks, reviews, notifications and settings.`,
           ],
         },
         { type: 'p', text: `Kept, without your identity or for a limited time:` },

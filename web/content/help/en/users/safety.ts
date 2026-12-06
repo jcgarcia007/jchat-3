@@ -34,7 +34,6 @@ const chapter: HelpChapter = {
             `In a venue chat: press and hold another person's message and tap **Report message**. You can also tap the person and choose **Report**.`,
             `On a profile: open the profile menu and tap **Report**.`,
             `On a post: open the actions menu and tap **Report post**.`,
-            `On a story: tap the report icon (**Report this story**).`,
             `In a direct message: open the chat menu and tap **Report user**, or press and hold a message you received and tap **Report message**.`,
           ],
         },
