@@ -1,7 +1,7 @@
 /**
  * JChat 3.0 — Web Supabase admin client (server-side only)
  * For Next.js Route Handlers / server actions that need elevated access
- * (e.g. /api/verify). Uses the service role key — NEVER import this into a
+ * (e.g. /api/business-plan-request). Uses the service role key — NEVER import this into a
  * Client Component (server-only by convention).
  * Reads SUPABASE_URL + SB_SECRET_KEY (server env). The key is opaque (sb_secret_…): never decode or pattern-match it.
  */
