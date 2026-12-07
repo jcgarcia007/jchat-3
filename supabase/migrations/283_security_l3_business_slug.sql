@@ -1,5 +1,5 @@
 -- 283 — Seguridad L3-2: formato y nombres reservados de businesses.slug (P04-06).
--- ESTADO: PENDIENTE de aplicar en producción (la aplica Planning por MCP cuando Juan diga «aplica 283»).
+-- ESTADO: APLICADA en producción el 2026-12-06 (Planning, MCP).
 --
 -- El host del chat de un local es https://<subdomain || slug>.jchat.cloud (web: lib/venueHost.ts). Hasta hoy nada impedía un slug como
 -- `evil.com#`, y el dueño puede editarlo (UPDATE(slug) está concedido a authenticated). Esta migración pone la regla en la base:

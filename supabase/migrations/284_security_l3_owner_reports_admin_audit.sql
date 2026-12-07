@@ -1,4 +1,5 @@
 -- 284 · Seguridad L3-3 (parte ADITIVA: se aplica ANTES de subir la web nueva; la restrictiva es la 285)
+-- ESTADO: APLICADA en producción el 2026-12-06 (Planning, MCP).
 --   A. owner_business_reports: el panel del dueño (Match y Verdad o reto) deja de leer `reports` y usa esta función, sin reporter_id,
 --      sin texto libre del denunciante, sin snapshot completo, sin evidencia ni notas de la plataforma (P03A-02).
 --   B. admin_grant_role / admin_revoke_role: único camino para dar y quitar roles de administración, con registro en security_logs (P05C-01).

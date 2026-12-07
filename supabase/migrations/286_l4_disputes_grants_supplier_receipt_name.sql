@@ -1,5 +1,5 @@
 -- 286 · Seguridad L4-1: disputas atadas a pedido propio, permisos sobrantes, proveedor de artículo, nombre del empleado en el recibo
--- ESTADO: SIN APLICAR (la aplica Planning por MCP). Hallazgos: P03A-03 · permisos sobrantes (security_logs, admin_roles) · asignar proveedor · P05D-03.
+-- ESTADO: APLICADA en producción el 2026-12-07 (Planning, MCP). Hallazgos: P03A-03 · permisos sobrantes (security_logs, admin_roles) · asignar proveedor · P05D-03.
 -- Aditiva en lo que hace la web nueva (grant de columna, función nueva) y restrictiva en lo demás; sin drop/delete/truncate y sin tocar ningún dato.
 -- Re-ejecutable. La web VIEJA no la necesita ni se rompe con ella (ver el informe: orden de despliegue).
 
@@ -87,7 +87,7 @@ begin
       raise exception 'receipt_name_too_long' using errcode = '22023';
     end if;
     -- controles C0/C1, separadores de línea/párrafo, marcas de ancho cero y de dirección (bidi): no tienen sitio en un recibo impreso.
-    if v_name ~ '[[:cntrl:]​-‏ -‮⁦-⁩﻿]' then
+    if v_name ~ '[[:cntrl:]\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]' then
       raise exception 'receipt_name_invalid_chars' using errcode = '22023';
     end if;
   end if;
