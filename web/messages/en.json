@@ -1281,6 +1281,7 @@
     "inventoryCreateCategoryError": "Failed to create category.",
     "inventoryAddProductGenericError": "Failed to add product.",
     "inventoryAddProductFailedError": "Add product failed: {msg}",
+    "inventoryAssignSupplierFailedError": "Could not assign the supplier: {msg}",
     "inventoryAddedDemoSuccess": "Added \"{name}\" (demo mode).",
     "inventoryAddedSuccess": "Added \"{name}\".",
     "inventoryInitialStockReason": "Initial stock",

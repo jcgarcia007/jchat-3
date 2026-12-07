@@ -7,6 +7,7 @@ import {
   IconBan, IconTrash, IconRefresh,
 } from "@tabler/icons-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { untypedDb } from "@/lib/untypedDb";
 
 interface PromoCode {
   id: string;
@@ -131,7 +132,7 @@ export default function SuperAdminPromoCodesPage() {
     if (!window.confirm(t("promoCodes.deleteConfirm", { code: c.code }))) return;
     setActionError(null);
     setBusyId(c.id);
-    const { error } = await supabase.from("promo_codes").delete().eq("id", c.id);
+    const { error } = await untypedDb.rpc("admin_delete_promo_code", { p_id: c.id });
     setBusyId(null);
     if (error) { setActionError(error.message); return; }
     await fetchCodes();

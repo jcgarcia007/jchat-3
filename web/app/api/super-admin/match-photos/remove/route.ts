@@ -7,6 +7,8 @@
  *    runs with the user's JWT, never with the service role. Not an admin → 403.
  * 2. Only then uses supabaseAdmin (service role) to delete the object — and only for photos
  *    already marked 'rejected' (admin_review_match_photo), never an approved/pending one.
+ * 3. Leaves a row in security_logs (actor = the admin's session user, target = the photo id; ids and codes only). The
+ *    insert is done here, with the service role, because the browser no longer has INSERT on security_logs (migration 288).
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -59,6 +61,18 @@ export async function POST(req: NextRequest) {
 
   const { error: removeError } = await admin.storage.from(BUCKET).remove([photo.path as string]);
   if (removeError) return NextResponse.json({ error: "remove_failed" }, { status: 500 });
+
+  const { error: logError } = await admin.from("security_logs").insert({
+    actor_id: user.id,
+    action: "match_photo_file_removed",
+    target_type: "match_photo",
+    target_id: photoId,
+    detail: null,
+  });
+  if (logError) {
+    console.error("match-photos/remove: security_logs insert failed", logError.code);
+    return NextResponse.json({ error: "log_failed", removed: true }, { status: 500 });
+  }
 
   return NextResponse.json({ ok: true, removed: true });
 }

@@ -1422,7 +1422,8 @@ export default function InventoryPage() {
       setShowAssignSupplier(false);
       setAssignSupplierValue("");
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Error assigning supplier");
+      const msg = e instanceof Error ? e.message : (e as { message?: unknown } | null)?.message;
+      setError(t("inventoryAssignSupplierFailedError", { msg: typeof msg === "string" && msg ? msg : "—" }));
     } finally {
       setAssigningSupplier(false);
     }

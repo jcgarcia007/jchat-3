@@ -1281,6 +1281,7 @@
     "inventoryCreateCategoryError": "No se pudo crear la categoría.",
     "inventoryAddProductGenericError": "No se pudo añadir el producto.",
     "inventoryAddProductFailedError": "Error al añadir el producto: {msg}",
+    "inventoryAssignSupplierFailedError": "No se pudo asignar el proveedor: {msg}",
     "inventoryAddedDemoSuccess": "\"{name}\" añadido (modo demo).",
     "inventoryAddedSuccess": "\"{name}\" añadido.",
     "inventoryInitialStockReason": "Stock inicial",
