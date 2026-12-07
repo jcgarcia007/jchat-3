@@ -2639,6 +2639,9 @@
     "employeesSaveReceiptName": "Save name",
     "employeesEditReceiptName": "Edit receipt name",
     "employeesUpdateError": "Update failed: {msg}",
+    "employeesReceiptNameTooLong": "The receipt name can have at most 40 characters.",
+    "employeesReceiptNameInvalid": "The receipt name cannot contain line breaks, tabs or control characters.",
+    "employeesReceiptNameForbidden": "Only the business owner can change this employee's receipt name.",
     "employeesStatusPending": "No reply",
     "billingInvoicesLink": "View invoices and receipts",
     "billingInvoicesHint": "Opens the Stripe portal, where you can see and download every invoice and receipt."

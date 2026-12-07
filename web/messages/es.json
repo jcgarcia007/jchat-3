@@ -2639,6 +2639,9 @@
     "employeesSaveReceiptName": "Guardar nombre",
     "employeesEditReceiptName": "Editar nombre en el recibo",
     "employeesUpdateError": "No se pudo actualizar: {msg}",
+    "employeesReceiptNameTooLong": "El nombre del recibo admite como máximo 40 caracteres.",
+    "employeesReceiptNameInvalid": "El nombre del recibo no puede incluir saltos de línea, tabulaciones ni caracteres de control.",
+    "employeesReceiptNameForbidden": "Solo el dueño del negocio puede cambiar el nombre del recibo de este empleado.",
     "employeesStatusPending": "Sin responder",
     "billingInvoicesLink": "Ver facturas y recibos",
     "billingInvoicesHint": "Se abre el portal de Stripe, donde puedes ver y descargar cada factura y recibo."

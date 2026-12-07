@@ -41,6 +41,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { untypedDb } from "@/lib/untypedDb"; // owner_set_employee_receipt_name (migration 286) is not in the generated types
 import type { Database } from "@/lib/database.types";
 import { resolveActiveBusiness } from "@/lib/business";
 import { EMPLOYEE_LIMITS, employeeLimitFor } from "@/lib/planLimits";
@@ -270,7 +271,7 @@ function EmployeeRow({
   employee: EmployeeWithProfile;
   isRemoving: boolean;
   onRemove: (emp: EmployeeWithProfile) => void;
-  onUpdateReceiptName: (empId: string, name: string | null) => Promise<void>;
+  onUpdateReceiptName: (empId: string, name: string | null) => Promise<boolean>;
   t: TFn;
 }) {
   const locale = useLocale();
@@ -286,8 +287,9 @@ function EmployeeRow({
   const handleSaveName = async () => {
     setSavingName(true);
     try {
-      await onUpdateReceiptName(employee.id, editValue.trim() || null);
-      setEditingName(false);
+      // The editor only closes when the server accepted the name; on failure the page shows the error and the text stays here to fix it.
+      const saved = await onUpdateReceiptName(employee.id, editValue.trim() || null);
+      if (saved) setEditingName(false);
     } finally {
       setSavingName(false);
     }
@@ -491,6 +493,7 @@ function EmployeeRow({
                 if (e.key === "Escape") handleCancelEdit();
               }}
               placeholder={t("employeesReceiptNamePlaceholder")}
+              maxLength={RECEIPT_NAME_MAX}
               autoFocus
               style={{
                 flex: 1,
@@ -588,6 +591,9 @@ function EmployeeRow({
     </div>
   );
 }
+
+/** Same limit as owner_set_employee_receipt_name (migration 286). */
+const RECEIPT_NAME_MAX = 40;
 
 // ─── Main page ─────────────────────────────────────────────────────────────────
 
@@ -813,21 +819,24 @@ export default function EmployeesPage() {
   // ── Update receipt_display_name inline ───────────────────────────────────────
 
   const handleUpdateReceiptName = useCallback(
-    async (empId: string, name: string | null) => {
+    async (empId: string, name: string | null): Promise<boolean> => {
       setError(null);
-      try {
-        const { error: updErr } = await supabase
-          .from("employees")
-          .update({ receipt_display_name: name } as never)
-          .eq("id", empId);
-        if (updErr) throw updErr;
-        setEmployees((prev) =>
-          prev.map((e) => (e.id === empId ? { ...e, receipt_display_name: name } : e))
-        );
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        setError(t("employeesUpdateError", { msg }));
+      // employees only grants UPDATE(status) to the person themself: the owner changes the receipt name through this function (migration 286).
+      const { data, error: rpcErr } = await untypedDb.rpc("owner_set_employee_receipt_name", {
+        p_employee_id: empId,
+        p_name: name,
+      });
+      if (rpcErr) {
+        const raw = rpcErr.message ?? "";
+        if (raw.includes("receipt_name_too_long")) setError(t("employeesReceiptNameTooLong"));
+        else if (raw.includes("receipt_name_invalid_chars")) setError(t("employeesReceiptNameInvalid"));
+        else if (rpcErr.code === "42501" || raw.includes("forbidden")) setError(t("employeesReceiptNameForbidden"));
+        else setError(t("employeesUpdateError", { msg: raw || String(rpcErr.code ?? "") }));
+        return false;
       }
+      const saved = typeof data === "string" ? data : null;
+      setEmployees((prev) => prev.map((e) => (e.id === empId ? { ...e, receipt_display_name: saved } : e)));
+      return true;
     },
     [t]
   );
@@ -999,6 +1008,7 @@ export default function EmployeesPage() {
                   value={addReceiptName}
                   onChange={(e) => setAddReceiptName(e.target.value)}
                   placeholder={t("employeesReceiptNamePlaceholder")}
+              maxLength={RECEIPT_NAME_MAX}
                   style={{ width: "100%", boxSizing: "border-box", padding: "8px 12px", borderRadius: "var(--db-radius)", border: "1px solid var(--db-border)", background: "var(--db-bg-surface)", color: "var(--db-text-primary)", fontSize: "14px", outline: "none" }}
                 />
               </div>
