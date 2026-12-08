@@ -120,7 +120,8 @@ begin
     on conflict do nothing;
   end if;
 
-  -- 5. tres mensajes en el chat
+  -- 5. tres mensajes en el chat. El chat borra todo lo de más de 24 h (purge_expired_messages): al repetir el script los mensajes se RENUEVAN (created_at = ahora - 40/22/9 min),
+  --    así que duran 24 h desde la última ejecución. Ejecútalo la víspera Y la mañana del envío si la revisión puede empezar más de 24 h después.
   for v_msg in select * from jsonb_array_elements('[
     {"n":1,"u":1,"m":40,"b":"Welcome to JChat Demo Lounge! 👋"},
     {"n":2,"u":2,"m":22,"b":"The lemonade here is great, try it."},
@@ -128,7 +129,7 @@ begin
     insert into public.messages (id, room_id, user_id, body, type, created_at)
     values (('d4000000-0000-4000-8000-0000000004' || lpad(v_msg->>'n', 2, '0'))::uuid, v_room,
             ('d4000000-0000-4000-8000-0000000003' || lpad(v_msg->>'u', 2, '0'))::uuid, v_msg->>'b', 'text', now() - ((v_msg->>'m')::int * interval '1 minute'))
-    on conflict (id) do nothing;
+    on conflict (id) do update set created_at = excluded.created_at;
   end loop;
 
   -- 6. dos ofertas (30 días; repetir el script las renueva)
@@ -162,3 +163,12 @@ begin
   end if;
 end
 $seed$;
+
+-- ═════════════ OPCIONAL — NO SE EJECUTA SOLO: quita las dos marcas /* */ para activarlo. Decide Juan. ═════════════
+-- Cobro del Modo Trabajo del Demo Lounge en modo EXTERNO (efectivo / tarjeta ajena). Con el local en 'stripe' el build 20 muestra "Card reader not available in this
+-- version" al cobrar (el lector no está en el binario) y la frase de las notas "staff record cash or external-card payments" NO es cierta. Con 'external' sí lo es.
+-- No toca Stripe ni ningún otro ajuste del local. Para VOLVER a 'stripe':
+--     update public.businesses set pos_payment_mode = 'stripe' where slug = 'jchat-demo-lounge-y7of';
+/*
+update public.businesses set pos_payment_mode = 'external' where slug = 'jchat-demo-lounge-y7of';
+*/
