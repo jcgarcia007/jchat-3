@@ -2,21 +2,91 @@
 
 > **ACTUALIZADO en la Fase D (modo revisión).** El flujo vigente es la sección **A0**; las secciones A–D de abajo describen el seed antiguo (`demo_venue_seed.sql`, local "JChat Demo" de Cupertino) y se conservan solo como historial.
 
-## A0. Flujo vigente: modo revisión (migración 262) + `review_seed.sql`
+## A0. Flujo vigente (víspera del envío): modo revisión + `review_seed.sql`
 
-Todo se ejecuta en producción **por ti** (Claude solo prepara los scripts). Estado de hoy: 262 aplicada, interruptor apagado, grupo vacío.
+**Revisado el 2026-12-07** contra las migraciones 262 y 280–288 y el build 20 (`53c45c94`). Prueba local: `bash supabase/scripts/test_review_seed_local.sh` (aplica 258…288, reproduce el estado de producción del 7-dic, ejecuta el seed dos veces y recorre lo que prometen las notas con las mismas funciones que usa la app). Todo lo de abajo se ejecuta en producción **por Planning/Juan**; Claude solo prepara los scripts.
 
-1. **Cuenta 1 (dueña) = `@jchatreview`** (ya existe, dueña de JChat Demo Lounge). **Cuenta 2 (cliente) = `@jchatreview2`** (ya creada). Si hay que crear otra cuenta de revisor: regístrala en la app con un correo tuyo, completa el alta (términos, fecha de nacimiento 21+), anota el usuario y añádelo al script (lista `('jchatreview2','reviewer')`). Contraseñas: solo en tu archivo local, nunca en el repositorio ni en capturas.
-2. **Avatares:** Supabase → Storage → bucket **match-photos** (privado) → carpeta `demo/review-seed/` → sube `supabase/scripts/review-seed-avatars/demo-1.png … demo-4.png`. Son siluetas generadas; sin ellas el mazo de Match funciona pero con fotos vacías.
-3. **Seed:** ejecuta `supabase/scripts/review_seed.sql` (idempotente; se detiene sin escribir nada si falta alguna de las 5 cuentas). Mete en el grupo a `@jchatreview` y `@jchatreview2` (reviewer) y a `@test`, `@test1`, `@test002` (qa), añade el local al grupo, activa Match y Verdad o Reto, siembra 4 personas ficticias presentes 14 días, 3 mensajes, 2 ofertas y, si faltan, productos hasta 6. **No enciende el interruptor.** Repítelo si la revisión pasa de 14 días (renueva presencias y ofertas).
-4. **Interruptor:** `/super-admin/review-mode` → **Activar 30 días** la víspera del envío (cuentas, local y registro de usos se ven en la misma página). Apágalo al terminar.
-5. **Prueba tú mismo** desde fuera de Florida, con `@jchatreview2` en iPhone y Android: Mapa/Cerca de mí lista JChat Demo Lounge → Entrar al chat (también con la ubicación denegada; mantén pulsado un mensaje para reportar o bloquear) → Match (4 personas) → Verdad o Reto → menú → añadir un producto y llegar al pago: con los pagos apagados la pantalla de pago se abre y muestra «This venue doesn't accept in-app payments yet. You can order at the counter.» (en español: «Este local todavía no acepta pagos en la app. Puedes pedir en el mostrador.») con el botón Pagar desactivado; no sale formulario de tarjeta ni cobro alguno, y regalar muestra el mismo aviso → ofertas → mensajes directos → reportar/bloquear (desde un mensaje, un comentario, una publicación, un perfil o un mensaje directo; la lista está en Ajustes → Privacidad → Usuarios bloqueados). Esta versión no tiene historias. Con `@jchatreview`: dashboard web y Modo Trabajo con el PIN.
-6. **Pega** `notas-revisor-apple.md` / `notas-revisor-google.md` rellenando los marcadores. La nota de pago es la de pagos apagados y solo es cierta si `platform_flags.payments_enabled = false` (migración 279) y las funciones de pago están desplegadas con el Lote H; si enciendes el interruptor, esas notas dejan de ser ciertas.
-7. **Al terminar:** apaga el interruptor y, si no quieres dejar los datos, ejecuta `supabase/scripts/review_unseed.sql` (borra solo lo sembrado; las cuentas reales y su pertenencia al grupo se quedan; las 4 fotos de Storage se borran a mano).
+Cuentas: **1 (dueña) = `@jchatreview`** (dueña de JChat Demo Lounge, slug `jchat-demo-lounge-y7of`), **2 (cliente) = `@jchatreview2`**. Contraseñas y PIN: solo en tu archivo local, nunca en el repositorio ni en capturas.
+
+### Paso 0. Comprobaciones previas (solo lectura)
+```sql
+select slug, status, pos_payment_mode from public.businesses where slug = 'jchat-demo-lounge-y7of';
+select u.username, g.kind, g.status from public.review_group_members g join public.users u on u.id = g.user_id order by 1;
+select enabled_until from public.review_mode;
+select id, username from public.users where username in ('demo_alex','demo_sam','demo_jordan','demo_riley') order by username;
+select id, user_id, path, status from public.match_photos where path like 'demo/review-seed/%' order by path;
+select platform_payments_enabled();
+```
+Los cuatro ids de `demo_*` deben ser `d4000000-0000-4000-8000-000000000301` … `…304` y los de las fotos `d4000000-0000-4000-8000-000000000601` … `…604`: si son otros, **no ejecutes el seed** (chocaría con el nombre de usuario ya existente) y avisa.
+
+### Paso 1. Subir las 5 fotos
+Supabase → Storage → bucket **match-photos** (privado) → crea la carpeta `demo/review-seed` y sube, desde `supabase/scripts/review-seed-avatars/`, con **estas rutas exactas**:
+
+| Archivo | Ruta en el bucket |
+|---|---|
+| `demo-1.png` | `demo/review-seed/demo-1.png` |
+| `demo-2.png` | `demo/review-seed/demo-2.png` |
+| `demo-3.png` | `demo/review-seed/demo-3.png` |
+| `demo-4.png` | `demo/review-seed/demo-4.png` |
+| `demo-reviewer.png` | `demo/review-seed/demo-reviewer.png` |
+
+Súbelas desde el panel de Storage (clave de servicio). **No** las subas con una sesión de la app ni con la clave anónima: desde la 281 Storage rechaza subir a una ruta que ya tiene fila en `match_photos` (y las filas de las cuatro personas ya existen). Comprueba: `select name from storage.objects where bucket_id = 'match-photos' and name like 'demo/review-seed/%' order by 1;` → 5 filas.
+Si falta un archivo, el mazo de Match **no falla**: esa carta sale con la silueta gris de persona (el cliente descarta la URL firmada que no se puede crear). La foto de `@jchatreview2` solo la ve él en su propia pantalla de perfil: con una silueta gris es normal (la política de Storage solo deja leer fotos de otras personas con Match activo en el mismo local); el mazo se abre igual porque comprueba que la fila exista y esté aprobada.
+
+### Paso 2. Ejecutar el seed
+Ejecuta `supabase/scripts/review_seed.sql` entero por MCP. Es idempotente: se detiene sin escribir nada si falta alguna de las 5 cuentas. Renueva: presencias (14 días) y presencia de Match de las 4 personas, las 2 ofertas (30 días) y los 3 mensajes (`created_at` = ahora menos 40/22/9 min). Deja a `@jchatreview2` con perfil de Match completo (foto aprobada + 2 intereses). Comprueba:
+```sql
+select count(*) from public.room_geo_presence where user_id::text like 'd4000000-%' and expires_at > now() + interval '13 days';
+select count(*) from public.offers where id::text like 'd4000000-%' and is_active and expires_at > now() + interval '29 days';
+select count(*) from public.messages where id::text like 'd4000000-%' and created_at > now() - interval '24 hours';
+select count(*) from public.match_photos where id::text like 'd4000000-%' and status = 'approved';
+```
+Esperado: 4, 2, 3, 5. Los 3 mensajes **duran 24 h desde esta ejecución** (el chat borra lo de más de 24 h; repetir el seed los vuelve a crear). Las filas del grupo que escribe el seed no dejan registro en `security_logs` (solo el botón del panel lo deja).
+
+### Paso 3. Decidir el modo de cobro del Demo Lounge
+Con el local en `stripe`, cobrar en Modo Trabajo muestra «Card reader not available in this version» (el lector no está en el binario) y la frase de las notas «staff record cash or external-card payments» es **falsa**. Dos salidas:
+- **(a) Recomendada:** pasar el local a `external` con el bloque opcional del final de `review_seed.sql` (quita las marcas `/* */`), o directamente:
+```sql
+update public.businesses set pos_payment_mode = 'external' where slug = 'jchat-demo-lounge-y7of';
+```
+Con `external`, el camarero ve «Cash» y «Card (external terminal)» («Efectivo» y «Tarjeta (terminal externa)» en español) y la función `pos_apply_external_payment` registra el cobro (no usa Stripe y no depende del interruptor de pagos). Para volver:
+```sql
+update public.businesses set pos_payment_mode = 'stripe' where slug = 'jchat-demo-lounge-y7of';
+```
+- **(b)** dejar `stripe` y cambiar en las dos notas (Apple y Google) la frase por: «Tables, orders and kitchen display. No card reader, Tap to Pay or card-link/QR charging in this build; payments are collected at the counter.» (la nota de Apple queda en 3.832 caracteres con credenciales de 60).
+
+### Paso 4. Encender el modo de revisión
+`/super-admin/review-mode` → **Activar 30 días** (la víspera del envío; queda en el registro). Comprueba la página: cuentas del grupo, local activo, fecha de vencimiento.
+
+### Paso 5. Recorrido de comprobación (tú, con `@jchatreview2`, desde fuera de Florida; iPhone y Android)
+1. **Mapa / Cercanos**: JChat Demo Lounge aparece aunque estés lejos y con la ubicación denegada; el número de personas en el pin es **4** (las ficticias).
+2. **Entrar al chat** (también con la ubicación denegada): la fila de personas muestra **5**: tú primero y las 4 ficticias (Alex D., Sam R., Jordan K., Riley M.). El número del pin y de la tarjeta pasa a **5**. Si cierras la app más de 10 minutos, al volver el servidor te vuelve a dejar entrar solo.
+3. **Mensajes**: 3 mensajes (Welcome…, lemonade…, Truth or Dare…). Envía uno tuyo; mantén pulsado para **Reportar** / **Bloquear**.
+4. **+ → Games → Match**: el mazo abre directo con **4 personas** y su foto (silueta). **Truth or Dare**: la primera vez sale la pantalla de reglas (aceptar); luego elige una categoría: la carta se publica en el chat (30 minutos; otra solo cada cierto tiempo).
+5. **Menú** (6 productos) → añadir uno → pago: aviso «This venue doesn't accept in-app payments yet…» con **Pagar** desactivado; **Offers**: 2 ofertas.
+6. **Reportar y bloquear** a una persona ficticia (desde un mensaje, desde su perfil, desde Match): funciona (la 282 exige relación real: en el mazo la hay; límite 20 reportes al día por cuenta, no te afecta). Bloquear quita a la persona de la fila y del mazo.
+7. **Modo Trabajo con `@jchatreview`**: Ajustes → Modo Trabajo → JChat Demo Lounge → teclea el PIN. El PIN se guarda cifrado (bcrypt) en `pos_pins` por (persona, local) y lo comprueba `pos_verify_pin`: **cinco fallos seguidos bloquean 15 minutos**. Sin leerlo: `select failed_attempts, locked_until, updated_at from public.pos_pins where business_id = (select id from public.businesses where slug = 'jchat-demo-lounge-y7of') and user_id = (select id from public.users where username = 'jchatreview');` debe dar una fila con 0 y `locked_until` vacío; la prueba real es teclearlo en el teléfono. Para desbloquear: `update public.pos_pins set failed_attempts = 0, locked_until = null where business_id = … and user_id = …;`. Para cambiarlo: desde la propia app (el dueño lo define en Modo Trabajo).
+8. Sal de todo con `@jchatreview2`. **No uses `@jchatreview` para borrar la cuenta** (cerraría el local).
+
+### Paso 6. Si la revisión dura más de 14 días (o más de 24 h para los mensajes)
+- **Modo revisión**: vence a los 30 días; pulsa **Activar 30 días** otra vez.
+- **Presencias** (14 días) y **ofertas** (30 días): vuelve a ejecutar `review_seed.sql`.
+- **Mensajes** (24 h): el chat los borra pasadas 24 h; si la revisión puede empezar tarde, vuelve a ejecutar el seed la mañana del envío. Un chat sin los 3 mensajes no es un fallo: el revisor escribe el suyo.
+- **Match**: las 4 personas desaparecen del mazo cuando vence su presencia (14 días; un barrido cada 2 minutos borra la presencia vencida y sus datos de Match): el seed la repone.
+
+### Paso 7. Si el revisor borra la cuenta 2 (las notas se lo piden como último paso)
+Pasa esto: la cuenta, su perfil, su foto (fila) y su pertenencia al grupo desaparecen (cascada); `@jchatreview`, las 4 personas, el local y el grupo se quedan; las 5 fotos de Storage se quedan (están en `demo/…`, no en una carpeta de usuario, y el borrado solo purga la carpeta de cada persona); la dirección de correo queda libre. Para repetir una revisión:
+1. Regístrala de nuevo en la app (mismo correo, **usuario `jchatreview2`**), términos y fecha de nacimiento 21+.
+2. Ejecuta otra vez `review_seed.sql` (la vuelve a meter en el grupo como `reviewer` y le deja el perfil de Match completo). Si la cuenta no existe, el seed se detiene sin escribir nada.
+3. Comprueba con el recorrido del paso 5.
+El seed no se rompe por el borrado; lo que no se recupera es nada del revisor (mensajes, reportes que haya enviado: estos se quedan en la cola de moderación).
+
+### Paso 8. Al terminar
+Apaga el interruptor (`/super-admin/review-mode`). Si no quieres dejar los datos: `supabase/scripts/review_unseed.sql` (borra solo lo sembrado; deja cuentas reales y su pertenencia al grupo; las fotos de Storage se borran a mano). Si pasaste el local a `external`, vuelve a `stripe` (paso 3).
 
 ---
 
-Todo lo que se prepara aquí está **sin aplicar**. Nada toca producción hasta que tú lo ejecutes.
+Todo lo de las secciones A–D (seed antiguo) está **sin aplicar**. Nada toca producción hasta que tú lo ejecutes.
 
 ## A. Antes de enviar a revisión
 
