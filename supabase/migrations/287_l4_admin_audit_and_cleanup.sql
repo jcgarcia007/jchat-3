@@ -1,5 +1,5 @@
 -- 287 · Seguridad L4-2 (parte ADITIVA: se puede aplicar ANTES o DESPUÉS de subir la web nueva; la restrictiva es la 288)
--- ESTADO: SIN APLICAR (la aplica Planning por MCP).
+-- ESTADO: APLICADA en producción el 2026-12-07 (Planning, MCP).
 -- A. Rastro en security_logs de las acciones de administración que no lo dejaban (resto de P05C-03). Mismo formato que admin_suspend_user,
 --    admin_set_business_status y admin_grant_role: (actor_id, action, target_type, target_id, detail), escrito DENTRO de la función, nunca desde el navegador.
 --    Las funciones que ya existían se reescriben cambiando SOLO lo necesario para registrar: misma firma, mismos errores, mismo resultado.

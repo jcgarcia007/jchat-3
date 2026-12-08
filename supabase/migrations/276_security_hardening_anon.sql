@@ -1,4 +1,4 @@
--- 276: endurecimiento de privilegios del rol anon y de las tablas que el cliente no debe tocar (S-01, S-02, S-03, S-04, S-06, H-108). NO APLICADA (la aplica Planning/Juan Carlos por MCP).
+-- 276: endurecimiento de privilegios del rol anon y de las tablas que el cliente no debe tocar (S-01, S-02, S-03, S-04, S-06, H-108). APLICADA en producción (comprobada por Planning el 2026-12-01; fecha de aplicación no registrada).
 -- Reversión: supabase/rollbacks/276_security_hardening_anon_rollback.sql · Prueba local: bash supabase/scripts/test_276_local.sh
 --
 -- Idempotente y no destructiva: solo REVOKE, ALTER DEFAULT PRIVILEGES, ALTER FUNCTION y CREATE OR REPLACE. No borra nada.

@@ -1,4 +1,4 @@
--- 279: Lote H — arreglos de seguridad del servidor + interruptor de pagos. NO APLICADA (la aplica Planning/Juan Carlos por MCP).
+-- 279: Lote H — arreglos de seguridad del servidor + interruptor de pagos. APLICADA en producción (comprobada por Planning el 2026-12-01; fecha de aplicación no registrada).
 -- Reversión: supabase/rollbacks/279_security_h_payments_switch_rollback.sql · Prueba local: bash supabase/scripts/test_279_local.sh
 --
 -- Idempotente: create or replace / add if not exists / alter policy / bloques DO que comprueban antes de crear. Sin DROP ni DELETE de datos.

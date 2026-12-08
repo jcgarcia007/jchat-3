@@ -1,5 +1,5 @@
 -- JChat 3.0 — Lote G (2026-11-28): borrado REAL de las fotos y notas de voz del chat, ofertas pausadas y cuentas de Stripe falsas.
--- NO aplicada: la aplica Juan por MCP («aplica 278»; nunca `supabase db push`). Reversión: supabase/rollbacks/278_chat_media_purge_offers_rollback.sql
+-- ESTADO: APLICADA en producción (comprobada por Planning el 2026-12-01; fecha de aplicación no registrada). Reversión: supabase/rollbacks/278_chat_media_purge_offers_rollback.sql
 -- Pruebas locales: supabase/scripts/test_278_local.sh · Función edge nueva: chat-media-purge (se despliega ANTES que esta migración).
 -- Idempotente y no destructiva (CREATE OR REPLACE, IF NOT EXISTS, ON CONFLICT DO NOTHING); lo único que escribe datos es la parte C (final, señalada).
 --
