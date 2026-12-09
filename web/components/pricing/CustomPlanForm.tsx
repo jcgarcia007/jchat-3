@@ -18,7 +18,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { IconAlertCircle, IconCheck, IconLoader2, IconX } from "@tabler/icons-react";
 import InvisibleCaptcha, { type InvisibleCaptchaHandle } from "@/components/InvisibleCaptcha";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { getTokenWithTimeout, nextTabTarget } from "@/lib/captchaToken";
+import { CAPTCHA_TIMEOUT_MS, getTokenWithTimeout, nextTabTarget } from "@/lib/captchaToken";
 
 type Status = "idle" | "sending" | "done";
 
@@ -120,6 +120,7 @@ export default function CustomPlanForm({ open, onClose }: { open: boolean; onClo
     setError(null);
     // Closing while a captcha answer is pending cancels it (otherwise the invisible widget would keep its challenge open).
     if (status === "sending") captchaRef.current?.reset();
+    onChallengeClose(); // hCaptcha's onClose is not guaranteed on reset/solve: never leave the trap and Esc disabled
     onClose();
   }
 
@@ -132,7 +133,7 @@ export default function CustomPlanForm({ open, onClose }: { open: boolean; onClo
     // hCaptcha (same as guest-tab): a failed challenge aborts, a disabled one (no sitekey) goes on.
     // getToken() can stay pending for ever (challenge hidden, iframe blocked): after CAPTCHA_TIMEOUT_MS it counts as failed and is cancelled.
     const captcha = captchaRef.current
-      ? await getTokenWithTimeout(() => captchaRef.current!.getToken(), () => captchaRef.current?.reset())
+      ? await getTokenWithTimeout(() => captchaRef.current!.getToken(), () => captchaRef.current?.reset(), CAPTCHA_TIMEOUT_MS, onChallengeClose)
       : { status: "disabled" as const };
     if (captcha.status === "failed") {
       setStatus("idle");

@@ -14,7 +14,18 @@ export function getTokenWithTimeout(
   get: () => Promise<CaptchaResult>,
   onTimeout: () => void,
   ms: number = CAPTCHA_TIMEOUT_MS,
+  onSettled?: () => void,
 ): Promise<CaptchaResult> {
+  // onSettled runs in EVERY outcome (ok / failed / disabled / rejection / timeout), before the promise resolves: the caller uses it to mark the
+  // hCaptcha challenge as closed, because hCaptcha's own onClose is only documented for "the user dismissed the challenge", not for a solved or timed-out one.
+  const done = (resolve: (r: CaptchaResult) => void, r: CaptchaResult) => {
+    try {
+      onSettled?.();
+    } catch {
+      // Best-effort.
+    }
+    resolve(r);
+  };
   return new Promise<CaptchaResult>((resolve) => {
     let settled = false;
     const timer = setTimeout(() => {
@@ -25,20 +36,20 @@ export function getTokenWithTimeout(
       } catch {
         // Cancelling is best-effort; the form goes back to idle either way.
       }
-      resolve({ status: "failed" });
+      done(resolve, { status: "failed" });
     }, ms);
     get().then(
       (result) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        resolve(result);
+        done(resolve, result);
       },
       () => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        resolve({ status: "failed" });
+        done(resolve, { status: "failed" });
       },
     );
   });

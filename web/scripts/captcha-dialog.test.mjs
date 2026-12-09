@@ -91,3 +91,60 @@ test("no other component that uses InvisibleCaptcha opens a native modal dialog 
     assert.ok(!/showModal\s*\(|<dialog[\s>]|popover|\binert\b/.test(src), f);
   }
 });
+
+// WEB-C1b: hCaptcha's onClose is only documented for "the user dismissed the challenge". After a SOLVED or TIMED-OUT challenge the form must still
+// leave the "challenge open" state (it would keep Esc, backdrop click and the focus trap disabled and aria-modal="false").
+function challengeState() {
+  const s = { open: false };
+  return { s, onOpen: () => { s.open = true; }, onClose: () => { s.open = false; } };
+}
+
+test("WEB-C1b: a solved challenge (onOpen received, onClose NEVER received) leaves the challenge state closed", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const { s, onOpen, onClose } = challengeState();
+    onOpen();
+    assert.equal(s.open, true);
+    const r = await getTokenWithTimeout(() => Promise.resolve({ status: "ok", token: "t" }), () => {}, CAPTCHA_TIMEOUT_MS, onClose);
+    assert.equal(r.status, "ok");
+    assert.equal(s.open, false);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("WEB-C1b: a timed-out challenge (onOpen received, onClose NEVER received) leaves the challenge state closed", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const { s, onOpen, onClose } = challengeState();
+    onOpen();
+    const p = getTokenWithTimeout(never, () => {}, CAPTCHA_TIMEOUT_MS, onClose);
+    assert.equal(s.open, true, "still open while waiting");
+    mock.timers.tick(CAPTCHA_TIMEOUT_MS);
+    assert.deepEqual(await p, { status: "failed" });
+    assert.equal(s.open, false);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("WEB-C1b: failed, rejected and disabled answers also leave the challenge state closed, exactly once each", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    for (const get of [() => Promise.resolve({ status: "failed" }), () => Promise.reject(new Error("x")), () => Promise.resolve({ status: "disabled" })]) {
+      let closed = 0;
+      await getTokenWithTimeout(get, () => {}, CAPTCHA_TIMEOUT_MS, () => closed++);
+      mock.timers.tick(CAPTCHA_TIMEOUT_MS * 2);
+      assert.equal(closed, 1);
+    }
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("WEB-C1b: the form wires the settle hook into submit and calls the close handler from close()", () => {
+  const src = read("components/pricing/CustomPlanForm.tsx");
+  assert.match(src, /getTokenWithTimeout\([^)]*\)[^\n]*CAPTCHA_TIMEOUT_MS, onChallengeClose\)/);
+  const closeFn = /function close\(\) \{[\s\S]*?\n  \}/.exec(src)?.[0] ?? "";
+  assert.match(closeFn, /onChallengeClose\(\)/);
+});
