@@ -46,7 +46,7 @@ import { searchBusinesses, SEARCH_DEBOUNCE_MS } from '../../utils/mapSearch';
 import BusinessPreviewCard from '../../components/map/BusinessPreviewCard';
 import { getOpenStatus, isOpenNow, type HoursMap } from '../../utils/hours';
 import { haversineMeters } from '../../services/geofence';
-import { useReviewBypassIds } from '../../hooks/useReviewBypassIds';
+import { useReviewBypassIds, useReviewBypassRecheck } from '../../hooks/useReviewBypassIds';
 import { insideRadiusForCard } from '../../utils/reviewMode';
 import { distanceText } from '../../utils/distanceText';
 import { resolvePinModes, type CollisionPin } from '../../utils/pinCollision';
@@ -397,6 +397,8 @@ export default function MapScreen() {
       inside_radius: insideRadiusForCard(typeof radius === 'number' && radius > 0 ? distance_m <= radius : null, selected.id, reviewBypassIds),
     };
   }, [selected, userCoords, reviewBypassIds]);
+  // Safety net: a card that would block by distance asks the server once more before leaving the block (the server still decides on entry).
+  useReviewBypassRecheck(selected?.id, selectedGeo.inside_radius === false);
 
   const searchDistanceLabel = useCallback(
     (business: MapBusiness): string | undefined => {

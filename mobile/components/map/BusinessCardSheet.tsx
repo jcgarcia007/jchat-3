@@ -17,7 +17,7 @@ import { AppModal } from '../common/AppModal';
 import ReservationScreen from '../../screens/reservations/ReservationScreen';
 import type { MainStackParamList } from '../../navigation/AppNavigator';
 import { haversineMeters } from '../../services/geofence';
-import { useReviewBypassIds } from '../../hooks/useReviewBypassIds';
+import { useReviewBypassIds, useReviewBypassRecheck } from '../../hooks/useReviewBypassIds';
 import { insideRadiusForCard } from '../../utils/reviewMode';
 import { resolveMainRoomId, type CardBusiness } from '../../services/businesses';
 import { useThemeColors } from '../../theme/colors';
@@ -49,6 +49,8 @@ export default function BusinessCardSheet({ business, userCoords, onClose }: Pro
       inside_radius: insideRadiusForCard(typeof radius === 'number' && radius > 0 ? distance_m <= radius : null, business.id, reviewBypassIds),
     };
   }, [business, userCoords, reviewBypassIds]);
+  // Safety net: a card that would block by distance asks the server once more before leaving the block (the server still decides on entry).
+  useReviewBypassRecheck(business?.id, geo.inside_radius === false);
 
   const handleNavigate = useCallback((lat: number, lng: number) => {
     const url = Platform.select({

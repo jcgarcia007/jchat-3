@@ -10,6 +10,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -27,6 +28,7 @@ import i18n, { changeAppLanguage } from '../i18n';
 import type { SupportedLanguage } from '../i18n';
 import { showAlert } from '../utils/dialog';
 import { setMonitoringUser } from '../services/monitoring';
+import { clearReviewModeCache } from '../services/reviewMode';
 import { adoptMetadataEntry } from '../services/venueEntry';
 
 /** Server-side 18+ confirmation state of the signed-in user. */
@@ -77,6 +79,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   // Error monitoring knows the user by ID only (never e-mail / name); cleared on sign-out.
   useEffect(() => setMonitoringUser(session?.user?.id ?? null), [session?.user?.id]);
+  // Review mode: the list of venues the server lets this person into belongs to ONE account; sign-in, sign-out or another account forgets it.
+  // A LAYOUT effect on purpose: it runs before every child's passive effect, so the new account's first ask is never dropped by this clear.
+  useLayoutEffect(() => { clearReviewModeCache(); }, [session?.user?.id]);
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState(false);
   const [justSignedIn, setJustSignedIn] = useState(false);

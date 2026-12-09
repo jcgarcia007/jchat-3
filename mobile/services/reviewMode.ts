@@ -4,28 +4,27 @@
  *   review_join_room(room)      enters a group venue's room without coordinates (false for everyone else; writes nothing then)
  */
 
+import { createReviewBypassStore } from '../utils/reviewBypassStore';
 import { isSupabaseConfigured, supabase } from './supabase';
 
-const CACHE_MS = 5 * 60 * 1000;
-let cache: { ids: Set<string>; at: number } | null = null;
-
-export function clearReviewModeCache(): void {
-  cache = null;
-}
-
-/** Never rejects; a failure is "no venue" (the normal rules apply). */
-export async function fetchReviewBypassIds(now: number = Date.now()): Promise<Set<string>> {
-  if (!isSupabaseConfigured) return new Set();
-  if (cache && now - cache.at < CACHE_MS) return cache.ids;
+/** Never rejects: null = the call failed (the store keeps what it had), [] = no venue (the normal rules apply). */
+async function fetchBypassList(): Promise<string[] | null> {
+  if (!isSupabaseConfigured) return [];
   try {
     const { data, error } = await supabase.rpc('review_bypass_businesses' as never);
-    if (error || !Array.isArray(data)) return new Set();
-    const ids = new Set<string>((data as unknown[]).filter((v): v is string => typeof v === 'string'));
-    cache = { ids, at: now };
-    return ids;
+    if (error || !Array.isArray(data)) return null;
+    return (data as unknown[]).filter((v): v is string => typeof v === 'string');
   } catch {
-    return new Set();
+    return null;
   }
+}
+
+/** The one list every screen shares (see utils/reviewBypassStore.ts for the rules: no 5-minute cache, cleared on account change). */
+export const reviewBypassStore = createReviewBypassStore(fetchBypassList);
+
+/** Sign-in, sign-out or another account: forget the list so the next account never inherits it. */
+export function clearReviewModeCache(): void {
+  reviewBypassStore.clear();
 }
 
 /** True when the server let the person into the room without coordinates. Never rejects. */
