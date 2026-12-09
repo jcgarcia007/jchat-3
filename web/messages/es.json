@@ -1282,8 +1282,8 @@
     "inventoryAddProductGenericError": "No se pudo añadir el producto.",
     "inventoryAddProductFailedError": "Error al añadir el producto: {msg}",
     "inventoryAssignSupplierFailedError": "No se pudo asignar el proveedor: {msg}",
-    "inventoryAddedDemoSuccess": "\"{name}\" añadido (modo demo).",
-    "inventoryAddedSuccess": "\"{name}\" añadido.",
+    "inventoryAddedDemoSuccess": "\"{name}\" añadido (modo demo). Está oculto: revísalo y publícalo desde Menú.",
+    "inventoryAddedSuccess": "\"{name}\" añadido. Está oculto: revísalo y publícalo desde Menú.",
     "inventoryInitialStockReason": "Stock inicial",
     "inventoryCostColumnLabel": "Costo",
     "inventoryValueColumnLabel": "Valor",
@@ -2645,7 +2645,8 @@
     "employeesReceiptNameForbidden": "Solo el dueño del negocio puede cambiar el nombre del recibo de este empleado.",
     "employeesStatusPending": "Sin responder",
     "billingInvoicesLink": "Ver facturas y recibos",
-    "billingInvoicesHint": "Se abre el portal de Stripe, donde puedes ver y descargar cada factura y recibo."
+    "billingInvoicesHint": "Se abre el portal de Stripe, donde puedes ver y descargar cada factura y recibo.",
+    "inventoryNoStockControl": "Sin control de stock"
   },
   "superAdmin": {
     "shell": {
@@ -4412,5 +4413,91 @@
     "body": "Esta cuenta todavía no está asociada a ningún local. Si eres dueño o administras un local, regístralo para usar el panel. Si eres miembro, sigue usando JChat en la app.",
     "register": "Registrar mi negocio",
     "back": "Volver"
+  },
+  "inventoryBulk": {
+    "title": "Alta masiva de artículos por CSV",
+    "description": "Crea muchos artículos nuevos de una vez. Descarga la plantilla, complétala y súbela: verás una vista previa y no se guarda nada hasta que confirmes. Solo agrega: los artículos que ya existen nunca se modifican.",
+    "rules": "Columnas obligatorias: Nombre, Categoría, Precio y Requiere identificación 21+ (sí/no). Un stock inicial vacío significa sin control de stock. Hasta {max} filas por archivo. Los artículos nuevos se crean ocultos: publícalos desde Menú.",
+    "downloadTemplate": "Descargar plantilla completa",
+    "chooseFile": "Elegir CSV de artículos",
+    "reading": "Leyendo…",
+    "demoNote": "Modo demostración: la importación está desactivada.",
+    "noBusiness": "No hay un negocio seleccionado, así que no se puede importar.",
+    "fileTooLarge": "El archivo pesa más de {max} MB.",
+    "catalogError": "No se pudo leer tu catálogo actual, así que no se escribió nada. {msg}",
+    "fileError": {
+      "empty": "El archivo no tiene filas de artículos.",
+      "headers": "Faltan columnas obligatorias: {columns}.",
+      "tooManyRows": "El archivo tiene más de {max} filas. Divídelo en varios archivos.",
+      "tooLarge": "El archivo es demasiado grande."
+    },
+    "previewTitle": "Vista previa: {file}",
+    "summary": "{create} a crear · {skip} omitidas · {error} con error.",
+    "errorRowsNote": "Las filas con error no se crearán; todas las demás sí.",
+    "newCategories": "Categorías nuevas (se crean sin publicar): {list}",
+    "newSuppliers": "Proveedores nuevos: {list}",
+    "hiddenNote": "Los artículos nuevos se crean ocultos y disponibles. No se guarda nada hasta que pulses el botón.",
+    "cols": {
+      "row": "Fila",
+      "name": "Nombre",
+      "category": "Categoría",
+      "price": "Precio",
+      "stock": "Stock",
+      "id21": "21+",
+      "status": "Estado"
+    },
+    "status": {
+      "create": "Se creará",
+      "skipExists": "Omitida: ya existe",
+      "skipDuplicate": "Omitida: repetida en el archivo",
+      "error": "Error: {reasons}"
+    },
+    "warnings": {
+      "stockZero": "Stock 0: quedará oculto en la app"
+    },
+    "noStockControl": "Sin control de stock",
+    "yes": "Sí",
+    "no": "No",
+    "errors": {
+      "nameRequired": "falta el nombre",
+      "nameTooLong": "el nombre supera los 120 caracteres",
+      "categoryRequired": "falta la categoría",
+      "categoryTooLong": "la categoría supera los 120 caracteres",
+      "priceRequired": "falta el precio",
+      "priceInvalid": "el precio debe ser un número mayor que 0 (12.50 o 12,50)",
+      "priceTooHigh": "el precio supera 9,999.99",
+      "descriptionTooLong": "la descripción supera los 500 caracteres",
+      "stockInvalid": "el stock inicial debe ser un entero de 0 a 1,000,000",
+      "thresholdInvalid": "la alerta de bajo stock debe ser un entero de 0 a 1,000,000",
+      "parInvalid": "el nivel par debe ser un entero de 0 a 1,000,000",
+      "costInvalid": "el costo debe ser un importe (12.50 o 12,50)",
+      "costTooHigh": "el costo supera 9,999.99",
+      "barcodeTooLong": "el código de barras supera los 64 caracteres",
+      "barcodeInFile": "el código de barras está repetido en el archivo",
+      "barcodeExists": "el código de barras ya lo usa otro artículo",
+      "supplierTooLong": "el proveedor supera los 120 caracteres",
+      "idRequired": "falta «Requiere identificación 21+» (sí o no)",
+      "idInvalid": "«Requiere identificación 21+» debe ser sí o no"
+    },
+    "confirm": "Crear {count, plural, one {# artículo} other {# artículos}}",
+    "creating": "Creando… {done}/{total}",
+    "cancel": "Cancelar",
+    "nothingToCreate": "No hay nada que crear en este archivo.",
+    "report": "Alta masiva terminada: {created} creados, {skipped} omitidos, {errors} con error.",
+    "reviewAndPublish": "Revisa y publica los artículos nuevos desde Menú.",
+    "categoriesCreated": "Categorías nuevas creadas (sin publicar): {list}",
+    "reportFailed": "{count, plural, one {No se pudo crear # artículo al guardar:} other {No se pudieron crear # artículos al guardar:}}",
+    "failedRow": "Fila {row} · {name}: {reason}",
+    "costFailed": "Creados, pero no se guardó el costo de: {list}. Defínelo desde Menú.",
+    "movementFailed": "Creados, pero no se registró el movimiento de stock inicial de: {list}.",
+    "initialStockReason": "Stock inicial",
+    "writeError": {
+      "category": "No se pudo crear la categoría «{name}»: {msg}",
+      "supplier": "No se pudo crear el proveedor «{name}»: {msg}",
+      "duplicate": "código de barras ya usado en este negocio",
+      "permission": "sin permiso para crearlo",
+      "generic": "error desconocido"
+    },
+    "unexpected": "La importación se detuvo de forma inesperada: {msg}. Recarga la página para ver qué se creó."
   }
 }

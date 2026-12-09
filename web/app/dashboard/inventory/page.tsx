@@ -6,7 +6,7 @@
  *  1. Flat table sortable by ALL columns (click header → asc/desc toggle).
  *  2. Inline stock edit per row — updates menu_items + logs stock_movements.
  *  3. Low-stock threshold editable inline per row.
- *  4. "Hidden" badge when stock_count === 0 (getMenu filters these out).
+ *  4. "Hidden" badge when stock_count === 0 (getMenu filters these out); stock_count null = no stock control (neutral badge, never "hidden").
  *  5. Stock movement history log (collapsible, lazy-loaded).
  *  6. Bulk CSV import.
  *  7. Search + category chips + status tiles (combinable filters).
@@ -32,6 +32,7 @@ import {
   IconCheck,
   IconAlertCircle,
   IconBox,
+  IconMinus,
   IconEdit,
   IconX,
   IconHistory,
@@ -53,6 +54,7 @@ import SuppliersTab from "./SuppliersTab";
 import LocationsTab from "./LocationsTab";
 import StockByLocationPanel from "./StockByLocationPanel";
 import PurchaseOrderModal from "./PurchaseOrderModal";
+import ItemsCsvImport from "./ItemsCsvImport";
 import { csvDocument, csvNumber, type CsvCell } from "@/lib/csv";
 import { parseInventoryCsv } from "@/lib/inventoryCsv";
 
@@ -70,7 +72,8 @@ interface MenuItem {
   business_id: string;
   category_id: string;
   name: string;
-  stock_count: number;
+  /** null = the item has no stock control (it is never hidden for lack of stock). */
+  stock_count: number | null;
   low_stock_threshold: number;
   par_level: number | null;
   is_published: boolean;
@@ -175,12 +178,12 @@ function formatCents(cents: number | null | undefined, locale: string): string {
 
 /** Returns true when stock_count is at or below threshold (and threshold > 0). */
 function isLowStock(item: MenuItem): boolean {
-  return item.low_stock_threshold > 0 && item.stock_count <= item.low_stock_threshold && item.stock_count > 0;
+  return item.stock_count !== null && item.low_stock_threshold > 0 && item.stock_count <= item.low_stock_threshold && item.stock_count > 0;
 }
 
-/** True when item is out of stock → hidden from menu. */
+/** True when item is out of stock → hidden from menu. null = no stock control, so never out of stock. */
 function isOutOfStock(item: MenuItem): boolean {
-  return item.stock_count <= 0;
+  return item.stock_count !== null && item.stock_count <= 0;
 }
 
 /** Locale-aware category display name. */
@@ -188,7 +191,8 @@ function catDisplayName(cat: MenuCategory, locale: string): string {
   return locale === "es" && cat.name_alt ? cat.name_alt : cat.name;
 }
 
-function statusKey(item: MenuItem): "out" | "low" | "ok" {
+function statusKey(item: MenuItem): "untracked" | "out" | "low" | "ok" {
+  if (item.stock_count === null) return "untracked";
   if (isOutOfStock(item)) return "out";
   if (isLowStock(item))   return "low";
   return "ok";
@@ -346,7 +350,7 @@ interface ExportRow {
   name: string;
   category: string;
   supplier: string;
-  stock: number;
+  stock: CsvCell;
   threshold: number;
   par: CsvCell;
   cost: CsvCell;
@@ -558,6 +562,7 @@ function ExportPanel({
 export default function InventoryPage() {
   const t       = useTranslations("dashboardCommon");
   const tCommon = useTranslations("common");
+  const tBulk   = useTranslations("inventoryBulk");
   const locale  = useLocale();
 
   const [businessId, setBusinessId] = useState<string | null>(null);
@@ -797,7 +802,7 @@ export default function InventoryPage() {
     setEditMap((prev) => ({
       ...prev,
       [item.id]: {
-        stockInput:     String(item.stock_count),
+        stockInput:     item.stock_count === null ? "" : String(item.stock_count),
         thresholdInput: String(item.low_stock_threshold),
         reasonInput:    "",
       },
@@ -837,7 +842,7 @@ export default function InventoryPage() {
       return;
     }
 
-    const delta  = newStockVal - item.stock_count;
+    const delta  = newStockVal - (item.stock_count ?? 0);
     const reason = state.reasonInput.trim() || (delta >= 0 ? t("inventoryManualAdjustmentReason") : t("inventoryManualDeductionReason"));
 
     if (!isSupabaseConfigured) {
@@ -949,7 +954,7 @@ export default function InventoryPage() {
         );
         if (!match) { skipped++; continue; }
 
-        const delta = row.stock - match.stock_count;
+        const delta = row.stock - (match.stock_count ?? 0);
 
         if (!isSupabaseConfigured) {
           setItems((prev) =>
@@ -1119,7 +1124,7 @@ export default function InventoryPage() {
             stock_count:         stockNum,
             low_stock_threshold: thresholdNum,
             par_level:           parNum,
-            is_published:        true,
+            is_published:        false,
             supplier_id:         newSupplierId || null,
           },
         ].sort((a, b) => a.name.localeCompare(b.name)),
@@ -1163,6 +1168,7 @@ export default function InventoryPage() {
           par_level:           parNum,
           barcode:             newBarcode.trim() || null,
           price_cents:         0,
+          is_published:        false,
           supplier_id:         newSupplierId || null,
         })
         .select("id, business_id, category_id, name, stock_count, low_stock_threshold, par_level, is_published, supplier_id")
@@ -1251,7 +1257,7 @@ export default function InventoryPage() {
   const shelfValueCents = useMemo(() =>
     items.reduce((acc, i) => {
       const c = costMap[i.id];
-      return c != null ? acc + i.stock_count * c : acc;
+      return c != null && i.stock_count !== null ? acc + i.stock_count * c : acc;
     }, 0),
   [items, costMap]);
 
@@ -1318,13 +1324,13 @@ export default function InventoryPage() {
         case "name":      valA = a.name.toLowerCase();     valB = b.name.toLowerCase();     break;
         case "category":  valA = catName(a).toLowerCase(); valB = catName(b).toLowerCase(); break;
         case "supplier":  valA = supName(a).toLowerCase(); valB = supName(b).toLowerCase(); break;
-        case "stock":     valA = a.stock_count;            valB = b.stock_count;            break;
+        case "stock":     valA = a.stock_count ?? -1;      valB = b.stock_count ?? -1;      break;
         case "threshold": valA = a.low_stock_threshold;    valB = b.low_stock_threshold;    break;
         case "par":       valA = a.par_level ?? -1;        valB = b.par_level ?? -1;        break;
         case "cost":      valA = costMap[a.id] ?? -1;      valB = costMap[b.id] ?? -1;      break;
-        case "value":     valA = a.stock_count * (costMap[a.id] ?? -1); valB = b.stock_count * (costMap[b.id] ?? -1); break;
+        case "value":     valA = a.stock_count === null ? -1 : a.stock_count * (costMap[a.id] ?? -1); valB = b.stock_count === null ? -1 : b.stock_count * (costMap[b.id] ?? -1); break;
         case "status": {
-          const order = { out: 0, low: 1, ok: 2 };
+          const order = { out: 0, low: 1, ok: 2, untracked: 3 };
           valA = order[statusKey(a)]; valB = order[statusKey(b)]; break;
         }
         default: valA = a.name.toLowerCase(); valB = b.name.toLowerCase();
@@ -1357,6 +1363,7 @@ export default function InventoryPage() {
   function handleExport(cols: ExportCol[], scope: "filtered" | "selected") {
     const statusLabel = (item: MenuItem) => {
       const sk = statusKey(item);
+      if (sk === "untracked") return t("inventoryNoStockControl");
       if (sk === "out") return t("inventoryOutOfStockLabel");
       if (sk === "low") return t("inventoryLowStockBadge");
       return t("inventoryStatusOk");
@@ -1381,7 +1388,7 @@ export default function InventoryPage() {
         threshold: item.low_stock_threshold,
         par:       item.par_level,
         cost:      cents == null ? "—" : csvNumber(cents / 100),
-        value:     cents == null ? "—" : csvNumber((item.stock_count * cents || 0) / 100),
+        value:     cents == null || item.stock_count === null ? "—" : csvNumber((item.stock_count * cents || 0) / 100),
         status:    statusLabel(item),
       };
     });
@@ -1441,6 +1448,11 @@ export default function InventoryPage() {
   // Status badge cell
   const StatusBadge = ({ item }: { item: MenuItem }) => {
     const sk = statusKey(item);
+    if (sk === "untracked") return (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "2px 8px", borderRadius: "999px", fontSize: "10px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", background: "var(--db-bg-elevated)", color: "var(--db-text-tertiary)", whiteSpace: "nowrap" }}>
+        <IconMinus size={10} />{t("inventoryNoStockControl")}
+      </span>
+    );
     if (sk === "out") return (
       <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "2px 8px", borderRadius: "999px", fontSize: "10px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", background: "rgba(239,68,68,0.15)", color: "var(--db-danger)", whiteSpace: "nowrap" }}>
         <IconEyeOff size={10} />{t("hiddenBadge")}
@@ -1933,6 +1945,25 @@ export default function InventoryPage() {
         </p>
       </SectionCard>
 
+      {/* ── Bulk creation of NEW items (WEB-INV1) ─────────────────────────── */}
+      <SectionCard>
+        <SectionTitle>
+          <IconPlus size={16} color="var(--db-accent)" />
+          {tBulk("title")}
+        </SectionTitle>
+        <ItemsCsvImport
+          businessId={businessId}
+          onImported={() => {
+            if (!businessId) return;
+            void loadItems(businessId);
+            void loadCategories(businessId);
+            void loadCosts(businessId);
+            void loadSuppliers(businessId);
+            if (showHistory) void loadMovements(businessId);
+          }}
+        />
+      </SectionCard>
+
       {/* ── Product table ────────────────────────────────────────────────── */}
       <SectionCard>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
@@ -2191,12 +2222,12 @@ export default function InventoryPage() {
                 {sortedItems.map((item) => {
                   const editing = !!editMap[item.id];
                   const saving  = savingId === item.id;
-                  const es      = editMap[item.id] ?? { stockInput: String(item.stock_count), thresholdInput: String(item.low_stock_threshold), reasonInput: "" };
+                  const es      = editMap[item.id] ?? { stockInput: item.stock_count === null ? "" : String(item.stock_count), thresholdInput: String(item.low_stock_threshold), reasonInput: "" };
                   const sk      = statusKey(item);
                   const rowBg   = sk === "out" ? "rgba(239,68,68,0.05)" : sk === "low" ? "rgba(245,158,11,0.05)" : "transparent";
                   const catObj  = categories.find((c) => c.id === item.category_id);
                   const costVal = costMap[item.id] ?? null;
-                  const valueVal = costVal != null ? item.stock_count * costVal : null;
+                  const valueVal = costVal != null && item.stock_count !== null ? item.stock_count * costVal : null;
 
                   return (
                     <React.Fragment key={item.id}>
@@ -2239,7 +2270,7 @@ export default function InventoryPage() {
                           />
                         ) : (
                           <span style={{ fontWeight: 600, color: sk === "out" ? "var(--db-danger)" : sk === "low" ? "var(--db-warning)" : "var(--db-text-primary)" }}>
-                            {item.stock_count}
+                            {item.stock_count === null ? "—" : item.stock_count}
                           </span>
                         )}
                       </td>

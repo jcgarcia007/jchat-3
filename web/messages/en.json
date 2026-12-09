@@ -1282,8 +1282,8 @@
     "inventoryAddProductGenericError": "Failed to add product.",
     "inventoryAddProductFailedError": "Add product failed: {msg}",
     "inventoryAssignSupplierFailedError": "Could not assign the supplier: {msg}",
-    "inventoryAddedDemoSuccess": "Added \"{name}\" (demo mode).",
-    "inventoryAddedSuccess": "Added \"{name}\".",
+    "inventoryAddedDemoSuccess": "Added \"{name}\" (demo mode). It is hidden: review it and publish it from Menu.",
+    "inventoryAddedSuccess": "Added \"{name}\". It is hidden: review it and publish it from Menu.",
     "inventoryInitialStockReason": "Initial stock",
     "inventoryCostColumnLabel": "Cost",
     "inventoryValueColumnLabel": "Value",
@@ -2645,7 +2645,8 @@
     "employeesReceiptNameForbidden": "Only the business owner can change this employee's receipt name.",
     "employeesStatusPending": "No reply",
     "billingInvoicesLink": "View invoices and receipts",
-    "billingInvoicesHint": "Opens the Stripe portal, where you can see and download every invoice and receipt."
+    "billingInvoicesHint": "Opens the Stripe portal, where you can see and download every invoice and receipt.",
+    "inventoryNoStockControl": "No stock control"
   },
   "superAdmin": {
     "shell": {
@@ -4412,5 +4413,91 @@
     "body": "This account isn't linked to a venue yet. If you own or run a venue, register it to use the dashboard. If you are a member, you can keep using JChat in the app.",
     "register": "Register my business",
     "back": "Go back"
+  },
+  "inventoryBulk": {
+    "title": "Bulk item creation by CSV",
+    "description": "Create many new items at once. Download the template, fill it in and upload it: you will see a preview and nothing is saved until you confirm. It only adds: items that already exist are never changed.",
+    "rules": "Required columns: Name, Category, Price and ID required 21+ (yes/no). An empty initial stock means no stock control. Up to {max} rows per file. New items are created hidden: publish them from Menu.",
+    "downloadTemplate": "Download full template",
+    "chooseFile": "Choose items CSV",
+    "reading": "Reading…",
+    "demoNote": "Demo mode: importing is turned off.",
+    "noBusiness": "No business is selected, so nothing can be imported.",
+    "fileTooLarge": "The file is larger than {max} MB.",
+    "catalogError": "Could not read your current catalog, so nothing was written. {msg}",
+    "fileError": {
+      "empty": "The file has no item rows.",
+      "headers": "Required columns are missing: {columns}.",
+      "tooManyRows": "The file has more than {max} rows. Split it into several files.",
+      "tooLarge": "The file is too large."
+    },
+    "previewTitle": "Preview: {file}",
+    "summary": "{create} to create · {skip} skipped · {error} with errors.",
+    "errorRowsNote": "Rows with errors will not be created; all the others will.",
+    "newCategories": "New categories (created unpublished): {list}",
+    "newSuppliers": "New suppliers: {list}",
+    "hiddenNote": "New items are created hidden and available. Nothing is saved until you press the button.",
+    "cols": {
+      "row": "Row",
+      "name": "Name",
+      "category": "Category",
+      "price": "Price",
+      "stock": "Stock",
+      "id21": "21+",
+      "status": "Status"
+    },
+    "status": {
+      "create": "Will be created",
+      "skipExists": "Skipped: already exists",
+      "skipDuplicate": "Skipped: repeated in the file",
+      "error": "Error: {reasons}"
+    },
+    "warnings": {
+      "stockZero": "Stock 0: it will stay hidden in the app"
+    },
+    "noStockControl": "No stock control",
+    "yes": "Yes",
+    "no": "No",
+    "errors": {
+      "nameRequired": "name is required",
+      "nameTooLong": "name is longer than 120 characters",
+      "categoryRequired": "category is required",
+      "categoryTooLong": "category is longer than 120 characters",
+      "priceRequired": "price is required",
+      "priceInvalid": "price must be a number above 0 (12.50 or 12,50)",
+      "priceTooHigh": "price is above 9,999.99",
+      "descriptionTooLong": "description is longer than 500 characters",
+      "stockInvalid": "initial stock must be a whole number from 0 to 1,000,000",
+      "thresholdInvalid": "low-stock alert must be a whole number from 0 to 1,000,000",
+      "parInvalid": "par level must be a whole number from 0 to 1,000,000",
+      "costInvalid": "cost must be an amount (12.50 or 12,50)",
+      "costTooHigh": "cost is above 9,999.99",
+      "barcodeTooLong": "barcode is longer than 64 characters",
+      "barcodeInFile": "barcode is repeated in the file",
+      "barcodeExists": "barcode is already used by another item",
+      "supplierTooLong": "supplier is longer than 120 characters",
+      "idRequired": "ID required 21+ is required (yes or no)",
+      "idInvalid": "ID required 21+ must be yes or no"
+    },
+    "confirm": "Create {count, plural, one {# item} other {# items}}",
+    "creating": "Creating… {done}/{total}",
+    "cancel": "Cancel",
+    "nothingToCreate": "There is nothing to create in this file.",
+    "report": "Bulk creation finished: {created} created, {skipped} skipped, {errors} with errors.",
+    "reviewAndPublish": "Review and publish the new items from Menu.",
+    "categoriesCreated": "New categories created (unpublished): {list}",
+    "reportFailed": "{count, plural, one {# item could not be created when saving:} other {# items could not be created when saving:}}",
+    "failedRow": "Row {row} · {name}: {reason}",
+    "costFailed": "Created, but the cost was not saved for: {list}. Set it from Menu.",
+    "movementFailed": "Created, but the initial stock movement was not recorded for: {list}.",
+    "initialStockReason": "Initial stock",
+    "writeError": {
+      "category": "The category \"{name}\" could not be created: {msg}",
+      "supplier": "The supplier \"{name}\" could not be created: {msg}",
+      "duplicate": "barcode already used in this business",
+      "permission": "no permission to create it",
+      "generic": "unknown error"
+    },
+    "unexpected": "The import stopped unexpectedly: {msg}. Reload the page to see what was created."
   }
 }

@@ -31,7 +31,8 @@ import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 interface MenuItem {
   id: string;
   name: string;
-  stock_count: number;
+  /** null = no stock control (shown as "—"; the suggested quantity then assumes 0 on hand). */
+  stock_count: number | null;
   par_level: number | null;
   supplier_id: string | null;
 }
@@ -65,7 +66,7 @@ export interface PurchaseOrderModalProps {
 /** Default reorder qty: max(par − stock, 0) when par exists, else 1. */
 function defaultQty(item: MenuItem): number {
   if (item.par_level != null) {
-    return Math.max(item.par_level - item.stock_count, 0);
+    return Math.max(item.par_level - (item.stock_count ?? 0), 0);
   }
   return 1;
 }
@@ -228,7 +229,7 @@ function generatePurchaseOrderPdf(
     doc.text(nameStr,         C.product.x, y);
 
     doc.setTextColor(90, 90, 90);
-    doc.text(String(item.stock_count),    C.stock.rX, y, { align: "right" });
+    doc.text(item.stock_count === null ? "—" : String(item.stock_count),    C.stock.rX, y, { align: "right" });
     doc.text(String(qty),                 C.qty.rX,   y, { align: "right" });
     doc.text(fmtCents(cost, locale),      C.cost.rX,  y, { align: "right" });
 
@@ -752,7 +753,7 @@ export default function PurchaseOrderModal({
                                 color: "var(--db-text-secondary)",
                               }}
                             >
-                              {item.stock_count}
+                              {item.stock_count === null ? "—" : item.stock_count}
                             </td>
                             <td style={{ ...tdSt, textAlign: "right" }}>
                               <input
