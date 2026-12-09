@@ -3,7 +3,9 @@
 /**
  * JChat 3.0 — Custom-plan request form (modal) of /pricing/business. Replaces the temporary mailto of phase C.
  *
- * A native <dialog> (focus trap, Esc, backdrop and screen-reader semantics for free). Fields: business name, number of venues, phone (optional),
+ * A <div role="dialog" aria-modal="true"> with its own backdrop, focus trap and Esc (WEB-C1, 2026-12-08). It is deliberately NOT a native modal
+ * dialog element: opening it as modal puts it in the browser top layer, which nothing can cover, and the hCaptcha challenge (a child of <body>, z-index 2147483647)
+ * ended up hidden BEHIND the form, so the request was never sent. The overlay's z-index (1000) is far below the challenge's. Fields: business name, number of venues, phone (optional),
  * e-mail (prefilled from the session) and message (optional). It runs the invisible hCaptcha, then POSTs to /api/business-plan-request, which
  * rate-limits (3 per hour) and stores the request through the RPC of migration 269. Success: "Thanks, we will write to you in 1 business day at {email}".
  *
@@ -11,13 +13,16 @@
  * until then Juan reads the requests with the read-only query documented in supabase/migrations/269_business_plan_requests.sql.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { IconAlertCircle, IconCheck, IconLoader2, IconX } from "@tabler/icons-react";
 import InvisibleCaptcha, { type InvisibleCaptchaHandle } from "@/components/InvisibleCaptcha";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { getTokenWithTimeout, nextTabTarget } from "@/lib/captchaToken";
 
 type Status = "idle" | "sending" | "done";
+
+const TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const FIELD: React.CSSProperties = {
   width: "100%", minHeight: 44, padding: "0 12px", borderRadius: 8, fontSize: 15, boxSizing: "border-box",
@@ -28,7 +33,12 @@ const LABEL: React.CSSProperties = { display: "grid", gap: 6, fontSize: 14, font
 export default function CustomPlanForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("pricingBusiness");
   const locale = useLocale();
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const openRef = useRef(open);
+  // True while hCaptcha shows its visible challenge: our focus trap and Esc/backdrop close step aside so the challenge gets the focus.
+  const [challengeOpen, setChallengeOpen] = useState(false);
+  const challengeOpenRef = useRef(false);
   const captchaRef = useRef<InvisibleCaptchaHandle>(null);
 
   const [status, setStatus] = useState<Status>("idle");
@@ -40,26 +50,63 @@ export default function CustomPlanForm({ open, onClose }: { open: boolean; onClo
   const [message, setMessage] = useState("");
   const [sentTo, setSentTo] = useState("");
 
-  // Open / close the native dialog from the `open` prop; the email is prefilled from the session when there is one.
+  // On open: remember who had the focus, lock the page scroll, focus the first field and prefill the e-mail from the session when there is one.
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-      if (isSupabaseConfigured) {
-        void supabase.auth
-          .getUser()
-          .then(({ data }) => {
-            const known = data.user?.email;
-            if (known) setEmail((current) => current || known);
-          })
-          .catch(() => {
-            // Offline or blocked: the visitor just types the address.
-          });
+    openRef.current = open;
+    if (!open) return;
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const raf = requestAnimationFrame(() => (panelRef.current?.querySelector<HTMLElement>("input") ?? panelRef.current?.querySelector<HTMLElement>("button"))?.focus());
+    if (isSupabaseConfigured) {
+      void supabase.auth
+        .getUser()
+        .then(({ data }) => {
+          const known = data.user?.email;
+          if (known) setEmail((current) => current || known);
+        })
+        .catch(() => {
+          // Offline or blocked: the visitor just types the address.
+        });
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      document.body.style.overflow = previousOverflow;
+      openerRef.current?.focus?.();
+    };
+  }, [open]);
+
+  const onChallengeOpen = useCallback(() => {
+    challengeOpenRef.current = true;
+    setChallengeOpen(true);
+  }, []);
+  const onChallengeClose = useCallback(() => {
+    challengeOpenRef.current = false;
+    setChallengeOpen(false);
+  }, []);
+
+  // Esc closes and Tab stays inside the form, except while the hCaptcha challenge is on screen (it lives outside this panel and needs the focus).
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (challengeOpenRef.current) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+        return;
+      }
+      if (e.key !== "Tab" || !panelRef.current) return;
+      const focusables = Array.from(panelRef.current.querySelectorAll<HTMLElement>(TABBABLE)).filter((el) => el.offsetParent !== null);
+      const target = nextTabTarget(focusables, document.activeElement as HTMLElement | null, e.shiftKey);
+      if (target) {
+        e.preventDefault();
+        target.focus();
       }
     }
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+    // No deps on purpose: close() reads the current status/handlers, and re-binding on every render is cheap.
+  });
 
   function close() {
     // After a successful send the next opening starts from an empty form.
@@ -71,6 +118,8 @@ export default function CustomPlanForm({ open, onClose }: { open: boolean; onClo
       setMessage("");
     }
     setError(null);
+    // Closing while a captcha answer is pending cancels it (otherwise the invisible widget would keep its challenge open).
+    if (status === "sending") captchaRef.current?.reset();
     onClose();
   }
 
@@ -81,10 +130,14 @@ export default function CustomPlanForm({ open, onClose }: { open: boolean; onClo
     setStatus("sending");
 
     // hCaptcha (same as guest-tab): a failed challenge aborts, a disabled one (no sitekey) goes on.
-    const captcha = (await captchaRef.current?.getToken()) ?? { status: "disabled" as const };
+    // getToken() can stay pending for ever (challenge hidden, iframe blocked): after CAPTCHA_TIMEOUT_MS it counts as failed and is cancelled.
+    const captcha = captchaRef.current
+      ? await getTokenWithTimeout(() => captchaRef.current!.getToken(), () => captchaRef.current?.reset())
+      : { status: "disabled" as const };
     if (captcha.status === "failed") {
       setStatus("idle");
-      setError(t("form.errorCaptcha"));
+      // The visitor closed the form meanwhile: back to idle silently, the error would greet them on the next opening.
+      if (openRef.current) setError(t("form.errorCaptcha"));
       return;
     }
 
@@ -120,21 +173,21 @@ export default function CustomPlanForm({ open, onClose }: { open: boolean; onClo
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      onClose={close}
-      onClick={(e) => {
-        // A click on the backdrop (the <dialog> element itself, outside its padded box) closes it.
-        if (e.target === dialogRef.current) close();
+    <div
+      hidden={!open}
+      onMouseDown={(e) => {
+        // A click on the backdrop (the overlay itself, outside the panel) closes it, unless the hCaptcha challenge is open.
+        if (e.target === e.currentTarget && !challengeOpenRef.current) close();
       }}
-      aria-labelledby="pb-form-title"
-      className="pb-dialog"
+      className="pb-overlay"
     >
       <style>{`
-        .pb-dialog { border: none; padding: 0; margin: auto; inset: 0; background: transparent; max-width: calc(100vw - 24px); width: 520px; color: var(--land-text); }
-        .pb-dialog::backdrop { background: rgb(var(--ink-rgb) / .5); }
-        .pb-dialog input:focus-visible, .pb-dialog textarea:focus-visible, .pb-dialog button:focus-visible { outline: 3px solid var(--land-text); outline-offset: 2px; }
+        .pb-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(var(--ink-rgb) / .5); color: var(--land-text); }
+        .pb-overlay[hidden] { display: none; }
+        .pb-panel { width: 520px; max-width: calc(100vw - 24px); }
+        .pb-panel input:focus-visible, .pb-panel textarea:focus-visible, .pb-panel button:focus-visible { outline: 3px solid var(--land-text); outline-offset: 2px; }
       `}</style>
+      <div ref={panelRef} role="dialog" aria-modal={challengeOpen ? "false" : "true"} aria-labelledby="pb-form-title" className="pb-panel" data-challenge-open={challengeOpen ? "true" : undefined}>
       <div style={{ background: "rgb(var(--white-rgb))", borderRadius: 18, padding: 24, boxShadow: "var(--land-shadow)", maxHeight: "calc(100vh - 32px)", overflowY: "auto" }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
           <h2 id="pb-form-title" style={{ fontFamily: "var(--font-grotesk), system-ui, sans-serif", fontSize: 24, fontWeight: 700, letterSpacing: "-.03em", margin: 0 }}>
@@ -184,7 +237,7 @@ export default function CustomPlanForm({ open, onClose }: { open: boolean; onClo
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} rows={4} style={{ ...FIELD, minHeight: 96, padding: 12, resize: "vertical" }} />
             </label>
 
-            <InvisibleCaptcha ref={captchaRef} />
+            <InvisibleCaptcha ref={captchaRef} onChallengeOpen={onChallengeOpen} onChallengeClose={onChallengeClose} />
 
             {error && (
               <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 8, padding: "10px 14px", borderRadius: 8, background: "color-mix(in srgb, var(--color-danger) 10%, transparent)", border: "1px solid color-mix(in srgb, var(--color-danger) 25%, transparent)", fontSize: 14 }}>
@@ -215,6 +268,7 @@ export default function CustomPlanForm({ open, onClose }: { open: boolean; onClo
           </form>
         )}
       </div>
-    </dialog>
+      </div>
+    </div>
   );
 }

@@ -64,7 +64,13 @@ export type InvisibleCaptchaHandle = {
   reset: () => void;
 };
 
-const InvisibleCaptcha = forwardRef<InvisibleCaptchaHandle>(function InvisibleCaptcha(_props, ref) {
+export type InvisibleCaptchaProps = {
+  /** Optional: hCaptcha opened / closed its visible challenge (a child of <body>). Used by the custom-plan form to release its focus trap. */
+  onChallengeOpen?: () => void;
+  onChallengeClose?: () => void;
+};
+
+const InvisibleCaptcha = forwardRef<InvisibleCaptchaHandle, InvisibleCaptchaProps>(function InvisibleCaptcha(props, ref) {
   const captchaRef = useRef<HCaptcha>(null);
   // hCaptcha logs "Invalid optional render properties: hl" when no language is passed (H-004 / H-063).
   const locale = useLocale();
@@ -140,6 +146,8 @@ const InvisibleCaptcha = forwardRef<InvisibleCaptchaHandle>(function InvisibleCa
       size="invisible"
       languageOverride={locale === "es" ? "es" : "en"}
       onLoad={markReady}
+      onOpen={props.onChallengeOpen}
+      onClose={props.onChallengeClose}
       onVerify={(token) => setCaptchaToken(token)}
       onExpire={() => setCaptchaToken(null)}
     />
