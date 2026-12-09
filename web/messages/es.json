@@ -4496,7 +4496,8 @@
       "supplier": "No se pudo crear el proveedor «{name}»: {msg}",
       "duplicate": "código de barras ya usado en este negocio",
       "permission": "sin permiso para crearlo",
-      "generic": "error desconocido"
+      "generic": "error desconocido",
+      "unlinked": "se creó, pero no se pudo asociar al registro guardado, así que no se guardaron su costo ni su stock inicial: revísalo en Menú"
     },
     "unexpected": "La importación se detuvo de forma inesperada: {msg}. Recarga la página para ver qué se creó."
   }

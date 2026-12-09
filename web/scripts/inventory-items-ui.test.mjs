@@ -60,3 +60,12 @@ test("point 4: stock_count null = 'no stock control' — not hidden, not out of 
   // the "Hidden" badge is only drawn for the 'out' state, which excludes null
   assert.match(page, /sk === "out"\) return \(\s*<span[\s\S]{0,400}hiddenBadge/);
 });
+
+test("WEB-INV1b: ids come from RETURNING name pairing; a successful insert is never retried", () => {
+  assert.match(comp, /\.select\("id, name"\)/);
+  assert.ok(!/ids\[k\]\.id/.test(comp), "no pairing by position");
+  const ok = /if \(!err\) \{[\s\S]*?\} else \{/.exec(comp)?.[0] ?? "";
+  assert.ok(ok.includes("matchInsertedIds") && !/\.insert\(/.test(ok), "the success branch pairs by name and does not insert again");
+  assert.match(comp, /\} else \{\s*\/\/ One request is atomic[\s\S]*?insert\(c\.payload\)/, "per-row retry only after an error");
+  assert.ok(en.inventoryBulk.writeError.unlinked && es.inventoryBulk.writeError.unlinked);
+});

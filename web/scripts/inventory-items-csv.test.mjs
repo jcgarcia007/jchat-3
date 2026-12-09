@@ -180,3 +180,22 @@ test("the template protects formulas like every other export (no cell starts wit
     for (const cell of buildItemsTemplate(locale).replace(/^﻿/, "").split(/\r\n|,/)) assert.ok(!/^"?[=+\-@]/.test(cell), cell);
   }
 });
+
+// ── WEB-INV1b: pairing of RETURNING rows with sent rows ─────────────────────
+test("matchInsertedIds: response in a different order → every id goes to its own item (so cost and stock movement do too)", () => {
+  const sent = [{ name: "Lager Beer", cost: 210, stock: 120 }, { name: "Veggie Wrap", cost: 300, stock: 0 }, { name: "Whisky  Shot", cost: 900, stock: 10 }];
+  const returned = [{ id: "id-whisky", name: "Whisky Shot" }, { id: "id-lager", name: "Lager Beer" }, { id: "id-wrap", name: "veggie wrap" }];
+  const ids = M.matchInsertedIds(sent.map((s) => s.name), returned);
+  assert.deepEqual(ids, ["id-lager", "id-wrap", "id-whisky"]);
+  const costs = Object.fromEntries(sent.map((s, k) => [ids[k], s.cost]));
+  assert.deepEqual(costs, { "id-lager": 210, "id-wrap": 300, "id-whisky": 900 });
+});
+
+test("matchInsertedIds: missing, extra, duplicated or unexpected rows are paired with nothing (never with a neighbour)", () => {
+  assert.deepEqual(M.matchInsertedIds(["A", "B"], [{ id: "1", name: "B" }]), [null, "1"]);
+  assert.deepEqual(M.matchInsertedIds(["A", "B"], [{ id: "1", name: "A" }, { id: "2", name: "Z" }]), ["1", null]);
+  assert.deepEqual(M.matchInsertedIds(["A", "B"], [{ id: "1", name: "A" }, { id: "2", name: "A" }, { id: "3", name: "B" }]), [null, "3"]);
+  assert.deepEqual(M.matchInsertedIds(["A", "A"], [{ id: "1", name: "A" }, { id: "2", name: "A" }]), [null, null]);
+  assert.deepEqual(M.matchInsertedIds(["A"], []), [null]);
+  assert.deepEqual(M.matchInsertedIds([], []), []);
+});

@@ -4496,7 +4496,8 @@
       "supplier": "The supplier \"{name}\" could not be created: {msg}",
       "duplicate": "barcode already used in this business",
       "permission": "no permission to create it",
-      "generic": "unknown error"
+      "generic": "unknown error",
+      "unlinked": "created, but it could not be matched to the saved record, so its cost and initial stock were not saved: check it in Menu"
     },
     "unexpected": "The import stopped unexpectedly: {msg}. Reload the page to see what was created."
   }

@@ -58,6 +58,25 @@ export function normalizeName(s: string): string {
   return s.replace(/\s+/g, " ").trim().toLowerCase();
 }
 
+/**
+ * Pairs the rows a bulk INSERT ... RETURNING gave back with the rows that were sent, by normalized NAME (the order of RETURNING rows is not
+ * guaranteed). Names are unique inside one import (repeats are skipped), so a name identifies one sent row. Returns, per sent row, the id
+ * or null when it cannot be paired (no returned row, or an ambiguous / unexpected one). Each returned row is used at most once.
+ */
+export function matchInsertedIds(sentNames: string[], returned: { id: string; name: string }[]): (string | null)[] {
+  const sentCount = new Map<string, number>();
+  for (const n of sentNames) sentCount.set(normalizeName(n), (sentCount.get(normalizeName(n)) ?? 0) + 1);
+  const byName = new Map<string, string | null>();
+  for (const r of returned) {
+    const k = normalizeName(r.name);
+    byName.set(k, byName.has(k) ? null : r.id); // the same name returned twice: ambiguous, pair none
+  }
+  return sentNames.map((n) => {
+    const k = normalizeName(n);
+    return sentCount.get(k) === 1 ? byName.get(k) ?? null : null;
+  });
+}
+
 // ── Template ─────────────────────────────────────────────────────────────────
 
 export function templateHeaders(locale: string): string[] {

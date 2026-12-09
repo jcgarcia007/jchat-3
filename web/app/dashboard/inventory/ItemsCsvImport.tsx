@@ -18,7 +18,7 @@ import { IconAlertCircle, IconCheck, IconDownload, IconFileImport, IconX } from 
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import type { Database } from "@/lib/database.types";
 import {
-  MAX_FILE_BYTES, MAX_ROWS, buildItemsTemplate, nameKey, parseItemsCsv, templateHeaders,
+  MAX_FILE_BYTES, MAX_ROWS, buildItemsTemplate, matchInsertedIds, nameKey, parseItemsCsv, templateHeaders,
   type ExistingCatalog, type ItemColumn, type ItemsPreview, type NewItem,
 } from "@/lib/inventoryItemsCsv";
 
@@ -202,16 +202,24 @@ export default function ItemsCsvImport({ businessId, onImported }: { businessId:
       setProgress({ done, total: toCreate.length });
       for (let i = 0; i < ready.length; i += CHUNK) {
         const chunk = ready.slice(i, i + CHUNK);
-        const { data, error: err } = await supabase.from("menu_items").insert(chunk.map((c) => c.payload)).select("id");
-        const ids = (data ?? []) as { id: string }[];
-        if (!err && ids.length === chunk.length) {
-          chunk.forEach((c, k) => created.push({ id: ids[k].id, row: c.row, item: c.item }));
+        const { data, error: err } = await supabase.from("menu_items").insert(chunk.map((c) => c.payload)).select("id, name");
+        if (!err) {
+          // The request succeeded, so the rows EXIST: never insert them again. Pair returned rows with sent rows by name (RETURNING order is
+          // not guaranteed); any row that cannot be paired is reported, not retried, and gets no cost/stock movement (it could go to another item).
+          const ids = matchInsertedIds(chunk.map((c) => c.item.name), (data ?? []) as { id: string; name: string }[]);
+          chunk.forEach((c, k) => {
+            const id = ids[k];
+            if (id) created.push({ id, row: c.row, item: c.item });
+            else failed.push({ row: c.row, name: c.item.name, reason: t("writeError.unlinked") });
+          });
         } else {
-          // One request is atomic: if it failed nothing of the chunk was written, so retry each row alone to find the culprit.
+          // One request is atomic: if it returned an error nothing of the chunk was written, so retry each row alone to find the culprit.
           for (const c of chunk) {
-            const { data: one, error: oneErr } = await supabase.from("menu_items").insert(c.payload).select("id").single();
-            if (oneErr || !one) failed.push({ row: c.row, name: c.item.name, reason: reasonOf(oneErr) });
-            else created.push({ id: (one as { id: string }).id, row: c.row, item: c.item });
+            const { data: one, error: oneErr } = await supabase.from("menu_items").insert(c.payload).select("id, name");
+            if (oneErr) { failed.push({ row: c.row, name: c.item.name, reason: reasonOf(oneErr) }); continue; }
+            const id = matchInsertedIds([c.item.name], (one ?? []) as { id: string; name: string }[])[0];
+            if (id) created.push({ id, row: c.row, item: c.item });
+            else failed.push({ row: c.row, name: c.item.name, reason: t("writeError.unlinked") });
           }
         }
         done += chunk.length;
