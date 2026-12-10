@@ -2005,7 +2005,12 @@ export default function ChatRoomScreen() {
         // Web has no keyboard events: useVisualViewportInset lifts the input instead (0 on iOS / Android).
         enabled={Platform.OS !== 'web'}
         style={[chatStyles.flex, webKeyboardInset > 0 ? { paddingBottom: webKeyboardInset } : null]}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        // 'padding' on Android too, not 'height': 'height' feeds its own previous result back into the next one
+        // (bottom = state.bottom + frame bottom - keyboard top) and the avatar strip that hides while the keyboard is up
+        // changes the frame, so an IME that reports a keyboard of height <= 0 (Gboard floating / handwriting toolbar,
+        // hardware keyboard, Android 15 emulator images) made the list re-layout forever and the field could not be typed in.
+        // 'padding' is a pure function of the keyboard top, so it settles; with a docked keyboard it lifts the bar the same.
+        behavior="padding"
         keyboardVerticalOffset={0}
       >
         <FlatList
