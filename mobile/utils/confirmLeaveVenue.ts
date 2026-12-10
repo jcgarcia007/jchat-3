@@ -7,9 +7,10 @@ import i18n from 'i18next';
 import { confirm } from './dialog';
 
 /** Resolves true when the person confirms leaving {businessName}, false on Cancel or dismissal. */
-export function confirmLeaveVenue(businessName: string): Promise<boolean> {
+/** The owner's session has no Match and no ephemeral conversation of their own to lose: their text only says the bar goes away. */
+export function confirmLeaveVenue(businessName: string, owner = false): Promise<boolean> {
   const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, { ns: 'chat', ...options }) as string;
-  return confirm(t('venueSession.leaveConfirmTitle', { business: businessName }), t('venueSession.leaveConfirmBody'), {
+  return confirm(t('venueSession.leaveConfirmTitle', { business: businessName }), t(owner ? 'venueSession.leaveConfirmOwnerBody' : 'venueSession.leaveConfirmBody'), {
     confirmText: t('venueSession.leave'),
     cancelText: t('venueSession.leaveCancel'),
     destructive: true,

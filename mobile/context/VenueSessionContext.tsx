@@ -55,6 +55,11 @@ export interface VenueSession {
   businessName: string;
   roomId: string;
   tableLabel?: string;
+  /**
+   * The venue's own owner. A session WITHOUT geofence: the owner has no presence, no location reading, no heartbeat and no exit check
+   * (the same as before this flag existed: they never had a session); the session only drives the "Volver al chat" bar.
+   */
+  owner?: boolean;
   /** Epoch ms when the session started. */
   since: number;
 }
@@ -209,7 +214,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
       }
       if (sessionRef.current?.businessId === info.businessId) {
         // Same venue (e.g. re-entering): keep the session, refresh the room.
-        const refreshed = { ...sessionRef.current, roomId: info.roomId };
+        const refreshed = { ...sessionRef.current, roomId: info.roomId, owner: info.owner === true };
         sessionRef.current = refreshed;
         setSession(refreshed);
       } else {
@@ -218,6 +223,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
           businessName: info.businessName,
           roomId: info.roomId,
           tableLabel: info.tableLabel,
+          owner: info.owner === true,
           since: Date.now(),
         };
         sessionRef.current = next;
@@ -228,14 +234,14 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
         resetExitState(info.roomId); // a fresh session starts with no readings from an earlier visit
         // Coming back within the hour after a confirmed exit gives the hidden history back (venue_session_resume
         // answers true): the screens that show it read it again. Without the database function this is a no-op.
-        void resumeVenueSessionOnServer(info.businessId).then((resumed) => {
+        if (info.owner !== true) void resumeVenueSessionOnServer(info.businessId).then((resumed) => {
           if (resumed && sessionRef.current?.businessId === info.businessId) {
             setHistoryEpoch((n) => n + 1);
             invalidateDmUnread();
           }
         });
       }
-      matchActiveRef.current = info.matchActive === true;
+      matchActiveRef.current = info.owner !== true && info.matchActive === true; // the owner is never in Match
       return true;
     },
     [endSession],
@@ -250,7 +256,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
     if (!covered) setUnreadMessages(0); // back in front of the chat: what arrived meanwhile is on screen
   }, []);
   const setMatchActive = useCallback((active: boolean) => {
-    matchActiveRef.current = active;
+    matchActiveRef.current = active && sessionRef.current?.owner !== true;
   }, []);
   const setTableLabel = useCallback((label: string | undefined) => {
     setSession((prev) => {
@@ -265,11 +271,12 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
 
   const businessId = session?.businessId ?? null;
   const roomId = session?.roomId ?? null;
+  const ownerSession = session?.owner === true; // no geofence: nothing below that reads the location or the presence runs for it
 
   // The venue's centre and radius (the server's own numbers) — needed to tell inside from outside on the phone.
   useEffect(() => {
     setGeometry(null);
-    if (!businessId || !isSupabaseConfigured) return undefined;
+    if (!businessId || ownerSession || !isSupabaseConfigured) return undefined;
     let alive = true;
     void supabase
       .from('businesses')
@@ -286,7 +293,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
     return () => {
       alive = false;
     };
-  }, [businessId, geometryRetry]);
+  }, [businessId, ownerSession, geometryRetry]);
 
   const clearVerifyTimer = useCallback(() => {
     if (verifyTimerRef.current) {
@@ -302,7 +309,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
    */
   const heartbeat = useCallback(async (minGapMs = 0): Promise<void> => {
     const current = sessionRef.current;
-    if (!current || AppState.currentState !== 'active') return;
+    if (!current || current.owner || AppState.currentState !== 'active') return;
     const venueGeometry = geometryRef.current;
     if (!venueGeometry) {
       setGeometryRetry((n) => n + 1); // centre and radius not loaded yet: ask again, nothing is shown
@@ -347,7 +354,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
   }, [endSession, clearVerifyTimer]);
 
   useEffect(() => {
-    if (!businessId || !roomId || !isSupabaseConfigured) return;
+    if (!businessId || !roomId || ownerSession || !isSupabaseConfigured) return;
     const timer = setInterval(() => {
       if (!chatMountedRef.current) void heartbeat();
     }, HEARTBEAT_MS);
@@ -363,7 +370,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
       clearVerifyTimer();
       sub.remove();
     };
-  }, [businessId, roomId, heartbeat, clearVerifyTimer]);
+  }, [businessId, roomId, ownerSession, heartbeat, clearVerifyTimer]);
 
   // The venue's geometry arrived after the session started: take a first silent reading (chat not mounted only).
   const hasGeometry = geometry !== null;
@@ -374,7 +381,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
   // Web: network back / page restored → re-check (only while the chat is not mounted; the chat's own gate does it otherwise).
   useWebResumeRecheck({
     onResume: () => { if (!chatMountedRef.current) void heartbeat(RESUME_RECHECK_MIN_GAP_MS); },
-    enabled: !!businessId && !!roomId && isSupabaseConfigured,
+    enabled: !!businessId && !!roomId && !ownerSession && isSupabaseConfigured,
     ageMs: autoCheckAgeMs,
     minGapMs: RESUME_RECHECK_MIN_GAP_MS,
   });
@@ -410,7 +417,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
   }, [businessId, userId]);
 
   useEffect(() => {
-    if (!businessId || !userId || !isSupabaseConfigured) return;
+    if (!businessId || !userId || ownerSession || !isSupabaseConfigured) return; // the owner is not in Match: no like counter
     let alive = true;
     void getMatchActivity(businessId)
       .then((activity) => {
@@ -434,7 +441,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
       alive = false;
       void supabase.removeChannel(channel);
     };
-  }, [businessId, userId]);
+  }, [businessId, userId, ownerSession]);
 
   // Signing out (or another account) ends the session silently.
   useEffect(() => {

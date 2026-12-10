@@ -104,7 +104,7 @@ export function VenueDock({ placement, onOpenChat, onOpenOrder, onOpenOrders }: 
 
   const leave = useCallback(() => {
     if (!session) return;
-    void confirmLeaveVenue(session.businessName).then((accepted) => {
+    void confirmLeaveVenue(session.businessName, session.owner === true).then((accepted) => {
       if (accepted) void leaveVenue();
     });
   }, [session, leaveVenue]);

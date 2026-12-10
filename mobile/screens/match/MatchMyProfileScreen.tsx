@@ -81,7 +81,8 @@ export default function MatchMyProfileScreen() {
   const navigation = useNavigation<Nav>();
   const { params } = useRoute<RouteProp<MainStackParamList, 'MatchMyProfile'>>();
   const { user } = useAuth();
-  const { session } = useVenueSession();
+  const { session: venueSession } = useVenueSession();
+  const session = venueSession?.owner ? null : venueSession; // the owner's session (bar only) is not a Match check-in
   const { width } = useAppWindow();
   const language: 'en' | 'es' = i18n.language?.startsWith('es') ? 'es' : 'en';
   const mine = useMyMatchProfile();

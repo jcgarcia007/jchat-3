@@ -9,10 +9,10 @@ const json = (lang) => JSON.parse(read(`i18n/locales/${lang}/chat.json`)).venueS
 
 test('confirmLeaveVenue(businessName) is a destructive confirm with the four texts from i18n', () => {
   const src = read('utils/confirmLeaveVenue.ts');
-  assert.match(src, /export function confirmLeaveVenue\(businessName: string\): Promise<boolean>/);
+  assert.match(src, /export function confirmLeaveVenue\(businessName: string, owner = false\): Promise<boolean>/);
   assert.match(src, /from '\.\/dialog'/);
   assert.match(src, /t\('venueSession\.leaveConfirmTitle', \{ business: businessName \}\)/);
-  assert.match(src, /t\('venueSession\.leaveConfirmBody'\)/);
+  assert.match(src, /owner \? 'venueSession\.leaveConfirmOwnerBody' : 'venueSession\.leaveConfirmBody'/);
   assert.match(src, /confirmText: t\('venueSession\.leave'\)/);
   assert.match(src, /cancelText: t\('venueSession\.leaveCancel'\)/);
   assert.match(src, /destructive: true/);
@@ -33,6 +33,6 @@ test('the texts exist in en and es with the same keys', () => {
 test('the chat menu asks through the shared function before leaveVenue; no inline confirm is left', () => {
   const chat = read('screens/chat/ChatRoomScreen.tsx');
   assert.match(chat, /import \{ confirmLeaveVenue \} from '\.\.\/\.\.\/utils\/confirmLeaveVenue';/);
-  assert.match(chat, /void confirmLeaveVenue\(business\?\.name \?\? ''\)\.then\(\(accepted\) => \{\s*if \(!accepted\) return;/);
+  assert.match(chat, /void confirmLeaveVenue\(business\?\.name \?\? '', isOwner\)\.then\(\(accepted\) => \{\s*if \(!accepted\) return;/);
   assert.doesNotMatch(chat, /venueSession\.leaveConfirmTitle/);
 });

@@ -358,6 +358,7 @@
     "switchConfirm": "Switch",
     "leave": "Leave the venue",
     "leaveConfirmTitle": "Leave {{business}}?",
+    "leaveConfirmOwnerBody": "The venue bar will close and you will go back to the Map. The venue's conversation stays active; you can come back whenever you like.",
     "leaveConfirmBody": "You will lose the whole conversation of the venue, and you will leave Match too (what you did in Match here is deleted). To come back you will have to scan the QR or be inside the venue.",
     "leaveCancel": "Cancel",
     "order": "Order #{{n}} · {{status}}",

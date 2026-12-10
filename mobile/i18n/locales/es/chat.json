@@ -358,6 +358,7 @@
     "switchConfirm": "Cambiar",
     "leave": "Salir del local",
     "leaveConfirmTitle": "¿Salir de {{business}}?",
+    "leaveConfirmOwnerBody": "Se cerrará la barra del local y volverás al Mapa. La conversación del local sigue activa; puedes volver a entrar cuando quieras.",
     "leaveConfirmBody": "Se perderá toda la conversación del local y también saldrás de Match (se borra lo que hiciste en él). Para volver tendrás que escanear el QR o estar dentro del local.",
     "leaveCancel": "Cancelar",
     "order": "Pedido #{{n}} · {{status}}",

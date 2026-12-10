@@ -618,12 +618,12 @@ export default function ChatRoomScreen() {
 
   // "Salir del local" is the only way (besides leaving the area) to end the venue session.
   const handleLeaveVenue = useCallback(() => {
-    void confirmLeaveVenue(business?.name ?? '').then((accepted) => {
+    void confirmLeaveVenue(business?.name ?? '', isOwner).then((accepted) => {
       if (!accepted) return;
       // Ends the session and lands on the Map whatever is open over the chat (web: the root says "Saliste de {local}").
       void venue.leaveVenue().then(() => resetToMapTab(business?.name));
     });
-  }, [business?.name, venue]);
+  }, [business?.name, venue, isOwner]);
 
   // The people in the venue's chat; demo mode falls back to demo users. A block or a removal hides the person at once.
   // The owner has no geo-presence: they are added to their own row, with the name / photo this screen already holds.
@@ -1041,14 +1041,16 @@ export default function ChatRoomScreen() {
       // Switching "Take part in games" off at the entry notice = leaving the venue's Match (same RPC; idempotent).
       if (matchAvailable && !gamesEnabled) void matchLeaveVenue(matchBusinessId).catch(() => undefined);
     }
-    // Start the venue session (one venue at a time: may ask "Switch to …?"). Owners don't have one.
-    if (!isOwner && matchBusinessId) {
+    // Start the venue session (one venue at a time: may ask "Switch to …?"). The owner has one too (owner: true, without geofence) so the
+    // "Volver al chat" bar shows for them as well; the provider never reads their location nor writes their presence.
+    if (matchBusinessId) {
       const started = await venue.startSession({
         businessId: matchBusinessId,
         businessName: business?.name ?? '',
         roomId: rootRoomId,
         tableLabel: route.params.tableLabel,
         matchActive: matchAvailable && gamesEnabled,
+        owner: isOwner,
       });
       if (!started) return; // declined to switch: stay at the gate
     }

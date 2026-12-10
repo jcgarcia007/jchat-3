@@ -17,7 +17,7 @@ const GIFTS_OFF_ON_THIS_PLATFORM = Platform.OS === 'web' && !WEB_GIFTS_ENABLED;
 
 export function useGiftAvailable(otherUserId: string | null | undefined, refreshKey = 0): { available: boolean; businessId: string | null } {
   const { session } = useVenueSession();
-  const businessId = session?.businessId ?? null;
+  const businessId = session && !session.owner ? session.businessId : null; // the owner's session never offers gifts
   const [available, setAvailable] = useState(false);
 
   useEffect(() => {

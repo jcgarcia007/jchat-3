@@ -43,7 +43,7 @@ test('row 2: "Volver al chat" (brand, flex 1, 30 pt, hitSlop to 44) and "Salir" 
 });
 
 test('Salir asks first (the shared confirmLeaveVenue) and only then leaves', () => {
-  assert.match(dock, /void confirmLeaveVenue\(session\.businessName\)\.then\(\(accepted\) => \{\s*if \(accepted\) void leaveVenue\(\);/);
+  assert.match(dock, /void confirmLeaveVenue\(session\.businessName, session\.owner === true\)\.then\(\(accepted\) => \{\s*if \(accepted\) void leaveVenue\(\);/);
 });
 
 test('the orders live in a thin row under row 2 of the same card (same text, "Ver", swipe left to notifications); no session → only that row', () => {
