@@ -7703,16 +7703,10 @@ export type Database = {
         }
         Returns: undefined
       }
-      set_table_subchat:
-        | { Args: { p_enable: boolean; p_table_id: string }; Returns: string }
-        | {
-            Args: {
-              p_base_name?: string
-              p_enable: boolean
-              p_table_id: string
-            }
-            Returns: string
-          }
+      set_table_subchat: {
+        Args: { p_base_name?: string; p_enable: boolean; p_table_id: string }
+        Returns: string
+      }
       settle_tab_payment: { Args: { p_tab_payment_id: string }; Returns: Json }
       social_actor_name: { Args: { p_user_id: string }; Returns: string }
       staff_set_order_status: {
