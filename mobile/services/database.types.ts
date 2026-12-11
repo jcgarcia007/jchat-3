@@ -6413,6 +6413,59 @@ export type Database = {
           },
         ]
       }
+      venue_table_seats: {
+        Row: {
+          business_id: string
+          expires_at: string
+          set_at: string
+          table_id: string
+          user_id: string
+        }
+        Insert: {
+          business_id: string
+          expires_at: string
+          set_at?: string
+          table_id: string
+          user_id: string
+        }
+        Update: {
+          business_id?: string
+          expires_at?: string
+          set_at?: string
+          table_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_table_seats_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_table_seats_table_id_fkey"
+            columns: ["table_id"]
+            isOneToOne: false
+            referencedRelation: "tables"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_table_seats_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_table_seats_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       public_profiles: {
@@ -6636,6 +6689,7 @@ export type Database = {
         }[]
       }
       cleanup_anonymous_users: { Args: never; Returns: number }
+      clear_my_table: { Args: { p_business: string }; Returns: undefined }
       confirm_age: {
         Args: { p_birth_date: string; p_terms_version?: string }
         Returns: Json
@@ -7586,6 +7640,25 @@ export type Database = {
       review_mode_active: { Args: never; Returns: boolean }
       review_mode_off: { Args: never; Returns: undefined }
       review_mode_set: { Args: { p_days: number }; Returns: string }
+      room_present_people: {
+        Args: { p_room: string }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          id: string
+          table_label: string
+          username: string
+        }[]
+      }
+      room_present_users: {
+        Args: { p_room: string }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          id: string
+          username: string
+        }[]
+      }
       search_reservation_customers: {
         Args: { p_business_id: string; p_query: string }
         Returns: {
@@ -7599,6 +7672,7 @@ export type Database = {
         Args: { p_order_item_id: string; p_status: string }
         Returns: Json
       }
+      set_my_table: { Args: { p_token: string }; Returns: string }
       set_reservation_status: {
         Args: { p_reservation_id: string; p_status: string }
         Returns: undefined
@@ -7616,16 +7690,14 @@ export type Database = {
         }
         Returns: undefined
       }
-      set_table_subchat:
-        | { Args: { p_enable: boolean; p_table_id: string }; Returns: string }
-        | {
-            Args: {
-              p_base_name?: string
-              p_enable: boolean
-              p_table_id: string
-            }
-            Returns: string
-          }
+      set_table_subchat: {
+        Args: {
+          p_base_name?: string
+          p_enable: boolean
+          p_table_id: string
+        }
+        Returns: string
+      }
       settle_tab_payment: { Args: { p_tab_payment_id: string }; Returns: Json }
       social_actor_name: { Args: { p_user_id: string }; Returns: string }
       staff_set_order_status: {
