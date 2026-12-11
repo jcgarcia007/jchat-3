@@ -25,6 +25,7 @@
 import React, { useCallback, useRef } from 'react';
 import {
   Image,
+  type LayoutChangeEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -36,6 +37,7 @@ import {
   IconArrowLeft,
   IconBell,
   IconDots,
+  IconLayoutGrid,
   IconMessageCircle,
   IconToolsKitchen2,
   IconUser,
@@ -92,6 +94,11 @@ export interface ChatTopBarProps {
   /** Ref of the ⋯ button (the first-time profile hint points at it). */
   moreButtonRef?: React.Ref<View>;
   onUserPress: (userId: string, displayName: string, anchor: UserAnchor) => void;
+  /** Opens / closes the "Personas en el local" gallery. The grid button at the end of the row of photos only shows when provided. */
+  onGalleryPress?: () => void;
+  galleryOpen?: boolean;
+  /** The bar's own layout (the gallery panel starts at its bottom edge). */
+  onLayout?: (event: LayoutChangeEvent) => void;
   children?: React.ReactNode;
 }
 
@@ -185,6 +192,9 @@ export function ChatTopBar({
   onMorePress,
   moreButtonRef,
   onUserPress,
+  onGalleryPress,
+  galleryOpen = false,
+  onLayout,
   children,
 }: ChatTopBarProps) {
   const { t } = useTranslation('chat');
@@ -193,7 +203,7 @@ export function ChatTopBar({
   const keyboardOpen = useKeyboardOpen();
 
   return (
-    <View style={[topBarStyles.wrapper, { backgroundColor: theme.topBg, paddingTop: insets.top }]}>
+    <View onLayout={onLayout} style={[topBarStyles.wrapper, { backgroundColor: theme.topBg, paddingTop: insets.top }]}>
       {/* ── Main header row ──────────────────────────────────────────────── */}
       <View style={[topBarStyles.headerRow, { borderBottomColor: theme.border }]}>
         {/* Back button */}
@@ -291,30 +301,39 @@ export function ChatTopBar({
 
       {/* ── User avatars row ─────────────────────────────────────────────── */}
       {usersInRoom.length > 0 && !keyboardOpen && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={topBarStyles.avatarsContent}
-          style={[topBarStyles.avatarsScroll, { borderBottomColor: theme.border }]}
-          // Web: a ScrollView renders <ul><div>…</div></ul> (no <li>), which fails aria-required-children, so the
-          // row is a labelled group there; iOS / Android keep the list role.
-          {...(Platform.OS === 'web' ? ({ role: 'group' } as object) : { accessibilityRole: 'list' as const })}
-          accessibilityLabel={t('topBar.peopleList')}
-        >
-          {usersInRoom.map((u) => (
-            <UserAvatar
-              key={u.id}
-              user={u}
-              theme={theme}
-              onPressUser={onUserPress}
-            />
-          ))}
-          {usersInRoom.length === 0 && (
-            <View style={topBarStyles.emptyAvatars}>
-              <IconUser size={16} color={theme.tabInactive} />
-            </View>
-          )}
-        </ScrollView>
+        <View style={[topBarStyles.avatarsRow, { borderBottomColor: theme.border }]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={topBarStyles.avatarsContent}
+            style={topBarStyles.avatarsScroll}
+            // Web: a ScrollView renders <ul><div>…</div></ul> (no <li>), which fails aria-required-children, so the
+            // row is a labelled group there; iOS / Android keep the list role.
+            {...(Platform.OS === 'web' ? ({ role: 'group' } as object) : { accessibilityRole: 'list' as const })}
+            accessibilityLabel={t('topBar.peopleList')}
+          >
+            {usersInRoom.map((u) => (
+              <UserAvatar
+                key={u.id}
+                user={u}
+                theme={theme}
+                onPressUser={onUserPress}
+              />
+            ))}
+          </ScrollView>
+          {onGalleryPress ? (
+            <Pressable
+              testID="people-gallery-button"
+              onPress={onGalleryPress}
+              accessibilityRole="button"
+              accessibilityLabel={t('peopleGallery.openA11y', { count: usersInRoom.length })}
+              accessibilityState={{ expanded: galleryOpen }}
+              style={({ pressed }) => [topBarStyles.galleryBtn, { borderColor: theme.border, backgroundColor: galleryOpen ? theme.bubbleInBg : 'transparent', opacity: pressed ? 0.6 : 1 }]}
+            >
+              <IconLayoutGrid size={20} color={galleryOpen ? theme.accent : theme.tabInactive} strokeWidth={1.75} />
+            </Pressable>
+          ) : null}
+        </View>
       )}
     </View>
   );
@@ -403,9 +422,23 @@ const topBarStyles = StyleSheet.create({
     borderRadius: 5,
     borderWidth: 1.5,
   },
-  avatarsScroll: {
-    flexGrow: 0,
+  avatarsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  avatarsScroll: {
+    flex: 1,
+  },
+  // 44 pt touch area: the icon sits in a 36 pt rounded box with 4 pt of room around it.
+  galleryBtn: {
+    width: 44,
+    height: 44,
+    marginHorizontal: 6,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarsContent: {
     paddingVertical: 8,

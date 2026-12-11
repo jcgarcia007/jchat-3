@@ -129,6 +129,7 @@ export { default as IconSpeakerphone } from '@tabler/icons-react-native/IconSpea
 export { default as IconStack2 } from '@tabler/icons-react-native/IconStack2';
 export { default as IconStar } from '@tabler/icons-react-native/IconStar';
 export { default as IconStarFilled } from '@tabler/icons-react-native/IconStarFilled';
+export { default as IconTable } from '@tabler/icons-react-native/IconTable';
 export { default as IconTag } from '@tabler/icons-react-native/IconTag';
 export { default as IconToolsKitchen2 } from '@tabler/icons-react-native/IconToolsKitchen2';
 export { default as IconTrash } from '@tabler/icons-react-native/IconTrash';

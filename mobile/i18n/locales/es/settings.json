@@ -532,7 +532,16 @@
     "visNobody": "Nadie",
     "visOnlyMe": "Solo yo",
     "accPublic": "Público",
-    "accPrivate": "Privado"
+    "accPrivate": "Privado",
+    "sectionVenue": "En el local",
+    "venueShowName": "Mostrar mi nombre",
+    "venueShowNameSub": "En «Personas en el local», otros ven tu foto y tu nombre. Si lo apagas, solo ven tu foto. Tus mensajes en el chat siguen mostrando tu nombre.",
+    "venueShowTable": "Mostrar mi mesa",
+    "venueShowTableSub": "Si escaneas el QR de tu mesa, otras personas del local ven en esa galería en qué mesa estás. Solo mientras estés en el local.",
+    "venuePreviewTitle": "Así te ven",
+    "venuePreviewNoName": "Solo tu foto",
+    "venuePreviewTable": "tu mesa",
+    "venuePreviewTableLine": "Mesa {{label}}"
   },
   "blockedUsers": {
     "title": "Usuarios bloqueados",

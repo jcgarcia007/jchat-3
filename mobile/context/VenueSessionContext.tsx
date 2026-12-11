@@ -42,6 +42,7 @@ import { matchLeaveVenue } from '../services/match';
 import { showAlert } from '../utils/dialog';
 import { shouldCountUnread } from '../utils/venueUnread';
 import { clearEntryTableToken } from '../services/venueTable';
+import { releaseMyTable, retryMyTableNow } from '../services/tableSeat';
 import { endVenueSessionOnServer, resumeVenueSessionOnServer } from '../services/venuePresence';
 import { invalidateDmUnread } from '../services/dms';
 import { resetToMapTab } from '../navigation/navigationRef';
@@ -152,6 +153,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
     const current = sessionRef.current;
     if (!current) return;
     sessionRef.current = null;
+    releaseMyTable(current.businessId); // forget the table I shared (migration 291)
     setSession(null);
     setUnreadMessages(0);
     setLikeCount(0);
@@ -337,6 +339,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
     pendingChainRef.current = result.pendingExit;
     if (result.status === 'inside') {
       setReconnecting(false);
+      retryMyTableNow(); // a table scanned before presence existed is saved as soon as a reading is inside
       if (matchActiveRef.current) void runMatchCheckIn(current.businessId, current.roomId);
       return;
     }

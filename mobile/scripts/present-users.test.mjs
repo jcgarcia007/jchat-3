@@ -69,9 +69,9 @@ test('rows: name falls back to username and then to the generic one; duplicates 
     { id: 'a', username: 'dup' },
     { username: 'no id' },
   ], 'Someone'), [
-    { id: 'a', display_name: 'Ana', avatar_url: 'https://x/a.jpg' },
-    { id: 'b', display_name: 'beto', avatar_url: null },
-    { id: 'c', display_name: 'Someone', avatar_url: null },
+    { id: 'a', display_name: 'Ana', avatar_url: 'https://x/a.jpg', name_hidden: false, table_label: null },
+    { id: 'b', display_name: 'beto', avatar_url: null, name_hidden: false, table_label: null },
+    { id: 'c', display_name: 'Someone', avatar_url: null, name_hidden: true, table_label: null },
   ]);
   assert.deepEqual(parsePresentRows([], 'x'), [], 'an empty list is a normal answer');
   assert.equal(parsePresentRows(null, 'x'), null);

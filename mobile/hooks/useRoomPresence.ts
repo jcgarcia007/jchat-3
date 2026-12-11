@@ -1,5 +1,5 @@
 /**
- * JChat 3.0 — useRoomPresence: who is in the venue's chat, from the server (room_present_users, migration 282).
+ * JChat 3.0 — useRoomPresence: who is in the venue's chat, from the server (room_present_people, migration 291; room_present_users, migration 282, as the fallback).
  *
  * Asks when the room opens, every 60 s, when the app returns to the foreground, when `refreshKey` changes and shortly after
  * `signal()` (the presence channel said that something changed). No calls while disabled or in the background. A failed
@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchRoomPresentUsers } from '../services/venuePresence';
+import { fetchRoomPresentPeople } from '../services/venuePresence';
 import { createPresentPoller } from '../utils/presentPoller';
 import { PRESENCE_SIGNAL_DEBOUNCE_MS, createSignalDebounce, type PresentPerson } from '../utils/roomPresence';
 
@@ -34,7 +34,7 @@ export function useRoomPresence(options: { roomId: string; enabled: boolean; fal
     const setTimer = (fn: () => void, ms: number) => setTimeout(fn, ms);
     const clearTimer = (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>);
     const poller = createPresentPoller<PresentPerson[]>({
-      fetch: () => fetchRoomPresentUsers(roomId, fallbackRef.current),
+      fetch: () => fetchRoomPresentPeople(roomId, fallbackRef.current),
       isForeground: () => AppState.currentState === 'active',
       onResult: (people) => { if (people) setAnswer({ roomId, people }); },
       now: () => Date.now(),

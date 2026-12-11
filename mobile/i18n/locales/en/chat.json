@@ -505,5 +505,20 @@
     "title": "👤 Your profile is here",
     "body": "Tap ⋯ and then My profile to change your photo, your name or add photos. You don't leave the chat.",
     "ok": "Got it"
+  },
+  "peopleGallery": {
+    "title": "People in the venue",
+    "count": "{{count}}",
+    "close": "Close",
+    "openA11y": "See everyone ({{count}})",
+    "closeA11y": "Close the list of people",
+    "hint": "Tap outside to close",
+    "latest": "Showing the most recent people",
+    "me": "You",
+    "table": "Table {{label}}",
+    "namelessA11y": "A person, photo only",
+    "cardA11y": "{{name}}",
+    "cardTableA11y": "{{name}}, table {{label}}",
+    "listA11y": "People in the venue"
   }
 }

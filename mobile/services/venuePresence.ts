@@ -9,7 +9,7 @@
 
 import { isSupabaseConfigured, supabase } from './supabase';
 import { limitCountIds, parsePeopleCounts } from '../utils/venuePeople';
-import { parsePresentRows, type PresentPerson } from '../utils/roomPresence';
+import { isMissingFunctionError, parsePresentRows, type PresentPerson } from '../utils/roomPresence';
 
 const warned = new Set<string>();
 
@@ -75,6 +75,51 @@ export async function resumeVenueSessionOnServer(businessId: string): Promise<bo
   } catch (err) {
     warnOnce('venue_session_resume', err);
     return false;
+  }
+}
+
+/**
+ * Migration 291: the same list with the table each person chose to share, and without the name of those who hid it. When the
+ * function is not on the server yet (the app can ship before the migration) it falls back to room_present_users. Null when the
+ * call fails (keep the last list). Never throws.
+ */
+export async function fetchRoomPresentPeople(roomId: string, fallbackName: string): Promise<PresentPerson[] | null> {
+  if (!isSupabaseConfigured || !roomId) return null;
+  try {
+    const { data, error } = await supabase.rpc('room_present_people' as never, { p_room: roomId } as never);
+    if (error) {
+      if (isMissingFunctionError(error)) return fetchRoomPresentUsers(roomId, fallbackName);
+      warnOnce('room_present_people', error);
+      return null;
+    }
+    return parsePresentRows(data, fallbackName);
+  } catch (err) {
+    warnOnce('room_present_people', err);
+    return null;
+  }
+}
+
+/**
+ * Migration 291: "I am at this table" (the QR token the person scanned). Resolves true when saved; false on any failure
+ * (not present yet, invalid token, function missing…). Never throws, never shows anything.
+ */
+export async function setMyTable(token: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !token) return false;
+  try {
+    const { error } = await supabase.rpc('set_my_table' as never, { p_token: token } as never);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/** Migration 291: forget my table in this venue (leaving the venue). Never throws. */
+export async function clearMyTable(businessId: string): Promise<void> {
+  if (!isSupabaseConfigured || !businessId) return;
+  try {
+    await supabase.rpc('clear_my_table' as never, { p_business: businessId } as never);
+  } catch {
+    // Best effort: the seat expires with the venue session anyway.
   }
 }
 

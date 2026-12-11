@@ -13,6 +13,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -32,8 +33,10 @@ import {
   IconChevronRight,
   IconEye,
   IconEyeOff,
+  IconBuildingStore,
   IconGhost,
   IconLock,
+  IconTable,
   IconMapPin,
   IconMessage,
   IconPhoto,
@@ -51,6 +54,8 @@ import type { SettingsStackParamList } from '../../navigation/SettingsStack';
 import { showAlert } from '../../utils/dialog';
 import { ThemedSwitch } from '../../components/common/ThemedSwitch';
 import { DEFAULT_PLACES_VISIBILITY } from '../../utils/profilePlaces';
+import { galleryPrefsFrom, galleryPreview } from '../../utils/peopleGallery';
+import { getInitials } from '../../utils/initials';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -88,6 +93,12 @@ export interface PrivacySettings {
   whoCanDMMe: VisibilityOption;
   showReadReceipts: boolean;
   whoCanMentionMe: VisibilityOption;
+
+  // In the venue (migration 291): what people in the same venue see of me in "Personas en el local".
+  /** On by default (a missing key means on). Off → others see only my photo there. Never hides my chat messages. */
+  showNameInVenueGallery: boolean;
+  /** Off by default. On → others see the table I scanned, while I am in the venue. */
+  showTableInVenueGallery: boolean;
 }
 
 const DEFAULT_SETTINGS: PrivacySettings = {
@@ -112,6 +123,10 @@ const DEFAULT_SETTINGS: PrivacySettings = {
   whoCanDMMe: 'everyone',
   showReadReceipts: true,
   whoCanMentionMe: 'everyone',
+
+  // In the venue
+  showNameInVenueGallery: true,
+  showTableInVenueGallery: false,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -154,6 +169,8 @@ function parseSettings(raw: unknown): PrivacySettings {
     whoCanDMMe: r.whoCanDMMe ?? DEFAULT_SETTINGS.whoCanDMMe,
     showReadReceipts: r.showReadReceipts ?? DEFAULT_SETTINGS.showReadReceipts,
     whoCanMentionMe: r.whoCanMentionMe ?? DEFAULT_SETTINGS.whoCanMentionMe,
+    showNameInVenueGallery: galleryPrefsFrom(raw).showName,
+    showTableInVenueGallery: galleryPrefsFrom(raw).showTable,
   };
 }
 
@@ -374,6 +391,54 @@ function InfoRow({
   );
 }
 
+/** "Así te ven": the card another person sees in the venue's gallery, from the two switches (no call to the server). */
+function VenuePreview({
+  title, preview, avatar, initials, nameHiddenText, tableText, colors,
+}: {
+  title: string;
+  preview: { name: string | null; table: string | null };
+  avatar: string | null;
+  initials: string;
+  nameHiddenText: string;
+  tableText: (label: string) => string;
+  colors: { bg: string; border: string; title: string; text: string; sub: string; avatarBg: string; initials: string };
+}) {
+  return (
+    <View style={[previewStyles.wrap, { backgroundColor: colors.bg, borderColor: colors.border }]} accessibilityRole="summary" testID="venue-gallery-preview">
+      <Text style={[previewStyles.title, { color: colors.title }]}>{title}</Text>
+      <View style={previewStyles.row}>
+        {avatar ? (
+          <Image source={{ uri: avatar }} style={previewStyles.avatar} accessible={false} />
+        ) : (
+          <View style={[previewStyles.avatar, previewStyles.avatarFallback, { backgroundColor: colors.avatarBg }]}>
+            <Text style={[previewStyles.initials, { color: colors.initials }]}>{initials}</Text>
+          </View>
+        )}
+        <View style={previewStyles.texts}>
+          <Text style={[previewStyles.name, { color: preview.name ? colors.text : colors.sub }]} numberOfLines={2}>
+            {preview.name ?? nameHiddenText}
+          </Text>
+          {preview.table ? (
+            <Text style={[previewStyles.table, { color: colors.sub }]} numberOfLines={2}>{tableText(preview.table)}</Text>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const previewStyles = StyleSheet.create({
+  wrap: { borderWidth: 1, borderRadius: 12, padding: 14, marginTop: -12, marginBottom: 24 },
+  title: { fontSize: 12, fontWeight: '600', marginBottom: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 56, height: 56, borderRadius: 28 },
+  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  initials: { fontSize: 18, fontWeight: '700' },
+  texts: { flex: 1 },
+  name: { fontSize: 15, fontWeight: '600' },
+  table: { fontSize: 13, marginTop: 2 },
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Screen
 // ─────────────────────────────────────────────────────────────────────────────
@@ -388,6 +453,8 @@ export default function PrivacyScreen() {
   const [settings, setSettings] = useState<PrivacySettings>({ ...DEFAULT_SETTINGS });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Me, only for the "así te ven" preview (public_profiles: the same name and photo the venue's gallery uses).
+  const [me, setMe] = useState<{ name: string; avatar: string | null }>({ name: '', avatar: null });
 
   // Track the blocked users count loaded from DB.
   const [blockedCount, setBlockedCount] = useState(0);
@@ -427,6 +494,9 @@ export default function PrivacyScreen() {
           .select('privacy_settings') // TODO(schema): add users.privacy_settings jsonb default '{}'
           .eq('id', user.id)
           .single();
+
+        const { data: prof } = await supabase.from('public_profiles').select('display_name, username, avatar_url').eq('id', user.id).maybeSingle();
+        if (mounted && prof) setMe({ name: (prof.display_name as string | null) ?? (prof.username as string | null) ?? '', avatar: (prof.avatar_url as string | null) ?? null });
 
         if (error) {
           // Column might not exist yet — fall back to defaults silently.
@@ -809,6 +879,51 @@ export default function PrivacyScreen() {
           valueColor={valueColor}
         />
       </View>
+
+      {/* ══════════════════════════════════════════════════════════════════════
+          SECTION — In the venue (migration 291): what others see of me in "Personas en el local"
+         ══════════════════════════════════════════════════════════════════════ */}
+      <SectionHeader title={t('privacy.sectionVenue')} textColor={c.textTertiary} />
+      <View style={styles.card}>
+        <ToggleRow
+          testID="setting-showNameInVenueGallery"
+          icon={<IconBuildingStore size={20} color={iconColor} strokeWidth={1.5} />}
+          label={t('privacy.venueShowName')}
+          subLabel={t('privacy.venueShowNameSub')}
+          value={settings.showNameInVenueGallery}
+          onValueChange={(v) => updateSettings({ showNameInVenueGallery: v })}
+          bgColor={rowBg}
+          borderColor={rowBorder}
+          isFirst
+          labelColor={labelColor}
+          subLabelColor={subLabelColor}
+        />
+        <ToggleRow
+          testID="setting-showTableInVenueGallery"
+          icon={<IconTable size={20} color={iconColor} strokeWidth={1.5} />}
+          label={t('privacy.venueShowTable')}
+          subLabel={t('privacy.venueShowTableSub')}
+          value={settings.showTableInVenueGallery}
+          onValueChange={(v) => updateSettings({ showTableInVenueGallery: v })}
+          bgColor={rowBg}
+          borderColor={rowBorder}
+          isLast
+          labelColor={labelColor}
+          subLabelColor={subLabelColor}
+        />
+      </View>
+      <VenuePreview
+        title={t('privacy.venuePreviewTitle')}
+        preview={galleryPreview(
+          { showName: settings.showNameInVenueGallery, showTable: settings.showTableInVenueGallery },
+          { displayName: me.name, tableLabel: t('privacy.venuePreviewTable') },
+        )}
+        avatar={me.avatar}
+        initials={getInitials(me.name || '?')}
+        nameHiddenText={t('privacy.venuePreviewNoName')}
+        tableText={(label) => t('privacy.venuePreviewTableLine', { label })}
+        colors={{ bg: rowBg, border: rowBorder, title: c.textTertiary, text: c.textPrimary, sub: c.textSecondary, avatarBg: c.bgElevated, initials: c.textSecondary }}
+      />
 
       {/* ══════════════════════════════════════════════════════════════════════
           SECTION 4 — Location (LOCKED)

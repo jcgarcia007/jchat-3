@@ -8,6 +8,7 @@
  * Auth comes from AuthContext (useAuth); screens consume it directly.
  */
 
+import { claimMyTable } from '../services/tableSeat';
 import { setEntryTableToken } from '../services/venueTable';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -309,6 +310,8 @@ function EntryBridge({ active }: { active: boolean }) {
         // The table QR token stays in memory (never a route param: those can reach the browser URL); the web menu
         // sheet hands it to the framed menu by postMessage.
         setEntryTableToken(entry.roomId, entry.tableQrToken);
+        // R-2: tell the server which table this person is at (only shown to others if they turned it on); quiet retries if no presence yet.
+        claimMyTable(entry.tableQrToken);
         openVenueChat(entry.roomId, entry.tableLabel ?? undefined);
       } catch {
         const again = await confirm(t('entry.networkTitle'), t('entry.networkBody'), {

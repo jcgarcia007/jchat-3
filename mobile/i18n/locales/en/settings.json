@@ -532,7 +532,16 @@
     "visNobody": "Nobody",
     "visOnlyMe": "Only me",
     "accPublic": "Public",
-    "accPrivate": "Private"
+    "accPrivate": "Private",
+    "sectionVenue": "In the venue",
+    "venueShowName": "Show my name",
+    "venueShowNameSub": "In \"People in the venue\", others see your photo and name. Turn it off to show only your photo. Your chat messages still show your name.",
+    "venueShowTable": "Show my table",
+    "venueShowTableSub": "If you scan your table's QR, others in the venue see which table you are at in that gallery. Only while you are in the venue.",
+    "venuePreviewTitle": "How others see you",
+    "venuePreviewNoName": "Photo only",
+    "venuePreviewTable": "your table",
+    "venuePreviewTableLine": "Table {{label}}"
   },
   "blockedUsers": {
     "title": "Blocked users",

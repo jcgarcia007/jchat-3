@@ -505,5 +505,20 @@
     "title": "👤 Tu perfil está aquí",
     "body": "Toca ⋯ y luego Mi perfil para cambiar tu foto, tu nombre o subir fotos. No sales del chat.",
     "ok": "Entendido"
+  },
+  "peopleGallery": {
+    "title": "Personas en el local",
+    "count": "{{count}}",
+    "close": "Cerrar",
+    "openA11y": "Ver a todas las personas ({{count}})",
+    "closeA11y": "Cerrar la lista de personas",
+    "hint": "Toca fuera para cerrar",
+    "latest": "Mostrando las personas más recientes",
+    "me": "Tú",
+    "table": "Mesa {{label}}",
+    "namelessA11y": "Una persona, solo foto",
+    "cardA11y": "{{name}}",
+    "cardTableA11y": "{{name}}, mesa {{label}}",
+    "listA11y": "Personas en el local"
   }
 }

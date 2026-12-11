@@ -111,6 +111,10 @@ import { getChatTheme } from '../../theme/chatThemes';
 import { useThemeColors } from '../../theme/colors';
 
 import { ChatTopBar } from '../../components/chat/ChatTopBar';
+import { PeopleGalleryPanel } from '../../components/chat/PeopleGalleryPanel';
+import { retryMyTableNow } from '../../services/tableSeat';
+import { nextGalleryOpen } from '../../utils/peopleGallery';
+import { useKeyboardOpen } from '../../hooks/useKeyboardOpen';
 import type { BusinessSummary, UserSummary } from '../../components/chat/ChatTopBar';
 import { SubRoomTabs } from '../../components/chat/SubRoomTabs';
 import type { SubRoom } from '../../components/chat/SubRoomTabs';
@@ -441,6 +445,23 @@ export default function ChatRoomScreen() {
     resetToMapTab(business?.name); // always the Map, whatever is open over the room (a DM, a profile, the menu, the games…)
   }, [t, business, venue]);
 
+  // A table scanned before the entry was confirmed is saved now (and once more a moment later, when the geofence reading has landed).
+  useEffect(() => {
+    if (entryVisible || isOwner) return undefined;
+    retryMyTableNow();
+    const timer = setTimeout(retryMyTableNow, 4000);
+    return () => clearTimeout(timer);
+  }, [entryVisible, isOwner]);
+
+  // ── People gallery ("Personas en el local"): a panel over the chat, same list as the row of photos ──
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [topBarBottom, setTopBarBottom] = useState(0);
+  const galleryKeyboardOpen = useKeyboardOpen();
+  const toggleGallery = useCallback(() => setGalleryOpen((open) => nextGalleryOpen(open, 'toggle', galleryKeyboardOpen)), [galleryKeyboardOpen]);
+  const closeGallery = useCallback(() => setGalleryOpen((open) => nextGalleryOpen(open, 'close')), []);
+  // Changing room or opening the keyboard closes it (the row of photos steps aside with the keyboard too).
+  useEffect(() => { setGalleryOpen((open) => nextGalleryOpen(open, 'room-changed')); }, [activeRoomId]);
+  useEffect(() => { if (galleryKeyboardOpen) setGalleryOpen((open) => nextGalleryOpen(open, 'keyboard-opened')); }, [galleryKeyboardOpen]);
   const gateInsets = useSafeAreaInsets(); // the entry sheet clears the system navigation bar (3-button bar)
   const geoGate = useGeofenceGate({
     roomId: rootRoomId,
@@ -1944,6 +1965,9 @@ export default function ChatRoomScreen() {
         onMorePress={!entryVisible ? () => setMoreOpen(true) : undefined}
         moreButtonRef={moreButtonRef}
         onUserPress={handleUserPress}
+        onGalleryPress={toggleGallery}
+        galleryOpen={galleryOpen}
+        onLayout={(event) => setTopBarBottom(event.nativeEvent.layout.y + event.nativeEvent.layout.height)}
       >
         {/* Sub-room tabs */}
         <SubRoomTabs
@@ -2014,6 +2038,10 @@ export default function ChatRoomScreen() {
         // 'padding' is a pure function of the keyboard top, so it settles; with a docked keyboard it lifts the bar the same.
         behavior="padding"
         keyboardVerticalOffset={0}
+        // While the gallery is open screen readers stay on it (it is modal): the chat underneath is hidden from them.
+        importantForAccessibility={galleryOpen ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={galleryOpen}
+        {...(Platform.OS === 'web' ? ({ 'aria-hidden': galleryOpen || undefined } as object) : null)}
       >
         <FlatList
           ref={flatListRef}
@@ -2255,6 +2283,16 @@ export default function ChatRoomScreen() {
         theme={chatTheme}
         onClose={() => setServiceSheetVisible(false)}
       />
+      {galleryOpen && topBarBottom > 0 ? (
+        <PeopleGalleryPanel
+          people={usersInRoom}
+          meId={user?.id}
+          top={topBarBottom}
+          bottomInset={gateInsets.bottom}
+          onClose={closeGallery}
+          onPressPerson={handleUserPress}
+        />
+      ) : null}
     </View>
     </TodChatProvider>
   );

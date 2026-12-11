@@ -1,0 +1,148 @@
+/**
+ * JChat 3.0 — "Personas en el local": a panel over the chat (below the top bar, the subchat tabs and the row of photos) with the
+ * people of the venue as portrait cards, two per row, scrolling without limit. Same list as the row of photos (the server's).
+ *
+ * Closes with the X, the row's grid button, a tap outside the panel, Escape (web) — and the screen closes it when the room changes
+ * or the keyboard opens (utils/peopleGallery.ts nextGalleryOpen). Translucent over the chat (token) with a blur on iOS and web only;
+ * Android has no blur here (plain translucency), and iOS "Reduce transparency" gives a solid panel.
+ */
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, FlatList, Platform, Pressable, StyleSheet, Text, View, findNodeHandle, type LayoutChangeEvent } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { IconX } from '@tabler/icons-react-native';
+import { useTranslation } from 'react-i18next';
+import { useColorScheme } from 'react-native';
+
+import { useReduceTransparency } from '../../hooks/useReduceTransparency';
+import { useThemeColors } from '../../theme/colors';
+import { typeStyle } from '../../theme/typography';
+import { GALLERY_SERVER_LIMIT, galleryCardWidth } from '../../utils/peopleGallery';
+import type { PresentPerson } from '../../utils/roomPresence';
+import type { UserAnchor } from './MessageBubble';
+import { PeopleGalleryCard } from './PeopleGalleryCard';
+
+export const GALLERY_SIDE_MARGIN = 22;
+const GRID_PADDING = 12;
+const GRID_GAP = 10;
+
+interface Props {
+  people: PresentPerson[];
+  meId: string | null | undefined;
+  /** Distance from the top of the chat container to the bottom of the top bar (measured). */
+  top: number;
+  bottomInset: number;
+  onClose: () => void;
+  onPressPerson: (userId: string, displayName: string, anchor: UserAnchor) => void;
+}
+
+export function PeopleGalleryPanel({ people, meId, top, bottomInset, onClose, onPressPerson }: Props) {
+  const { t } = useTranslation('chat');
+  const c = useThemeColors();
+  const scheme = useColorScheme() === 'light' ? 'light' : 'dark';
+  const reduceTransparency = useReduceTransparency();
+  const [panelWidth, setPanelWidth] = useState(0);
+  const closeRef = useRef<View>(null);
+  const blur = Platform.OS === 'ios' || Platform.OS === 'web';
+
+  // Escape closes it (web). Focus starts on the X: screen readers announce the panel from its title / close button.
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+      document.addEventListener('keydown', onKey);
+      (closeRef.current as unknown as { focus?: () => void } | null)?.focus?.();
+      return () => document.removeEventListener('keydown', onKey);
+    }
+    const handle = closeRef.current ? findNodeHandle(closeRef.current) : null;
+    if (handle) {
+      const timer = setTimeout(() => AccessibilityInfo.setAccessibilityFocus(handle), 300);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [onClose]);
+
+  const onLayout = useCallback((event: LayoutChangeEvent) => setPanelWidth(event.nativeEvent.layout.width), []);
+  const cardWidth = galleryCardWidth(panelWidth, GRID_PADDING, GRID_GAP);
+  const sorted = people; // the server already puts me first and the rest by most recent
+  const panelFill = reduceTransparency ? c.bgSurface : c.galleryScrim;
+  const band = reduceTransparency ? c.bgSurface : c.tabBarGlass;
+
+  return (
+    <View style={[styles.layer, { top, bottom: 0 }]} testID="people-gallery" pointerEvents="box-none">
+      {/* Tap outside the panel (on the chat underneath) closes it. */}
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} testID="people-gallery-outside" />
+      <View
+        onLayout={onLayout}
+        accessibilityViewIsModal
+        {...(Platform.OS === 'web' ? ({ role: 'dialog', 'aria-modal': true, 'aria-label': t('peopleGallery.title') } as object) : null)}
+        style={[
+          styles.panel,
+          { marginHorizontal: GALLERY_SIDE_MARGIN, marginBottom: Math.max(12, bottomInset), backgroundColor: panelFill, borderColor: c.glassEdgeLine },
+        ]}
+      >
+        {blur && !reduceTransparency ? <BlurView intensity={40} pointerEvents="none" style={StyleSheet.absoluteFill} tint={scheme} /> : null}
+
+        <View style={[styles.header, { backgroundColor: band, borderBottomColor: c.borderSubtle }]}>
+          <Text style={[styles.title, { color: c.textPrimary }]} numberOfLines={2} accessibilityRole="header">
+            {t('peopleGallery.title')}
+          </Text>
+          <View style={[styles.count, { backgroundColor: c.tabPillActive }]}>
+            <Text style={[styles.countText, { color: c.brandText }]}>{people.length}</Text>
+          </View>
+          <Pressable
+            ref={closeRef}
+            testID="people-gallery-close"
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={t('peopleGallery.closeA11y')}
+            hitSlop={4}
+            style={({ pressed }) => [styles.close, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <IconX size={22} color={c.textPrimary} strokeWidth={2} />
+          </Pressable>
+        </View>
+
+        <FlatList
+          data={sorted}
+          keyExtractor={(person) => person.id}
+          numColumns={2}
+          columnWrapperStyle={styles.column}
+          contentContainerStyle={styles.grid}
+          style={styles.list}
+          initialNumToRender={8}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
+          keyboardShouldPersistTaps="handled"
+          accessibilityLabel={t('peopleGallery.listA11y')}
+          renderItem={({ item }) =>
+            cardWidth > 0 ? (
+              <PeopleGalleryCard person={item} isMe={!!meId && item.id === meId} width={cardWidth} solid={reduceTransparency} onPressPerson={onPressPerson} />
+            ) : null
+          }
+        />
+
+        <View style={[styles.footer, { backgroundColor: band, borderTopColor: c.borderSubtle }]}>
+          {people.length >= GALLERY_SERVER_LIMIT ? (
+            <Text style={[styles.hint, { color: c.textSecondary }]}>{t('peopleGallery.latest')}</Text>
+          ) : null}
+          <Text style={[styles.hint, { color: c.textSecondary }]}>{t('peopleGallery.hint')}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  layer: { position: 'absolute', left: 0, right: 0, zIndex: 5, justifyContent: 'flex-start' },
+  panel: { flex: 1, marginTop: 8, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 6, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth },
+  title: { ...typeStyle('button'), fontWeight: '700', flexShrink: 1 },
+  count: { minWidth: 26, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 13, alignItems: 'center' },
+  countText: { ...typeStyle('caption'), fontWeight: '700' },
+  close: { marginLeft: 'auto', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  list: { flex: 1 },
+  grid: { padding: GRID_PADDING, gap: GRID_GAP },
+  column: { gap: GRID_GAP },
+  footer: { alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: StyleSheet.hairlineWidth, gap: 2 },
+  hint: { ...typeStyle('caption'), textAlign: 'center' },
+});

@@ -17,8 +17,13 @@ export function presenceConnectionKey(random: () => number = Math.random): strin
 
 export interface PresentPerson {
   id: string;
+  /** The name to draw; the generic fallback when the person hid their name (see `name_hidden`). */
   display_name: string;
   avatar_url: string | null;
+  /** The server sent neither display name nor username (migration 291: the person turned off "show my name"). The gallery then shows only the photo. */
+  name_hidden?: boolean;
+  /** The table the person chose to share (migration 291), or null. Never set for people who did not turn it on. */
+  table_label?: string | null;
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -32,7 +37,8 @@ export function parsePresentRows(data: unknown, fallbackName: string): PresentPe
     const id = text(row?.id);
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    people.push({ id, display_name: text(row.display_name) || text(row.username) || fallbackName, avatar_url: text(row.avatar_url) || null });
+    const name = text(row.display_name) || text(row.username);
+    people.push({ id, display_name: name || fallbackName, avatar_url: text(row.avatar_url) || null, name_hidden: !name, table_label: text(row.table_label) || null });
   }
   return people;
 }
@@ -74,4 +80,12 @@ export function withOwnerSelf(
   const { id, display_name, avatar_url } = self;
   if (!options.isOwner || options.incognito || !id || people.some((person) => person.id === id)) return people;
   return [{ id, display_name, avatar_url }, ...people];
+}
+
+/** The error of a call to a database function that is not on the server yet (the app can ship before a migration is applied). */
+export function isMissingFunctionError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  const detail = `${typeof code === 'string' ? code : ''} ${typeof message === 'string' ? message : ''}`;
+  return /could not find the function|does not exist|PGRST202|42883/i.test(detail);
 }
