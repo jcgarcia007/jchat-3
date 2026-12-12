@@ -9,6 +9,10 @@
 //   - the scroll position goes back up on its own, or
 //   - a floating control (position: fixed) leaves the screen, or
 //   - the end of the list cannot be reached.
+//
+// Known limit: templates that snap one dish per screen (immersive, full-bleed-reel)
+// pull small wheel steps back by design, and sticky-hero-sheet has two nested
+// scrollers; they are reported as FAIL here. Check those three with page-sized steps.
 import { chromium, webkit, devices } from "playwright";
 import { mkdirSync } from "node:fs";
 
