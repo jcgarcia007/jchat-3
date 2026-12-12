@@ -113,7 +113,7 @@ import { useThemeColors } from '../../theme/colors';
 import { ChatTopBar } from '../../components/chat/ChatTopBar';
 import { PeopleGalleryPanel } from '../../components/chat/PeopleGalleryPanel';
 import { retryMyTableNow } from '../../services/tableSeat';
-import { nextGalleryOpen } from '../../utils/peopleGallery';
+import { galleryBottomOffset, nextGalleryOpen } from '../../utils/peopleGallery';
 import { useKeyboardOpen } from '../../hooks/useKeyboardOpen';
 import type { BusinessSummary, UserSummary } from '../../components/chat/ChatTopBar';
 import { SubRoomTabs } from '../../components/chat/SubRoomTabs';
@@ -456,7 +456,11 @@ export default function ChatRoomScreen() {
   // ── People gallery ("Personas en el local"): a panel over the chat, same list as the row of photos ──
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [topBarBottom, setTopBarBottom] = useState(0);
+  const [containerHeight, setContainerHeight] = useState(0);
+  const [kavTop, setKavTop] = useState(0); // y of the messages + composer block inside the chat container
+  const [composerTop, setComposerTop] = useState(0); // y of the message bar inside the chat container
   const galleryKeyboardOpen = useKeyboardOpen();
+  const galleryComposerHeight = galleryBottomOffset(containerHeight, kavTop + composerTop);
   const toggleGallery = useCallback(() => setGalleryOpen((open) => nextGalleryOpen(open, 'toggle', galleryKeyboardOpen)), [galleryKeyboardOpen]);
   const closeGallery = useCallback(() => setGalleryOpen((open) => nextGalleryOpen(open, 'close')), []);
   // Changing room or opening the keyboard closes it (the row of photos steps aside with the keyboard too).
@@ -1949,7 +1953,7 @@ export default function ChatRoomScreen() {
       userId={user?.id ?? null}
       enabled={todActive && !isOwner}
     >
-    <View style={[chatStyles.container, { backgroundColor: chatTheme.bg }]}>
+    <View style={[chatStyles.container, { backgroundColor: chatTheme.bg }]} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <ChatTopBar
         business={topBarBusiness}
@@ -2039,6 +2043,7 @@ export default function ChatRoomScreen() {
         behavior="padding"
         keyboardVerticalOffset={0}
         // While the gallery is open screen readers stay on it (it is modal): the chat underneath is hidden from them.
+        onLayout={(event) => setKavTop(event.nativeEvent.layout.y)}
         importantForAccessibility={galleryOpen ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={galleryOpen}
         {...(Platform.OS === 'web' ? ({ 'aria-hidden': galleryOpen || undefined } as object) : null)}
@@ -2085,6 +2090,7 @@ export default function ChatRoomScreen() {
         <OpenInAppBanner />
 
         {/* ── Chat input ───────────────────────────────────────────────── */}
+        <View onLayout={(event) => setComposerTop(event.nativeEvent.layout.y)}>
         <ChatInput
           theme={chatTheme}
           onSendText={handleSendText}
@@ -2099,6 +2105,7 @@ export default function ChatRoomScreen() {
           onGamePress={handleGamePress}
           onScanQr={() => setQrScannerVisible(true)}
         />
+        </View>
       </KeyboardAvoidingView>
 
       {/* ── Match venue QR scanner (instant presence) ────────────────────── */}
@@ -2283,12 +2290,13 @@ export default function ChatRoomScreen() {
         theme={chatTheme}
         onClose={() => setServiceSheetVisible(false)}
       />
-      {galleryOpen && topBarBottom > 0 ? (
+      {galleryOpen && topBarBottom > 0 && galleryComposerHeight !== null ? (
         <PeopleGalleryPanel
           people={usersInRoom}
           meId={user?.id}
           top={topBarBottom}
-          bottomInset={gateInsets.bottom}
+          bottom={galleryComposerHeight}
+          theme={chatTheme}
           onClose={closeGallery}
           onPressPerson={handleUserPress}
         />

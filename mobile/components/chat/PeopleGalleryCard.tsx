@@ -7,10 +7,9 @@ import React, { useCallback, useRef } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { useThemeColors } from '../../theme/colors';
 import { typeCap, typeStyle } from '../../theme/typography';
 import { getInitials } from '../../utils/initials';
-import { galleryCardText } from '../../utils/peopleGallery';
+import { galleryCardText, type GalleryColors } from '../../utils/peopleGallery';
 import type { PresentPerson } from '../../utils/roomPresence';
 import type { UserAnchor } from './MessageBubble';
 
@@ -21,14 +20,13 @@ interface Props {
   person: PresentPerson;
   isMe: boolean;
   width: number;
-  /** Opaque card + border (iOS "Reduce transparency"), instead of the translucent token. */
-  solid: boolean;
+  /** Colours of the chat's theme (utils/peopleGallery.ts galleryColors). */
+  colors: GalleryColors;
   onPressPerson: (userId: string, displayName: string, anchor: UserAnchor) => void;
 }
 
-export function PeopleGalleryCard({ person, isMe, width, solid, onPressPerson }: Props) {
+export function PeopleGalleryCard({ person, isMe, width, colors, onPressPerson }: Props) {
   const { t } = useTranslation('chat');
-  const c = useThemeColors();
   const ref = useRef<View>(null);
   const text = galleryCardText(person, isMe);
   const a11yName = text.name ?? t('peopleGallery.namelessA11y');
@@ -54,27 +52,27 @@ export function PeopleGalleryCard({ person, isMe, width, solid, onPressPerson }:
       accessibilityLabel={a11yLabel}
       style={({ pressed }) => [
         styles.card,
-        { width, backgroundColor: solid ? c.bgElevated : c.galleryCard, borderColor: c.borderSubtle, opacity: pressed ? 0.8 : 1 },
+        { width, backgroundColor: colors.card, borderColor: colors.cardBorder, opacity: pressed ? 0.8 : 1 },
       ]}
     >
       {person.avatar_url ? (
-        <Image source={{ uri: person.avatar_url }} style={[styles.photo, { backgroundColor: c.bgOverlay }]} accessibilityIgnoresInvertColors />
+        <Image source={{ uri: person.avatar_url }} style={[styles.photo, { backgroundColor: colors.photoBg }]} accessibilityIgnoresInvertColors />
       ) : (
-        <View style={[styles.photo, styles.photoFallback, { backgroundColor: c.bgOverlay }]}>
-          <Text maxFontSizeMultiplier={typeCap('compact')} style={[styles.initials, { color: c.textSecondary }]}>
+        <View style={[styles.photo, styles.photoFallback, { backgroundColor: colors.photoBg }]}>
+          <Text maxFontSizeMultiplier={typeCap('compact')} style={[styles.initials, { color: colors.textSecondary }]}>
             {getInitials(text.name ?? '?')}
           </Text>
         </View>
       )}
       <View style={styles.texts}>
-        {isMe ? <Text style={[styles.me, { color: c.brandText }]}>{t('peopleGallery.me')}</Text> : null}
+        {isMe ? <Text style={[styles.me, { color: colors.accent }]}>{t('peopleGallery.me')}</Text> : null}
         {text.name ? (
-          <Text style={[styles.name, { color: c.textPrimary }]} numberOfLines={2}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
             {text.name}
           </Text>
         ) : null}
         {text.table ? (
-          <Text style={[styles.table, { color: c.textSecondary }]} numberOfLines={2}>
+          <Text style={[styles.table, { color: colors.textSecondary }]} numberOfLines={2}>
             {t('peopleGallery.table', { label: text.table })}
           </Text>
         ) : null}

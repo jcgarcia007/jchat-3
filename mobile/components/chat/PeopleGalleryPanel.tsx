@@ -12,12 +12,10 @@ import { AccessibilityInfo, BackHandler, FlatList, Platform, Pressable, StyleShe
 import { BlurView } from 'expo-blur';
 import { IconX } from '@tabler/icons-react-native';
 import { useTranslation } from 'react-i18next';
-import { useColorScheme } from 'react-native';
 
 import { useReduceTransparency } from '../../hooks/useReduceTransparency';
-import { useThemeColors } from '../../theme/colors';
 import { typeStyle } from '../../theme/typography';
-import { GALLERY_SERVER_LIMIT, galleryCardWidth } from '../../utils/peopleGallery';
+import { GALLERY_SERVER_LIMIT, galleryCardWidth, galleryColors, type GalleryThemeInput } from '../../utils/peopleGallery';
 import type { PresentPerson } from '../../utils/roomPresence';
 import type { UserAnchor } from './MessageBubble';
 import { PeopleGalleryCard } from './PeopleGalleryCard';
@@ -31,15 +29,17 @@ interface Props {
   meId: string | null | undefined;
   /** Distance from the top of the chat container to the bottom of the top bar (measured). */
   top: number;
-  bottomInset: number;
+  /** Height of the message bar (distance from the bottom of the chat container to the composer's top): the panel ends just above it,
+   *  and a tap on the bar itself still counts as a tap outside (the layer covers it). */
+  bottom: number;
+  /** The chat room's theme (getChatTheme): the panel wears it, whatever the system's light / dark is. */
+  theme: GalleryThemeInput;
   onClose: () => void;
   onPressPerson: (userId: string, displayName: string, anchor: UserAnchor) => void;
 }
 
-export function PeopleGalleryPanel({ people, meId, top, bottomInset, onClose, onPressPerson }: Props) {
+export function PeopleGalleryPanel({ people, meId, top, bottom, theme, onClose, onPressPerson }: Props) {
   const { t } = useTranslation('chat');
-  const c = useThemeColors();
-  const scheme = useColorScheme() === 'light' ? 'light' : 'dark';
   const reduceTransparency = useReduceTransparency();
   const [panelWidth, setPanelWidth] = useState(0);
   const closeRef = useRef<View>(null);
@@ -71,8 +71,7 @@ export function PeopleGalleryPanel({ people, meId, top, bottomInset, onClose, on
   const onLayout = useCallback((event: LayoutChangeEvent) => setPanelWidth(event.nativeEvent.layout.width), []);
   const cardWidth = galleryCardWidth(panelWidth, GRID_PADDING, GRID_GAP);
   const sorted = people; // the server already puts me first and the rest by most recent
-  const panelFill = reduceTransparency ? c.bgSurface : c.galleryScrim;
-  const band = reduceTransparency ? c.bgSurface : c.tabBarGlass;
+  const colors = galleryColors(theme, reduceTransparency);
 
   return (
     <View style={[styles.layer, { top, bottom: 0 }]} testID="people-gallery" pointerEvents="box-none">
@@ -84,17 +83,17 @@ export function PeopleGalleryPanel({ people, meId, top, bottomInset, onClose, on
         {...(Platform.OS === 'web' ? ({ role: 'dialog', 'aria-modal': true, 'aria-label': t('peopleGallery.title') } as object) : null)}
         style={[
           styles.panel,
-          { marginHorizontal: GALLERY_SIDE_MARGIN, marginBottom: Math.max(12, bottomInset), backgroundColor: panelFill, borderColor: c.glassEdgeLine },
+          { marginHorizontal: GALLERY_SIDE_MARGIN, marginBottom: bottom + 8, backgroundColor: colors.panel, borderColor: colors.cardBorder },
         ]}
       >
-        {blur && !reduceTransparency ? <BlurView intensity={40} pointerEvents="none" style={StyleSheet.absoluteFill} tint={scheme} /> : null}
+        {blur && !reduceTransparency ? <BlurView intensity={40} pointerEvents="none" style={StyleSheet.absoluteFill} tint={colors.blurTint} /> : null}
 
-        <View style={[styles.header, { backgroundColor: band, borderBottomColor: c.borderSubtle }]}>
-          <Text style={[styles.title, { color: c.textPrimary }]} numberOfLines={2} accessibilityRole="header">
+        <View style={[styles.header, { backgroundColor: colors.band, borderBottomColor: colors.cardBorder }]}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2} accessibilityRole="header">
             {t('peopleGallery.title')}
           </Text>
-          <View style={[styles.count, { backgroundColor: c.tabPillActive }]}>
-            <Text style={[styles.countText, { color: c.brandText }]}>{people.length}</Text>
+          <View style={[styles.count, { backgroundColor: colors.card }]}>
+            <Text style={[styles.countText, { color: colors.accent }]}>{people.length}</Text>
           </View>
           <Pressable
             ref={closeRef}
@@ -105,7 +104,7 @@ export function PeopleGalleryPanel({ people, meId, top, bottomInset, onClose, on
             hitSlop={4}
             style={({ pressed }) => [styles.close, { opacity: pressed ? 0.6 : 1 }]}
           >
-            <IconX size={22} color={c.textPrimary} strokeWidth={2} />
+            <IconX size={22} color={colors.text} strokeWidth={2} />
           </Pressable>
         </View>
 
@@ -123,16 +122,16 @@ export function PeopleGalleryPanel({ people, meId, top, bottomInset, onClose, on
           accessibilityLabel={t('peopleGallery.listA11y')}
           renderItem={({ item }) =>
             cardWidth > 0 ? (
-              <PeopleGalleryCard person={item} isMe={!!meId && item.id === meId} width={cardWidth} solid={reduceTransparency} onPressPerson={onPressPerson} />
+              <PeopleGalleryCard person={item} isMe={!!meId && item.id === meId} width={cardWidth} colors={colors} onPressPerson={onPressPerson} />
             ) : null
           }
         />
 
-        <View style={[styles.footer, { backgroundColor: band, borderTopColor: c.borderSubtle }]}>
+        <View style={[styles.footer, { backgroundColor: colors.band, borderTopColor: colors.cardBorder }]}>
           {people.length >= GALLERY_SERVER_LIMIT ? (
-            <Text style={[styles.hint, { color: c.textSecondary }]}>{t('peopleGallery.latest')}</Text>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>{t('peopleGallery.latest')}</Text>
           ) : null}
-          <Text style={[styles.hint, { color: c.textSecondary }]}>{t('peopleGallery.hint')}</Text>
+          <Text style={[styles.hint, { color: colors.textSecondary }]}>{t('peopleGallery.hint')}</Text>
         </View>
       </View>
     </View>

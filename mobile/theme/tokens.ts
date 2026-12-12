@@ -173,11 +173,6 @@ export const glass = {
   brandFillSoft: withAlpha(palette.brandFill, 0.96),
   /** Active tab bubble. */
   tabPillActive: withAlpha(palette.brand, 0.14),
-  /** "Personas en el local" panel: 50 % over the chat (the chat stays readable under it); cards and the header / footer bands are denser so text keeps its contrast. */
-  galleryScrimLight: withAlpha(palette.bgSurfaceLight, 0.5),
-  galleryScrimDark: withAlpha(palette.bgSurface, 0.5),
-  galleryCardLight: withAlpha(palette.bgElevatedLight, 0.94),
-  galleryCardDark: withAlpha(palette.bgElevated, 0.94),
   /** Shadows (numbers, not colours): the bar's is wide and neutral; the offers button's is brand-coloured and only downwards. */
   barShadow: { opacityLight: 0.16, opacityDark: 0.55, radius: 22, offsetY: 10 },
   offersShadow: { opacityLight: 0.35, opacityDark: 0.45, radius: 14, offsetY: 6, color: palette.brandFill },

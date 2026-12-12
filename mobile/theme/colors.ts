@@ -75,8 +75,6 @@ export const darkColors = {
   glassReflect: glass.reflect,
   tabPillActive: glass.tabPillActive,
   /** People gallery panel (see glass.gallery*). The header / footer bands use tabBarGlass; with "Reduce transparency" the panel is bgSurface. */
-  galleryScrim: glass.galleryScrimDark,
-  galleryCard: glass.galleryCardDark,
 };
 
 /** All color values widen to `string` so light/dark share one shape. */
@@ -113,8 +111,6 @@ export const lightColors: ThemeColors = {
   brandFillSoft: glass.brandFillSoft,
   glassReflect: glass.reflect,
   tabPillActive: glass.tabPillActive,
-  galleryScrim: glass.galleryScrimLight,
-  galleryCard: glass.galleryCardLight,
 };
 
 /** Numeric glass metrics (shadow opacity / radius / offset) for a scheme: not colours, so not in ThemeColors. */

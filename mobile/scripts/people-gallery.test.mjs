@@ -115,7 +115,7 @@ test('blur only on iOS and web; reduce transparency gives a solid panel; Escape 
   const panel = code('components/chat/PeopleGalleryPanel.tsx');
   assert.match(panel, /const blur = Platform\.OS === 'ios' \|\| Platform\.OS === 'web';/);
   assert.match(panel, /blur && !reduceTransparency/);
-  assert.match(panel, /reduceTransparency \? c\.bgSurface : c\.galleryScrim/);
+  assert.match(panel, /galleryColors\(theme, reduceTransparency\)/);
   assert.match(panel, /event\.key === 'Escape'/);
   assert.match(panel, /accessibilityViewIsModal/);
   assert.match(panel, /hardwareBackPress/); // Android Back closes the panel first
@@ -166,4 +166,52 @@ test('i18n: every new string exists in es and en', () => {
       assert.ok(typeof es[key] === 'string' && es[key].length > 0, `es ${file} ${key}`);
     }
   }
+});
+
+// ── R-2c: chat theme, composer, privacy text ─────────────────────────────────────────────────────────────────────────────────
+test('the panel wears the chat theme: no system scheme, no theme tokens; the screen passes getChatTheme and measures the composer', () => {
+  for (const file of ['components/chat/PeopleGalleryPanel.tsx', 'components/chat/PeopleGalleryCard.tsx']) {
+    const src = code(file);
+    assert.doesNotMatch(src, /useColorScheme|useThemeColors|theme\/colors/, file);
+  }
+  assert.match(code('components/chat/PeopleGalleryPanel.tsx'), /tint=\{colors\.blurTint\}/);
+  const screen = code('screens/chat/ChatRoomScreen.tsx');
+  assert.match(screen, /theme=\{chatTheme\}\s*onClose=\{closeGallery\}/);
+  assert.match(screen, /galleryBottomOffset\(containerHeight, kavTop \+ composerTop\)/);
+  assert.match(screen, /setComposerTop\(event\.nativeEvent\.layout\.y\)/);
+  assert.match(code('components/chat/PeopleGalleryPanel.tsx'), /marginBottom: bottom \+ 8/);
+  assert.match(code('components/chat/PeopleGalleryPanel.tsx'), /bottom: 0 \}\]/); // the layer still covers the composer: a tap there closes
+});
+
+test('gallery colours come from the chat theme: translucent, opaque with Reduce transparency, tint from the chat background', () => {
+  const dark = { bg: '#0b0b10', topBg: '#14141c', border: '#2a2a35', accent: '#5C7CFA', bubbleInBg: '#1c1c26', bubbleInText: '#f2f2f7', tabInactive: 'rgba(255,255,255,0.46)' };
+  const light = { ...dark, bg: '#ffffff', topBg: '#f2f2f7', bubbleInBg: '#e8e8ee', bubbleInText: '#111111' };
+  const t = G.galleryColors(dark, false);
+  assert.equal(t.panel, 'rgba(11,11,16,0.5)');
+  assert.equal(t.band, 'rgba(20,20,28,0.85)');
+  assert.equal(t.card, 'rgba(28,28,38,0.94)');
+  assert.equal(t.text, '#f2f2f7');
+  assert.equal(t.textSecondary, 'rgba(255,255,255,0.46)');
+  assert.equal(t.blurTint, 'dark');
+  assert.equal(G.galleryColors(light, false).blurTint, 'light');
+  const solid = G.galleryColors(dark, true);
+  assert.deepEqual([solid.panel, solid.band, solid.card], ['#0b0b10', '#14141c', '#1c1c26']);
+  assert.equal(G.galleryAlpha('rgba(1,2,3,0.4)', 0.5), 'rgba(1,2,3,0.4)'); // non-hex colours of a theme pass through
+});
+
+test('the panel ends just above the composer', () => {
+  assert.equal(G.galleryBottomOffset(800, 700), 100);
+  assert.equal(G.galleryBottomOffset(800, 800), 0);
+  assert.equal(G.galleryBottomOffset(0, 700), null);
+  assert.equal(G.galleryBottomOffset(800, 0), null);
+  assert.equal(G.galleryBottomOffset(800, 900), null);
+});
+
+test('the privacy text says the truth: gallery shows only the photo; name stays in messages and profile', () => {
+  const es = JSON.parse(read('i18n/locales/es/settings.json')).privacy.venueShowNameSub;
+  const en = JSON.parse(read('i18n/locales/en/settings.json')).privacy.venueShowNameSub;
+  assert.match(es, /en la galería sale solo tu foto/);
+  assert.match(es, /mensajes y en tu perfil/);
+  assert.match(en, /gallery shows only your photo/);
+  assert.match(en, /messages and on your profile/);
 });
