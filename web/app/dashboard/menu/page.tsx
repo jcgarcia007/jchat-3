@@ -71,7 +71,7 @@ import type { Json } from "@/lib/database.types";
 import { NoBusinessCTA } from "@/components/dashboard/NoBusinessCTA";
 import { makeMenuPhotoVariants, thumbPathFor } from "@/lib/menuPhotos";
 import { saveErrorText } from "@/lib/saveError";
-import { isPermissionDenied, withoutOptionalColumns } from "@/lib/menuSave";
+import { isPermissionDenied, staffNoteRow, withStaffNotes, withoutOptionalColumns } from "@/lib/menuSave";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -3449,6 +3449,8 @@ export default function MenuPage() {
   const [bizIconEmoji, setBizIconEmoji] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const previewSectionRefs = useRef(new Map<string, HTMLElement>());
+  // False when the staff notes could not be read: saving an empty field must then not delete a note nobody saw.
+  const staffNotesLoadedRef = useRef(false);
   const previewData = useMemo(() => {
     // Palette logic — identical to MenuPageClient L1376-1379:
     // a custom COLOR_PALETTES slug overrides the template's board palette;
@@ -3557,7 +3559,7 @@ export default function MenuPage() {
       setBizSlug((res.business as unknown as { slug?: string }).slug ?? null);
       setBizName(res.business.name ?? "");
 
-      const [catsResult, itemsResult, bizExtResult, costsResult] = await Promise.all([
+      const [catsResult, itemsResult, bizExtResult, costsResult, notesResult] = await Promise.all([
         supabase
           .from("menu_categories")
           .select("*")
@@ -3576,6 +3578,11 @@ export default function MenuPage() {
         supabase
           .from("menu_item_costs")
           .select("menu_item_id, cost_cents")
+          .eq("business_id", bid),
+        // Staff notes live apart so the public menu cannot read them (migration 294).
+        supabase
+          .from("menu_item_staff_notes")
+          .select("menu_item_id, staff_details, staff_details_alt")
           .eq("business_id", bid),
       ]);
 
@@ -3598,7 +3605,10 @@ export default function MenuPage() {
 
       setCategories((catsResult.data as MenuCategory[]) ?? []);
       // Normalize options to guard against DB rows where options is {} or has null arrays
-      const rawItems = (itemsResult.data as unknown as MenuItem[]) ?? [];
+      // Non-fatal, like the costs: without them the note fields come up blank.
+      staffNotesLoadedRef.current = !notesResult.error;
+      if (notesResult.error) console.warn("[menu] could not load staff notes:", notesResult.error.message);
+      const rawItems = withStaffNotes((itemsResult.data as unknown as MenuItem[]) ?? [], notesResult.data ?? []);
       setItems(rawItems.map((item) => ({
         ...item,
         options: item.options
@@ -4081,14 +4091,17 @@ export default function MenuPage() {
 
       let costSaveFailed = false;
       let optionalColumnsSkipped = false;
+      let staffNotesError: string | null = null;
 
       try {
         // low_stock_threshold is NOT NULL with default 5 in the DB.
         // payload keeps null (for MenuItem type compat in demo path) but we
         // strip it here so the DB default is used on INSERT and the field is
         // left untouched on UPDATE.
+        // Staff notes never travel in menu_items: they go to menu_item_staff_notes (step 1c).
+        const { staff_details, staff_details_alt, ...itemPayload } = payload;
         const dbPayload = {
-          ...payload,
+          ...itemPayload,
           // NOT NULL with default 5 — omit when null so DB uses its default.
           low_stock_threshold: payload.low_stock_threshold ?? undefined,
           // ItemOptions and SlaJsonb are valid JSON; cast required because Supabase
@@ -4153,6 +4166,30 @@ export default function MenuPage() {
             saveErrorText(costErr)
           );
           costSaveFailed = true;
+        }
+
+        // 1c. Staff notes: upsert, or delete the row when both fields are empty. Non-fatal: the item is already saved.
+        try {
+          const row = staffNoteRow(resolvedItemId, businessId, staff_details ?? "", staff_details_alt ?? "");
+          if (row) {
+            // If the notes could not be read, send only what was typed so the other language is not wiped.
+            const sent = staffNotesLoadedRef.current
+              ? row
+              : { ...row, staff_details: row.staff_details ?? undefined, staff_details_alt: row.staff_details_alt ?? undefined };
+            const { error: noteErr } = await supabase
+              .from("menu_item_staff_notes")
+              .upsert({ ...sent, updated_at: new Date().toISOString() }, { onConflict: "menu_item_id" });
+            if (noteErr) throw noteErr;
+          } else if (staffNotesLoadedRef.current && activeItemEdit.itemId) {
+            const { error: noteErr } = await supabase
+              .from("menu_item_staff_notes")
+              .delete()
+              .eq("menu_item_id", resolvedItemId);
+            if (noteErr) throw noteErr;
+          }
+        } catch (noteErr: unknown) {
+          staffNotesError = saveErrorText(noteErr);
+          console.warn("[menu] could not save staff notes:", staffNotesError);
         }
 
         // 2. Delete photos removed by the user (Storage object + DB row).
@@ -4281,7 +4318,8 @@ export default function MenuPage() {
         }
 
         setSuccess(t("menuItemSavedSuccess", { name: form.name.trim() }));
-        if (optionalColumnsSkipped) setWarning(t("menuItemOptionalFieldsWarning"));
+        if (staffNotesError) setWarning(t("menuItemStaffNotesSaveWarning", { msg: staffNotesError }));
+        else if (optionalColumnsSkipped) setWarning(t("menuItemOptionalFieldsWarning"));
         else if (costSaveFailed) setWarning(t("menuItemCostSaveWarning"));
         setActiveItemEdit(null);
         await loadData();

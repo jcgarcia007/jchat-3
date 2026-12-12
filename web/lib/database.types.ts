@@ -2710,6 +2710,30 @@ export type Database = {
           },
         ]
       }
+      menu_item_staff_notes: {
+        Row: {
+          business_id: string
+          menu_item_id: string
+          staff_details: string | null
+          staff_details_alt: string | null
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          menu_item_id: string
+          staff_details?: string | null
+          staff_details_alt?: string | null
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          menu_item_id?: string
+          staff_details?: string | null
+          staff_details_alt?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       menu_item_costs: {
         Row: {
           business_id: string
