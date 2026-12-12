@@ -22,14 +22,9 @@
     "relativeYears_one": "hace {{count}} año",
     "relativeYears_other": "hace {{count}} años",
     "anonymous": "Anónimo",
-    "reportConfirmTitle": "¿Reportar esta reseña?",
-    "reportConfirmMessage": "Las reseñas reportadas se envían a moderación.",
-    "reportConfirmAction": "Reportar",
     "reportAccessibilityLabel": "Reportar reseña",
     "ownerResponseLabel": "Respuesta del negocio",
     "loadError": "No se pudieron cargar las reseñas",
-    "reportError": "No se pudo reportar la reseña",
-    "errorAlertTitle": "Error",
     "emptyMessage": "Aún no hay reseñas."
   },
   "starRating": {

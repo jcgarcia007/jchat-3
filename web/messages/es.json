@@ -4256,6 +4256,8 @@
     }
   },
   "reportsAdmin": {
+    "reviewStars": "{n} de 5 estrellas",
+    "reviewResponse": "Respuesta del local",
     "tab": {
       "all": "Todas",
       "urgent": "Urgentes",

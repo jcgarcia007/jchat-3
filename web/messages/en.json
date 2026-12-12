@@ -4256,6 +4256,8 @@
     }
   },
   "reportsAdmin": {
+    "reviewStars": "{n} of 5 stars",
+    "reviewResponse": "Venue response",
     "tab": {
       "all": "All",
       "urgent": "Urgent",

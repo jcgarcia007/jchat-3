@@ -22,14 +22,9 @@
     "relativeYears_one": "{{count}} year ago",
     "relativeYears_other": "{{count}} years ago",
     "anonymous": "Anonymous",
-    "reportConfirmTitle": "Report this review?",
-    "reportConfirmMessage": "Reported reviews are sent to moderation.",
-    "reportConfirmAction": "Report",
     "reportAccessibilityLabel": "Report review",
     "ownerResponseLabel": "Owner response",
     "loadError": "Failed to load reviews",
-    "reportError": "Could not report review",
-    "errorAlertTitle": "Error",
     "emptyMessage": "No reviews yet."
   },
   "starRating": {

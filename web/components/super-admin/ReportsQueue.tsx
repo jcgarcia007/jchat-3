@@ -41,7 +41,7 @@ type EvidenceView = { report: Report; status: "loading" | "ok" | "error" | "forb
 
 type Tab = "all" | "urgent" | "match";
 const PRIORITY_RANK: Record<string, number> = { urgent: 0, high: 1, normal: 2 };
-const HIDEABLE = ["post", "comment", "message", "dm_message"];
+const HIDEABLE = ["post", "comment", "message", "dm_message", "review"];
 const SENSITIVE_REASONS = ["child_safety", "sexual_content"];
 const RESOLUTIONS = ["no_action", "content_removed", "user_suspended", "escalated_ncmec"] as const;
 const KNOWN_REASONS = ["spam", "harassment", "hate", "threat_violence", "sexual_content", "child_safety", "impersonation", "copyright", "other"];
@@ -268,6 +268,9 @@ export default function ReportsQueue({ onPendingCount }: { onPendingCount?: (n: 
         const media = mediaItems(r.snapshot);
         const busy = busyId === r.id;
         const isExpired = expired.has(r.id);
+        // A review snapshot (migration 293) also carries the stars and the venue's answer; the body may be empty.
+        const rating = r.content_type === "review" && typeof r.snapshot?.rating === "number" ? r.snapshot.rating : null;
+        const venueResponse = r.content_type === "review" && typeof r.snapshot?.response === "string" ? r.snapshot.response : null;
         return (
           <div key={r.id} style={{ padding: "14px 16px", background: "var(--bg-surface)", borderBottom: idx === visible.length - 1 ? "none" : "1px solid var(--border-subtle)", display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
@@ -290,10 +293,16 @@ export default function ReportsQueue({ onPendingCount }: { onPendingCount?: (n: 
               </div>
             )}
 
-            {(snapshotText || media.length > 0) && (
+            {(snapshotText || media.length > 0 || rating !== null) && (
               <div style={{ border: "1px dashed var(--border-subtle)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ fontSize: 11, color: "var(--text-tertiary)", textTransform: "uppercase" }}>{t("snapshot")}</div>
+                {rating !== null && (
+                  <div role="img" aria-label={t("reviewStars", { n: rating })} style={{ fontSize: 14, color: "var(--color-warning)" }}>
+                    {"★".repeat(rating)}{"☆".repeat(Math.max(0, 5 - rating))}
+                  </div>
+                )}
                 {snapshotText && <div style={{ fontSize: 13, color: "var(--text-primary)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{snapshotText}</div>}
+                {venueResponse && <div style={{ fontSize: 12, color: "var(--text-secondary)", whiteSpace: "pre-wrap" }}>{t("reviewResponse")}: {venueResponse}</div>}
                 {media.map((m, i) => {
                   const key = `${r.id}:${m.key}:${i}`;
                   const isUrl = /^https?:/i.test(m.value);

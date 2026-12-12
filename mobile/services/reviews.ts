@@ -118,7 +118,7 @@ export async function createReview(input: CreateReviewInput): Promise<ReviewRow>
  * Includes a join on the author's profile so the UI can display name/avatar.
  *
  * Only reviews with status = 'visible' are returned to clients.
- * Reported/hidden reviews are managed by Super Admin (see dashboard page).
+ * A platform admin hides a reported review from the moderation queue (admin_hide_content).
  */
 export async function getBusinessReviews(
   businessId: string,
@@ -212,29 +212,6 @@ export async function respondToReview(
       response,
       responded_at: new Date().toISOString(),
     })
-    .eq('id', reviewId);
-
-  if (error) throw error;
-}
-
-// ── reportReview ───────────────────────────────────────────────────────────
-
-/**
- * Flag a review as reported (status → 'reported').
- *
- * Reported reviews are hidden from the public listing (getBusinessReviews
- * filters to status = 'visible') and queued for Super Admin moderation.
- *
- * TODO(Super Admin): reported reviews route to the Super Admin review queue.
- */
-export async function reportReview(reviewId: string): Promise<void> {
-  if (!isSupabaseConfigured) {
-    return Promise.reject(new AppError('NOT_CONFIGURED'));
-  }
-
-  const { error } = await supabase
-    .from('reviews')
-    .update({ status: 'reported' })
     .eq('id', reviewId);
 
   if (error) throw error;

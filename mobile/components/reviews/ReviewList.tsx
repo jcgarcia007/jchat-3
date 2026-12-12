@@ -8,7 +8,7 @@
  *   - Review body text (if present)
  *   - Relative date
  *   - Owner response (if present), visually distinguished
- *   - Report button (calls reportReview)
+ *   - Report button on other people's reviews (ReportReasonSheet → report_content); a reported review leaves your list
  *
  * Props:
  *   businessId — UUID used to fetch reviews on mount.
@@ -40,12 +40,12 @@ import { useThemeColors } from '../../theme/colors';
 import { StarRating } from './StarRating';
 import {
   getBusinessReviews,
-  reportReview,
   type ReviewWithAuthor,
 } from '../../services/reviews';
 import { toUserMessage } from '../../utils/errors';
 import { getLeadingLetters } from '../../utils/initials';
-import { confirm, showAlert } from '../../utils/dialog';
+import { useAuth } from '../../context/AuthContext';
+import { ReportReasonSheet } from '../report/ReportReasonSheet';
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
@@ -85,20 +85,14 @@ function authorLabel(review: ReviewWithAuthor, t: TFunction<'reviews'>): string 
 
 interface ReviewCardProps {
   review: ReviewWithAuthor;
-  onReport: (id: string) => void;
+  /** Absent on your own review: no report button. */
+  onReport?: (review: ReviewWithAuthor) => void;
   colors: ReturnType<typeof useThemeColors>;
 }
 
 function ReviewCard({ review, onReport, colors: c }: ReviewCardProps): React.ReactElement {
   const { t } = useTranslation('reviews');
   const styles = makeCardStyles(c);
-
-  const handleReport = useCallback(() => {
-    void confirm(t('reviewList.reportConfirmTitle'), t('reviewList.reportConfirmMessage'), { confirmText: t('reviewList.reportConfirmAction'), cancelText: t('actions.cancel', { ns: 'common' }), destructive: true }).then((accepted) => {
-      if (!accepted) return;
-      onReport(review.id);
-    });
-  }, [onReport, review.id, t]);
 
   return (
     <View style={styles.card}>
@@ -117,15 +111,17 @@ function ReviewCard({ review, onReport, colors: c }: ReviewCardProps): React.Rea
 
         <StarRating value={review.rating} size={14} readonly />
 
-        <Pressable
-          onPress={handleReport}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t('reviewList.reportAccessibilityLabel')}
-          style={styles.reportButton}
-        >
-          <IconFlag size={14} color={c.textTertiary} />
-        </Pressable>
+        {onReport ? (
+          <Pressable
+            onPress={() => onReport(review)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('reviewList.reportAccessibilityLabel')}
+            style={styles.reportButton}
+          >
+            <IconFlag size={14} color={c.textTertiary} />
+          </Pressable>
+        ) : null}
       </View>
 
       {/* Body */}
@@ -182,22 +178,21 @@ export function ReviewList({ businessId }: ReviewListProps): React.ReactElement 
     void load();
   }, [load]);
 
-  const handleReport = useCallback(async (reviewId: string) => {
-    try {
-      await reportReview(reviewId);
-      // Optimistically remove the reported review from local state.
-      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
-    } catch (err: unknown) {
-      const msg = toUserMessage(err, 'reviews:reviewList.reportError');
-      showAlert(t('reviewList.errorAlertTitle'), msg);
-    }
-  }, [t]);
+  const { user } = useAuth();
+  // The review being reported: it stays set while the sheet is open, even after the review leaves the list.
+  const [reporting, setReporting] = useState<ReviewWithAuthor | null>(null);
+
+  const handleReported = useCallback(() => {
+    const id = reporting?.id;
+    // Only from this person's list: a report never hides the review for others (a platform admin does that).
+    setReviews((prev) => prev.filter((r) => r.id !== id));
+  }, [reporting]);
 
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<ReviewWithAuthor>) => (
-      <ReviewCard review={item} onReport={handleReport} colors={c} />
+      <ReviewCard review={item} onReport={item.user_id === user?.id ? undefined : setReporting} colors={c} />
     ),
-    [handleReport, c],
+    [user?.id, c],
   );
 
   const keyExtractor = useCallback((item: ReviewWithAuthor) => item.id, []);
@@ -224,19 +219,29 @@ export function ReviewList({ businessId }: ReviewListProps): React.ReactElement 
   }
 
   return (
-    <FlatList
-      data={reviews}
-      renderItem={renderItem}
-      keyExtractor={keyExtractor}
-      contentContainerStyle={styles.list}
-      onRefresh={() => void load(true)}
-      refreshing={refreshing}
-      ListEmptyComponent={
-        <View style={styles.center}>
-          <Text style={styles.emptyText}>{t('reviewList.emptyMessage')}</Text>
-        </View>
-      }
-    />
+    <>
+      <FlatList
+        data={reviews}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        contentContainerStyle={styles.list}
+        onRefresh={() => void load(true)}
+        refreshing={refreshing}
+        ListEmptyComponent={
+          <View style={styles.center}>
+            <Text style={styles.emptyText}>{t('reviewList.emptyMessage')}</Text>
+          </View>
+        }
+      />
+      <ReportReasonSheet
+        visible={reporting !== null}
+        targetName={reporting ? authorLabel(reporting, t) : ''}
+        contentType="review"
+        contentId={reporting?.id ?? ''}
+        onClose={() => setReporting(null)}
+        onReported={handleReported}
+      />
+    </>
   );
 }
 

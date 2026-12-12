@@ -42,14 +42,16 @@ interface ReportReasonSheetProps {
   /** Who/what is being reported, for the title ("Report {{name}}"). */
   targetName: string;
   contentType: ReportContentType;
-  /** The user id when contentType is 'user'; otherwise the id of the post / comment / message. */
+  /** The user id when contentType is 'user'; otherwise the id of the post / comment / message / review. */
   contentId: string;
   onClose: () => void;
+  /** Called once the server has accepted the report (the sheet stays open with the thank-you message). */
+  onReported?: () => void;
 }
 
 type Phase = 'form' | 'sending' | 'sent';
 
-export function ReportReasonSheet({ visible, targetName, contentType, contentId, onClose }: ReportReasonSheetProps) {
+export function ReportReasonSheet({ visible, targetName, contentType, contentId, onClose, onReported }: ReportReasonSheetProps) {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
@@ -82,12 +84,13 @@ export function ReportReasonSheet({ visible, targetName, contentType, contentId,
     try {
       await reportContent(contentType, contentId, reason, details);
       setPhase('sent');
+      onReported?.();
     } catch (err) {
       const key = err instanceof ReportError ? err.key : reportErrorKey(err);
       setError(t(`report.errors.${key}`));
       setPhase('form');
     }
-  }, [reason, phase, needsDetails, details, contentType, contentId, t]);
+  }, [reason, phase, needsDetails, details, contentType, contentId, onReported, t]);
 
   return (
     <AppModal animationType="slide" onRequestClose={onClose} statusBarTranslucent transparent visible={visible}>
