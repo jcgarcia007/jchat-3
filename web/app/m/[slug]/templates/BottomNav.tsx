@@ -7,6 +7,7 @@ import type { MenuTemplateProps } from "./types";
 import type { CardEffect } from "./shared/effects";
 import { CategorySection } from "./shared/CategorySection";
 import { EmptyMenu } from "./shared/EmptyMenu";
+import { centerChip } from "./shared/centerChip";
 
 const BOTTOM_NAV_H = 64; // px — height of the fixed bottom bar
 
@@ -42,10 +43,7 @@ export default function BottomNav({
   // Keep the active tab chip scrolled into view when scroll-spy fires.
   useEffect(() => {
     if (!activeCategory) return;
-    const el = tabBarRef.current?.querySelector<HTMLButtonElement>(
-      `[data-cat="${activeCategory}"]`
-    );
-    el?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    centerChip(tabBarRef.current, activeCategory);
   }, [activeCategory]);
 
   const activeCatId = activeCategory || categories[0]?.id || "";

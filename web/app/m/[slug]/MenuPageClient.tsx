@@ -2058,11 +2058,11 @@ export default function MenuPageClient({
   return (
     // Responsive shell: on desktop the menu is a centered ~480px "app column"
     // with the palette bg extending to the sides; on mobile it's full width.
-    // The inner shell has a `transform`, which makes every position:fixed float
-    // inside the templates (carts, FABs, drawers, sheet backdrops) anchor to the
-    // column instead of the window — and since the shell is its own 100dvh
-    // scroll container, those floats stay pinned to the column's bottom while the
-    // content scrolls. No per-template positioning changes needed.
+    // <main> has a `transform`, which makes every position:fixed float inside the
+    // templates (carts, FABs, drawers, sheet backdrops) anchor to the column
+    // instead of the window. It must NOT be the element that scrolls: fixed
+    // children of a transformed scroll container travel with the content. The
+    // scrolling happens in the div inside it, so the floats stay pinned.
     <div
       style={{
         background: palette.bg,
@@ -2077,13 +2077,21 @@ export default function MenuPageClient({
           width: "100%",
           maxWidth: 480,
           height: "var(--menu-vh, 100dvh)",
+          overflow: "hidden",
+          position: "relative",
+          transform: "translateZ(0)",
+          background: palette.bg,
+          color: "var(--text-primary)",
+        }}
+      >
+      <div
+        data-menu-scroller
+        style={{
+          height: "100%",
           overflowY: "auto",
           overflowX: "hidden",
           position: "relative",
-          transform: "translateZ(0)",
           WebkitOverflowScrolling: "touch",
-          background: palette.bg,
-          color: "var(--text-primary)",
           paddingBottom: 16,
         }}
       >
@@ -2633,6 +2641,7 @@ export default function MenuPageClient({
         />
       )}
 
+      </div>
       </main>
     </div>
   );

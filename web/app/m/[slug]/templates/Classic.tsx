@@ -8,6 +8,7 @@ import type { CardEffect } from "./shared/effects";
 import { CategorySection } from "./shared/CategorySection";
 import { EmptyMenu } from "./shared/EmptyMenu";
 import MenuImg from "./shared/MenuImg";
+import { centerChip } from "./shared/centerChip";
 
 // CategoryNav — sticky top chips. Classic-template specific (moved verbatim).
 function CategoryNav({
@@ -22,10 +23,7 @@ function CategoryNav({
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = scrollRef.current?.querySelector<HTMLButtonElement>(
-      `[data-cat="${activeId}"]`
-    );
-    el?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    centerChip(scrollRef.current, activeId);
   }, [activeId]);
 
   return (
