@@ -42,6 +42,10 @@ do $$ begin
   insert into public.stories (id, user_id, media_url) values (pg_temp.rid(16), pg_temp.uid(3), 'x/s.jpg');
 end $$;
 select pg_temp.present(pg_temp.uid(2), 30);
+-- si la base local ya tiene la 293, se deshace dentro de esta transacción: la prueba parte siempre del estado anterior
+SQL
+cat "$R"
+cat <<'SQL'
 -- definiciones y grants antes de la 293 (sin comentarios ni espacios, para comparar tras el rollback)
 create temp table t_before on commit drop as
   select proname, md5(regexp_replace(regexp_replace(pg_get_functiondef(oid), '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g')) as body, proacl::text as acl
@@ -112,12 +116,12 @@ select pg_temp.as_service();
 select pg_temp.as_user(pg_temp.uid(5));
 select pg_temp.t_ok(public.admin_report_content_exists('review', pg_temp.rid(3)), 'b16 · exists reconoce la reseña');
 select pg_temp.t_ok(not public.admin_report_content_exists('review', pg_temp.rid(99)), 'b17 · exists dice false si ya no está');
-select public.admin_hide_content('review', pg_temp.rid(3), (select id from public.reports where content_type = 'review' limit 1));
-select public.admin_resolve_report((select id from public.reports where content_type = 'review' limit 1), 'content_removed');
+select public.admin_hide_content('review', pg_temp.rid(3), (select id from public.reports where content_type = 'review' and content_id = pg_temp.rid(3) limit 1));
+select public.admin_resolve_report((select id from public.reports where content_type = 'review' and content_id = pg_temp.rid(3) limit 1), 'content_removed');
 select pg_temp.as_service();
 select pg_temp.t_ok((select status = 'hidden' from public.reviews where id = pg_temp.rid(3)), 'b18 · admin oculta: status = hidden');
-select pg_temp.t_ok((select status = 'resolved' and resolution = 'content_removed' from public.reports where content_type = 'review' limit 1), 'b19 · el reporte queda resuelto');
-select pg_temp.t_ok((select count(*) = 1 from public.security_logs where action = 'content_hidden' and target_type = 'review'), 'b20 · queda en security_logs');
+select pg_temp.t_ok((select status = 'resolved' and resolution = 'content_removed' from public.reports where content_type = 'review' and content_id = pg_temp.rid(3) limit 1), 'b19 · el reporte queda resuelto');
+select pg_temp.t_ok((select count(*) = 1 from public.security_logs where action = 'content_hidden' and target_type = 'review' and target_id = pg_temp.rid(3)), 'b20 · queda en security_logs');
 select pg_temp.as_user(pg_temp.uid(5));
 select public.admin_hide_content('review', pg_temp.rid(3), null, true);
 select pg_temp.as_service();
