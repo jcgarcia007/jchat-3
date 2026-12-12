@@ -457,11 +457,24 @@ export default function ChatRoomScreen() {
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [topBarBottom, setTopBarBottom] = useState(0);
   const [containerHeight, setContainerHeight] = useState(0);
-  const [kavTop, setKavTop] = useState(0); // y of the messages + composer block inside the chat container
-  const [composerTop, setComposerTop] = useState(0); // y of the message bar inside the chat container
+  const [composerTop, setComposerTop] = useState(0);
+  const containerRef = useRef<View>(null);
+  const composerRef = useRef<View>(null);
+  // Position of the message bar inside the chat container, measured on screen (onLayout is not refired on web when only the y changes).
+  const measureComposer = useCallback(() => {
+    const root = containerRef.current;
+    const bar = composerRef.current;
+    if (!root || !bar || typeof root.measureInWindow !== 'function') return;
+    root.measureInWindow((_rx, ry, _rw, rh) => {
+      bar.measureInWindow((_bx, by) => { setContainerHeight(rh); setComposerTop(by - ry); });
+    });
+  }, []); // y of the message bar inside the chat container
   const galleryKeyboardOpen = useKeyboardOpen();
-  const galleryComposerHeight = galleryBottomOffset(containerHeight, kavTop + composerTop);
-  const toggleGallery = useCallback(() => setGalleryOpen((open) => nextGalleryOpen(open, 'toggle', galleryKeyboardOpen)), [galleryKeyboardOpen]);
+  const galleryComposerHeight = galleryBottomOffset(containerHeight, composerTop);
+  const toggleGallery = useCallback(() => {
+    measureComposer();
+    setGalleryOpen((open) => nextGalleryOpen(open, 'toggle', galleryKeyboardOpen));
+  }, [galleryKeyboardOpen, measureComposer]);
   const closeGallery = useCallback(() => setGalleryOpen((open) => nextGalleryOpen(open, 'close')), []);
   // Changing room or opening the keyboard closes it (the row of photos steps aside with the keyboard too).
   useEffect(() => { setGalleryOpen((open) => nextGalleryOpen(open, 'room-changed')); }, [activeRoomId]);
@@ -1953,7 +1966,7 @@ export default function ChatRoomScreen() {
       userId={user?.id ?? null}
       enabled={todActive && !isOwner}
     >
-    <View style={[chatStyles.container, { backgroundColor: chatTheme.bg }]} onLayout={(event) => setContainerHeight(event.nativeEvent.layout.height)}>
+    <View ref={containerRef} collapsable={false} style={[chatStyles.container, { backgroundColor: chatTheme.bg }]} onLayout={measureComposer}>
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <ChatTopBar
         business={topBarBusiness}
@@ -2043,7 +2056,6 @@ export default function ChatRoomScreen() {
         behavior="padding"
         keyboardVerticalOffset={0}
         // While the gallery is open screen readers stay on it (it is modal): the chat underneath is hidden from them.
-        onLayout={(event) => setKavTop(event.nativeEvent.layout.y)}
         importantForAccessibility={galleryOpen ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={galleryOpen}
         {...(Platform.OS === 'web' ? ({ 'aria-hidden': galleryOpen || undefined } as object) : null)}
@@ -2090,7 +2102,7 @@ export default function ChatRoomScreen() {
         <OpenInAppBanner />
 
         {/* ── Chat input ───────────────────────────────────────────────── */}
-        <View onLayout={(event) => setComposerTop(event.nativeEvent.layout.y)}>
+        <View ref={composerRef} collapsable={false} onLayout={measureComposer}>
         <ChatInput
           theme={chatTheme}
           onSendText={handleSendText}

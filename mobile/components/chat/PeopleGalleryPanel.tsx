@@ -4,7 +4,7 @@
  *
  * Closes with the X, the row's grid button, a tap outside the panel, Escape (web) — and the screen closes it when the room changes
  * or the keyboard opens (utils/peopleGallery.ts nextGalleryOpen). Translucent over the chat (token) with a blur on iOS and web only;
- * Android has no blur here (plain translucency), and iOS "Reduce transparency" gives a solid panel.
+ * Android has no blur here (so it is opaque, in the chat theme), and iOS "Reduce transparency" gives a solid panel.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -71,7 +71,8 @@ export function PeopleGalleryPanel({ people, meId, top, bottom, theme, onClose, 
   const onLayout = useCallback((event: LayoutChangeEvent) => setPanelWidth(event.nativeEvent.layout.width), []);
   const cardWidth = galleryCardWidth(panelWidth, GRID_PADDING, GRID_GAP);
   const sorted = people; // the server already puts me first and the rest by most recent
-  const colors = galleryColors(theme, reduceTransparency);
+  // No blur (Android): translucency alone lets the chat text show through the gaps, so the panel is opaque there, same as Reduce transparency.
+  const colors = galleryColors(theme, reduceTransparency || !blur);
 
   return (
     <View style={[styles.layer, { top, bottom: 0 }]} testID="people-gallery" pointerEvents="box-none">

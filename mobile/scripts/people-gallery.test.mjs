@@ -115,7 +115,7 @@ test('blur only on iOS and web; reduce transparency gives a solid panel; Escape 
   const panel = code('components/chat/PeopleGalleryPanel.tsx');
   assert.match(panel, /const blur = Platform\.OS === 'ios' \|\| Platform\.OS === 'web';/);
   assert.match(panel, /blur && !reduceTransparency/);
-  assert.match(panel, /galleryColors\(theme, reduceTransparency\)/);
+  assert.match(panel, /galleryColors\(theme, reduceTransparency \|\| !blur\)/);
   assert.match(panel, /event\.key === 'Escape'/);
   assert.match(panel, /accessibilityViewIsModal/);
   assert.match(panel, /hardwareBackPress/); // Android Back closes the panel first
@@ -177,8 +177,8 @@ test('the panel wears the chat theme: no system scheme, no theme tokens; the scr
   assert.match(code('components/chat/PeopleGalleryPanel.tsx'), /tint=\{colors\.blurTint\}/);
   const screen = code('screens/chat/ChatRoomScreen.tsx');
   assert.match(screen, /theme=\{chatTheme\}\s*onClose=\{closeGallery\}/);
-  assert.match(screen, /galleryBottomOffset\(containerHeight, kavTop \+ composerTop\)/);
-  assert.match(screen, /setComposerTop\(event\.nativeEvent\.layout\.y\)/);
+  assert.match(screen, /galleryBottomOffset\(containerHeight, composerTop\)/);
+  assert.match(screen, /setComposerTop\(by - ry\)/); // measured on screen: onLayout is not refired on web when only y changes
   assert.match(code('components/chat/PeopleGalleryPanel.tsx'), /marginBottom: bottom \+ 8/);
   assert.match(code('components/chat/PeopleGalleryPanel.tsx'), /bottom: 0 \}\]/); // the layer still covers the composer: a tap there closes
 });
