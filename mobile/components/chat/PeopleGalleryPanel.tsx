@@ -8,7 +8,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, FlatList, Platform, Pressable, StyleSheet, Text, View, findNodeHandle, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, BackHandler, FlatList, Platform, Pressable, StyleSheet, Text, View, findNodeHandle, type LayoutChangeEvent } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { IconX } from '@tabler/icons-react-native';
 import { useTranslation } from 'react-i18next';
@@ -59,6 +59,13 @@ export function PeopleGalleryPanel({ people, meId, top, bottomInset, onClose, on
       return () => clearTimeout(timer);
     }
     return undefined;
+  }, [onClose]);
+
+  // Android hardware / gesture Back closes the panel first instead of leaving the chat.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onClose(); return true; });
+    return () => sub.remove();
   }, [onClose]);
 
   const onLayout = useCallback((event: LayoutChangeEvent) => setPanelWidth(event.nativeEvent.layout.width), []);

@@ -118,6 +118,7 @@ test('blur only on iOS and web; reduce transparency gives a solid panel; Escape 
   assert.match(panel, /reduceTransparency \? c\.bgSurface : c\.galleryScrim/);
   assert.match(panel, /event\.key === 'Escape'/);
   assert.match(panel, /accessibilityViewIsModal/);
+  assert.match(panel, /hardwareBackPress/); // Android Back closes the panel first
 });
 
 test('the screen closes the panel on room change and keyboard, hides the chat from screen readers while open, and reuses handleUserPress', () => {
