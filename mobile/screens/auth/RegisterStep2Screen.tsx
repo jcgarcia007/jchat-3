@@ -41,6 +41,7 @@ import { confirmAge } from '../../services/age';
 import { hasActiveAgeRejection, recordAgeRejection } from '../../services/ageRejection';
 import { deleteMyAccount } from '../../services/account';
 import { useCaptcha, captchaErrorI18nKeys } from '../../services/captcha';
+import { isCaptchaRejection, reportCaptchaRejection } from '../../services/captchaReport';
 import { isSignupBlocked } from '../../utils/signupError';
 import type { AuthStackParamList } from '../../navigation/AppNavigator';
 import i18n, { changeAppLanguage, type SupportedLanguage } from '../../i18n';
@@ -366,6 +367,13 @@ export default function RegisterStep2Screen({ route, navigation }: Props) {
         if (code === 'weak_password' || /weak|leaked|pwned/i.test(signUpError.message ?? '')) {
           setSubmitting(false);
           navigation.navigate('RegisterStep1', { passwordError: 'leaked' });
+          return;
+        }
+        // OTA-1: captcha rejected by the server: leave a trace and say it clearly (not the raw server text).
+        if (isCaptchaRejection(signUpError)) {
+          reportCaptchaRejection('register', signUpError, captchaToken !== null);
+          showAlert(t('captcha.errorTitle'), t('captcha.errorMessage'));
+          setSubmitting(false);
           return;
         }
         // A blocked e-mail (D6): generic text, without saying why (the block is not revealed).

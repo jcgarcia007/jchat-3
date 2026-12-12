@@ -19,6 +19,7 @@ import { useLoginFonts } from '../../theme/loginFonts';
 import { supabase, isSupabaseConfigured } from '../../services/supabase';
 import { toUserMessage } from '../../utils/errors';
 import { useCaptcha, captchaErrorI18nKeys } from '../../services/captcha';
+import { isCaptchaRejection, reportCaptchaRejection } from '../../services/captchaReport';
 import type { AuthStackParamList } from '../../navigation/AppNavigator';
 import { TicketPlaceholder, TicketShell } from '../../components/auth/TicketShell';
 import { TicketHeader } from '../../components/auth/TicketHeader';
@@ -107,6 +108,12 @@ export default function LoginEmailScreen() {
     if (error) {
       // AuthContext session listener handles successful sign-in automatically.
       // Tras cualquier intento el token queda quemado: el próximo pide uno nuevo.
+      if (isCaptchaRejection(error)) {
+        // OTA-1: the server wanted a token. Leave a trace (where the sitekey came from, token sent or not) and say it clearly.
+        reportCaptchaRejection('login', error, captchaToken !== null);
+        showAlert(t('captcha.errorTitle'), t('captcha.errorMessage'));
+        return;
+      }
       showAlert(
         t('login.alerts.signInFailedTitle'),
         toUserMessage(error, 'auth:login.alerts.signInErrorMessage'),

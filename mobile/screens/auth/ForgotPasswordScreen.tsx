@@ -28,6 +28,7 @@ import { controlMinHeight, fieldLabelGap, sectionGap, space } from '../../theme/
 import { typeCap, typeStyle } from '../../theme/typography';
 import { supabase, isSupabaseConfigured } from '../../services/supabase';
 import { useCaptcha, captchaErrorI18nKeys } from '../../services/captcha';
+import { reportCaptchaRejection } from '../../services/captchaReport';
 import { useAuth } from '../../context/AuthContext';
 import { showAlert } from '../../utils/dialog';
 
@@ -95,6 +96,7 @@ export default function ForgotPasswordScreen() {
       return false;
     }
     if (isCaptchaError(error)) {
+      reportCaptchaRejection('forgot-password', error, captchaToken !== null);
       showAlert(t('captcha.errorTitle'), t('captcha.errorMessage'));
       return false;
     }

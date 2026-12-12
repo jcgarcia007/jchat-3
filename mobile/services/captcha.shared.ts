@@ -7,14 +7,20 @@
 import type React from 'react';
 import Constants from 'expo-constants';
 
-const PLACEHOLDER_SITEKEY = 'PENDIENTE_SITEKEY';
+import { resolveSiteKey } from '../utils/captchaSiteKey';
 
-export const SITE_KEY: string =
-  (Constants.expoConfig?.extra?.hcaptchaSiteKey as string | undefined)?.trim() ?? '';
+// OTA-1: la sitekey (pública) no depende de un solo camino. Orden en utils/captchaSiteKey.ts: process.env (Metro lo incrusta; ha de escribirse
+// con esta forma literal) → extra.hcaptchaSiteKey del manifiesto → constante de producción. Apagado solo en desarrollo o con el placeholder explícito.
+export const RESOLVED_SITE_KEY = resolveSiteKey({
+  env: process.env.EXPO_PUBLIC_HCAPTCHA_SITEKEY,
+  extra: Constants.expoConfig?.extra?.hcaptchaSiteKey,
+  isDev: __DEV__,
+});
 
-/** True cuando hay una sitekey real configurada (no vacía, no placeholder). */
-export const isCaptchaEnabled: boolean =
-  SITE_KEY.length > 0 && SITE_KEY !== PLACEHOLDER_SITEKEY;
+export const SITE_KEY: string = RESOLVED_SITE_KEY.siteKey;
+
+/** True cuando hay una sitekey real: en producción siempre (cae a la constante si el manifiesto no la trae). */
+export const isCaptchaEnabled: boolean = RESOLVED_SITE_KEY.enabled;
 
 export type CaptchaErrorCode = 'busy' | 'network' | 'timeout' | 'unavailable' | 'expired';
 

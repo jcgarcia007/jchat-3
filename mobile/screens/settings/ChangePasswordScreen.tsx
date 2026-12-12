@@ -29,6 +29,7 @@ import { controlMinHeight, sectionGap, space } from '../../theme/spacing';
 import { supabase, isSupabaseConfigured } from '../../services/supabase';
 import { toUserMessage } from '../../utils/errors';
 import { useCaptcha, captchaErrorI18nKeys } from '../../services/captcha';
+import { isCaptchaRejection, reportCaptchaRejection } from '../../services/captchaReport';
 import { showAlert } from '../../utils/dialog';
 
 export default function ChangePasswordScreen() {
@@ -100,6 +101,11 @@ export default function ChangePasswordScreen() {
     });
     if (reauthError) {
       setLoading(false);
+      if (isCaptchaRejection(reauthError)) {
+        reportCaptchaRejection('change-password', reauthError, captchaToken !== null);
+        showAlert(tAuth('captcha.errorTitle'), tAuth('captcha.errorMessage'));
+        return;
+      }
       showAlert(t('changePassword.errorTitle'), t('changePassword.errorCurrentWrong'));
       return;
     }

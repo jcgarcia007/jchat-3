@@ -67,9 +67,12 @@ export const RUNTIMES = {
   //   Android  build 14  EAS 9bb7de8b-4481-4a93-8d1c-cc2ff0950822  runtime 947e79e20b254105e59917914c2bb77e3c3dd1f6
   // Fingerprints must be computed WITH the ignored files of mobile/ copied in (.env, google-services.json, GoogleService-Info.plist), as for build 13.
   build15: { ios: 'f818b6a3837abf521f9f1be3497fc92ca5ed46a6', android: '947e79e20b254105e59917914c2bb77e3c3dd1f6' },
+  // Build 20 (iOS 1adf1abf, 2026-12-04) / Android build 19 (cd288351): the runtime reported by EAS (eas build:list) for the builds 17-20 of both platforms. This is the
+  // build that is installed now and the one OTAs target (OTA-1, 2026-12-11).
+  build20: { ios: '1c378cfc4c0d46ab7f5d3f6a2dc56854851378bc', android: 'f7d5008dfd39a653dcac1b7609b9ab23e3d1bfd4' },
 };
-// The build that OTAs may target. Build 15 changes the native graph (runtime), so it cannot receive OTAs from builds 13 / 14 nor give them any.
-export const ACTIVE_RUNTIME = 'build15';
+// The build that OTAs may target. (Was build15; build 20 is the installed one now.) Build 15 changed the native graph (runtime), so it cannot receive OTAs from builds 13 / 14 nor give them any.
+export const ACTIVE_RUNTIME = 'build20';
 
 /** { ok, lines } comparing the current fingerprints with the runtime an OTA is allowed to target. */
 export function compareRuntime(current, expected = RUNTIMES[ACTIVE_RUNTIME]) {
@@ -86,6 +89,34 @@ export function compareRuntime(current, expected = RUNTIMES[ACTIVE_RUNTIME]) {
     lines.push(`${same ? '✔' : '✖'} ${platform}: ${current[platform]}${same ? '' : ` (expected ${expected[platform]})`}`);
   }
   return { ok, lines };
+}
+
+const PLACEHOLDER_SITEKEY = 'PENDIENTE_SITEKEY';
+
+/** OTA-1: the app config that `eas update` / `eas build` will use must carry the hCaptcha sitekey (extra.hcaptchaSiteKey). `config` = the JSON of `expo config --type public`. */
+export function checkSiteKey(config) {
+  const key = typeof config?.extra?.hcaptchaSiteKey === 'string' ? config.extra.hcaptchaSiteKey.trim() : '';
+  if (!key) return { ok: false, line: '✖ captcha: la configuración resuelta NO lleva extra.hcaptchaSiteKey (vacía). Una OTA publicada así sale sin sitekey.' };
+  if (key === PLACEHOLDER_SITEKEY) return { ok: false, line: `✖ captcha: extra.hcaptchaSiteKey es el placeholder ${PLACEHOLDER_SITEKEY}.` };
+  return { ok: true, line: `✔ captcha: extra.hcaptchaSiteKey presente (${key})` };
+}
+
+/** The sitekey is public: read it (and only it) from the EAS `production` environment, read-only (`eas env:get`). Returns '' if EAS cannot be read. */
+function sitekeyFromEas(root) {
+  try {
+    const out = execFileSync('eas', ['env:get', 'production', '--variable-name', 'EXPO_PUBLIC_HCAPTCHA_SITEKEY', '--non-interactive'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return /EXPO_PUBLIC_HCAPTCHA_SITEKEY=(\S+)/.exec(out)?.[1] ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** Resolve the public config the way `eas update --environment production` does: no .env files (EXPO_NO_DOTENV=1) and the variables of the EAS production environment. */
+function currentConfig(root) {
+  const env = { ...process.env, EXPO_NO_DOTENV: '1' };
+  const easKey = sitekeyFromEas(root);
+  if (easKey && !env.EXPO_PUBLIC_HCAPTCHA_SITEKEY) env.EXPO_PUBLIC_HCAPTCHA_SITEKEY = easKey;
+  return JSON.parse(execFileSync('npx', ['expo', 'config', '--type', 'public', '--json'], { cwd: root, encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'ignore'] }));
 }
 
 function currentRuntimes(root) {
@@ -130,6 +161,12 @@ function main() {
   console.log('✔ all native packages are identical to the registry: safe to run eas build');
   // --ota: before `eas update`. The runtime of this code must be the one of the build that is installed (ACTIVE_RUNTIME); if it changed, something
   // native entered and an OTA must NOT be published. Without --ota (before `eas build`) the runtime is only printed.
+  const captcha = checkSiteKey(currentConfig(root));
+  console.log(captcha.line);
+  if (!captcha.ok) {
+    console.log('\n✖ Sin sitekey no se publica ni se compila. Qué hacer: (1) comprueba que la variable EXPO_PUBLIC_HCAPTCHA_SITEKEY existe en EAS (eas env:list --environment production); (2) publica SIEMPRE con --environment production en el comando (la opción que eliges en el menú «Select environment» NO se aplica a la configuración del manifiesto); (3) tras publicar, ejecuta node scripts/verify-ota-manifest.mjs.');
+    process.exit(1);
+  }
   const current = currentRuntimes(root);
   const { ok, lines } = compareRuntime(current);
   console.log(`runtime (active: ${ACTIVE_RUNTIME}):`);
