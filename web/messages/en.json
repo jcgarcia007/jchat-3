@@ -1747,6 +1747,7 @@
     "menuItemBasePriceLabel": "Base price (USD) *",
     "menuItemCostLabel": "Unit cost (USD)",
     "menuItemCostHint": "Private — never shown on your public menu",
+    "menuItemOptionalFieldsWarning": "The product was saved, but the second-language name/description and the waiter notes could not be saved. Try again or contact support.",
     "menuItemCostSaveWarning": "The product was saved, but its unit cost could not be updated. Try editing the cost again.",
     "menuItemCostPctLabel": "Cost",
     "menuItemMarginLabel": "Margin",

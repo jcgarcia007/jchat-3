@@ -70,6 +70,8 @@ import { isBusinessProFor } from "@/lib/roles";
 import type { Json } from "@/lib/database.types";
 import { NoBusinessCTA } from "@/components/dashboard/NoBusinessCTA";
 import { makeMenuPhotoVariants, thumbPathFor } from "@/lib/menuPhotos";
+import { saveErrorText } from "@/lib/saveError";
+import { isPermissionDenied, withoutOptionalColumns } from "@/lib/menuSave";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -3604,7 +3606,7 @@ export default function MenuPage() {
           : null,
       })));
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = saveErrorText(e);
       setError(t("menuLoadError", { msg }));
     } finally {
       setLoading(false);
@@ -3638,12 +3640,15 @@ export default function MenuPage() {
       if (!isSupabaseConfigured) return;
 
       try {
-        await Promise.all([
+        // supabase-js does not throw: a refused update comes back as { error }. Check both so a failed reorder reverts and says why.
+        const results = await Promise.all([
           supabase.from("menu_categories").update({ sort: newA.sort }).eq("id", newA.id),
           supabase.from("menu_categories").update({ sort: newB.sort }).eq("id", newB.id),
         ]);
+        const failed = results.find((r) => r.error);
+        if (failed?.error) throw failed.error;
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = saveErrorText(e);
         setError(t("menuReorderError", { msg }));
         void loadData(); // revert
       }
@@ -3736,7 +3741,7 @@ export default function MenuPage() {
         setCatFormInitial(EMPTY_CATEGORY_FORM);
         await loadData();
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = saveErrorText(e);
         setError(t("menuCategorySaveError", { msg }));
       } finally {
         setSavingCat(false);
@@ -3769,7 +3774,7 @@ export default function MenuPage() {
           prev.map((c) => (c.id === cat.id ? { ...c, is_published: next } : c))
         );
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = saveErrorText(e);
         setError(t("menuToggleError", { msg }));
       } finally {
         setTogglingCatId(null);
@@ -3940,7 +3945,7 @@ export default function MenuPage() {
         await loadData();
         setSuccess(t("menuCategoryDeletedSuccess", { name: cat.name }));
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = saveErrorText(e);
         setError(t("menuDeleteError", { msg }));
       }
     },
@@ -4075,6 +4080,7 @@ export default function MenuPage() {
       }
 
       let costSaveFailed = false;
+      let optionalColumnsSkipped = false;
 
       try {
         // low_stock_threshold is NOT NULL with default 5 in the DB.
@@ -4099,7 +4105,18 @@ export default function MenuPage() {
             .from("menu_items")
             .update(dbPayload)
             .eq("id", resolvedItemId);
-          if (err) throw err;
+          if (err && isPermissionDenied(err)) {
+            // The server refused a column of the optional set (bilingual name/description, waiter notes). Postgres rejects the whole
+            // statement, so retry without them: the product itself must still save. Anything else still throws.
+            const { error: retryErr } = await supabase
+              .from("menu_items")
+              .update(withoutOptionalColumns(dbPayload))
+              .eq("id", resolvedItemId);
+            if (retryErr) throw retryErr;
+            optionalColumnsSkipped = true;
+          } else if (err) {
+            throw err;
+          }
         } else {
           const sort = items.filter(
             (i) => i.category_id === activeItemEdit.categoryId
@@ -4133,7 +4150,7 @@ export default function MenuPage() {
           // whole save back into the outer catch.
           console.warn(
             "[menu] could not save item cost:",
-            costErr instanceof Error ? costErr.message : String(costErr)
+            saveErrorText(costErr)
           );
           costSaveFailed = true;
         }
@@ -4264,11 +4281,12 @@ export default function MenuPage() {
         }
 
         setSuccess(t("menuItemSavedSuccess", { name: form.name.trim() }));
-        if (costSaveFailed) setWarning(t("menuItemCostSaveWarning"));
+        if (optionalColumnsSkipped) setWarning(t("menuItemOptionalFieldsWarning"));
+        else if (costSaveFailed) setWarning(t("menuItemCostSaveWarning"));
         setActiveItemEdit(null);
         await loadData();
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = saveErrorText(e);
         setError(t("menuItemSaveError", { msg }));
       } finally {
         setSavingItem(false);
@@ -4301,7 +4319,7 @@ export default function MenuPage() {
           prev.map((it) => (it.id === item.id ? { ...it, is_published: next } : it))
         );
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = saveErrorText(e);
         setError(t("menuToggleError", { msg }));
       } finally {
         setTogglingItemId(null);
@@ -4331,7 +4349,7 @@ export default function MenuPage() {
         setItems((prev) => prev.filter((it) => it.id !== item.id));
         setSuccess(t("menuItemDeletedSuccess", { name: item.name }));
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = saveErrorText(e);
         setError(t("menuDeleteError", { msg }));
       } finally {
         setDeletingItemId(null);

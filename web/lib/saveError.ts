@@ -37,3 +37,21 @@ export function describeSaveError(e: unknown): SaveErrorInfo {
   const detail = code ?? (message ? message.slice(0, MAX_CODE_LENGTH) : null);
   return { kind: 'generic', code: detail };
 }
+
+/**
+ * Readable text of ANY thrown value, for banners like «Error al guardar el producto: {msg}».
+ *
+ * Why: supabase-js returns PostgREST failures as a PLAIN OBJECT ({ code, message, details, hint }), not an Error, so
+ * `e instanceof Error ? e.message : String(e)` printed «[object Object]» (menu panel, 2026-12-11). Never returns "[object Object]".
+ */
+export function saveErrorText(e: unknown): string {
+  if (typeof e === 'string') return e.trim() || 'Error';
+  if (e instanceof Error) return e.message.trim() || e.name;
+  const message = readField(e, 'message') ?? readField(e, 'error_description') ?? readField(e, 'error');
+  const code = readField(e, 'code');
+  if (message) return code && !message.includes(code) ? `${message} (${code})` : message;
+  const details = readField(e, 'details') ?? readField(e, 'hint');
+  if (details) return details;
+  if (code) return code;
+  return 'Error';
+}

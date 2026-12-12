@@ -1747,6 +1747,7 @@
     "menuItemBasePriceLabel": "Precio base (USD) *",
     "menuItemCostLabel": "Costo unitario (USD)",
     "menuItemCostHint": "Privado — nunca se muestra en tu menú público",
+    "menuItemOptionalFieldsWarning": "El producto se guardó, pero no se pudieron guardar el nombre/descripción en el otro idioma ni las notas del mesero. Inténtalo de nuevo o avisa a soporte.",
     "menuItemCostSaveWarning": "El producto se guardó, pero no se pudo actualizar su costo unitario. Intenta editar el costo de nuevo.",
     "menuItemCostPctLabel": "Costo",
     "menuItemMarginLabel": "Margen",

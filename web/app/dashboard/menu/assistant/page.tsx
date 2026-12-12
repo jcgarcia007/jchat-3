@@ -69,6 +69,7 @@ import { isBusinessProFor } from "@/lib/roles";
 import { readFunctionError } from "@/lib/functionError";
 import { NoBusinessCTA } from "@/components/dashboard/NoBusinessCTA";
 import { makeMenuPhotoVariants, thumbPathFor } from "@/lib/menuPhotos";
+import { saveErrorText } from "@/lib/saveError";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -1125,7 +1126,7 @@ export default function MenuAssistantPage() {
 
       setCreateSuccess({ categoryCount: newCatCount, itemCount, createdItems, newCategoryIds, allItemIds });
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = saveErrorText(e);
       setCreateError(msg);
     } finally {
       setCreating(false);
@@ -1225,7 +1226,7 @@ export default function MenuAssistantPage() {
           }));
         }
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = saveErrorText(e);
         setAiErrors((prev) => ({ ...prev, [itemId]: msg }));
       } finally {
         setAiGenerating((prev) => ({ ...prev, [itemId]: false }));
@@ -1395,7 +1396,7 @@ export default function MenuAssistantPage() {
           .eq("id", itemId);
         if (updateErr) throw new Error(updateErr.message);
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = saveErrorText(e);
         setPhotoSaveError(msg);
         return; // stay on this item so the user can retry
       } finally {
@@ -1435,7 +1436,7 @@ export default function MenuAssistantPage() {
         items: allItemIds.length,
       });
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = saveErrorText(e);
       setPublishError(msg);
     } finally {
       setPublishLoading(false);
