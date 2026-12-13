@@ -576,7 +576,7 @@ export default function ChatRoomsPage() {
                           <span style={{ width: 64, height: 64 }} />
                         )}
                         <div style={{ flex: 1, minWidth: "110px" }}>
-                          <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--db-text-primary)", overflowWrap: "anywhere" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "14px", fontWeight: 700, color: "var(--db-text-primary)", overflowWrap: "anywhere" }}>
                             <IconArmchair size={14} aria-hidden /> {tb.label}
                           </div>
                           <div style={{ fontSize: "12px", color: sub ? "var(--db-success)" : "var(--db-text-tertiary)" }}>

@@ -150,7 +150,7 @@ function drawCard(doc: Doc, x: number, y: number, w: number, h: number, item: Qr
   doc.setFontSize(18);
   doc.text(line(item.name, w - 8), cx, y + 16, { align: "center" });
   const side = Math.min(w - 16, h - 30);
-  doc.addImage(png, "PNG", cx - side / 2, y + 19, side, side);
+  doc.addImage(png, "PNG", cx - side / 2, y + 19, side, side, undefined, "FAST");
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.text(line(texts.cta, w - 6), cx, y + 19 + side + 6, { align: "center" });
@@ -175,7 +175,7 @@ export async function qrLetterPdf(item: QrPrintItem, opts: QrOptions, logo: stri
   doc.setFont("helvetica", "normal");
   doc.setFontSize(18);
   doc.text(item.name, cx, 48, { align: "center", maxWidth: 190 });
-  doc.addImage(await pdfPng(item.url, opts, logo), "PNG", cx - 80, 60, 160, 160);
+  doc.addImage(await pdfPng(item.url, opts, logo), "PNG", cx - 80, 60, 160, 160, undefined, "FAST");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
   doc.text(texts.cta, cx, 236, { align: "center" });
