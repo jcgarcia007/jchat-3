@@ -12,7 +12,7 @@ import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { untypedDb } from "@/lib/untypedDb"; // regenerate_table_qr_token (migration 295) is not in the generated types
 import { escapeHtml } from "@/lib/escapeHtml";
 import { QR_BACKGROUNDS, QR_STYLES, qrFileName, qrSvg, type QrLogoChoice, type QrOptions } from "@/lib/qrRender";
-import { readableTableAddress } from "@/lib/tableAddress";
+import { confirmedTableAddress } from "@/lib/tableAddress";
 import { dataUrlToBlob, qrCardPdf, qrLetterPdf, qrPngDataUrl, roomQrUrl, saveBlob, tableQrUrl, type QrPrintItem } from "@/services/qr";
 import { chosenLogo, QrImage, useQrLogos, type QrVenue } from "./qrShared";
 
@@ -52,10 +52,30 @@ export function QrModal({ target, venue, opts, onOpts, onClose, onTableChanged, 
   const name = target.kind === "table" ? target.label : target.name;
   const title = target.kind === "table" ? t("tableTitle", { table: target.label }) : target.name;
   const url = table ? tableQrUrl(table.qrToken) : roomToken ? roomQrUrl(roomToken) : null;
-  const address = target.kind === "table" && table ? readableTableAddress(venue.subdomain, venue.slug, target.label, table.shortCode) : null;
+  // The readable address is asked to the door before it is shown; the answer is tagged with what it was asked for, so a changed QR
+  // never shows the previous address.
+  const [confirmed, setConfirmed] = useState<{ key: string; address: string | null } | null>(null);
+  const addressKey = table?.shortCode ? `${table.qrToken}:${table.shortCode}` : null;
+  const address = confirmed && confirmed.key === addressKey ? confirmed.address : null;
   const ready = !!url && logos.ready;
   const fileName = qrFileName(venue.name, name);
   const item: QrPrintItem | null = url ? { url, venue: venue.name, name: title, fileName, address } : null;
+
+  const tableLabel = target.kind === "table" ? target.label : null;
+  const tableToken = table?.qrToken ?? null;
+  const tableCode = table?.shortCode ?? null;
+  const { subdomain, slug } = venue;
+  useEffect(() => {
+    if (tableLabel === null || !tableToken || !tableCode || !isSupabaseConfigured) return;
+    let active = true;
+    const door = async (args: { p_venue: string; p_label: string; p_code: string }) => (await supabase.rpc("resolve_venue_entry", args)).data;
+    void confirmedTableAddress(door, subdomain, slug, tableLabel, tableCode, tableToken).then((found) => {
+      if (active) setConfirmed({ key: `${tableToken}:${tableCode}`, address: found });
+    });
+    return () => {
+      active = false;
+    };
+  }, [tableLabel, tableToken, tableCode, subdomain, slug]);
 
   // qr_token of a room is not readable from the table (S1 lockdown): fetched by the owner through an RPC.
   const roomId = target.kind === "room" ? target.id : null;

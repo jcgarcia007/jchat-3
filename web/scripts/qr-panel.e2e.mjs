@@ -3,7 +3,7 @@
 //   WEB_URL=http://localhost:3295 NEXT_PUBLIC_SUPABASE_URL=… NEXT_PUBLIC_SUPABASE_ANON_KEY=… SUPABASE_SERVICE_ROLE_KEY=… \
 //     SHOTS=<dir> node scripts/qr-panel.e2e.mjs
 //
-// Needs the web server already running against the same local Supabase, the local database container with migration 295, and macOS
+// Needs the web server already running against the same local Supabase, the local database container with migrations 295 and 297, and macOS
 // qlmanage (to turn the downloaded PDFs into pixels). Refuses a Supabase URL that is not on this machine.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -87,6 +87,12 @@ const table = (label) => {
     `select t.qr_token, t.short_code, coalesce(r.qr_token, '') from public.tables t left join public.rooms r on r.id = t.room_id where t.business_id = ${q(venues.a.id)} and t.label = ${q(label)}`,
   ).split("|");
   return { token, code, roomToken, url: `https://jchat.cloud/t/${token}` };
+};
+/** The readable address appears once the door has confirmed it. */
+const address = async (page) => {
+  const line = dialog(page).getByTestId("qr-address");
+  await line.waitFor();
+  return line.innerText();
 };
 const mainUrl = () => `https://jchat.cloud/c/${sql(`select qr_token from public.rooms where business_id = ${q(venues.a.id)} and is_main`)}`;
 
@@ -199,7 +205,7 @@ try {
   const mesa = table("Mesa 1");
   await salasQr(page, "Mesa 1");
   assert.equal(await link(page), mesa.url);
-  assert.equal(await dialog(page).getByTestId("qr-address").innerText(), `${venues.a.slug}.jchat.cloud/1-${mesa.code}`);
+  assert.equal(await address(page), `${venues.a.slug}.jchat.cloud/mesa1-${mesa.code}`);
   assert.match(await dialog(page).innerText(), /entra al chat del local y queda en Mesa 1/);
   await dialog(page).getByRole("button", { name: "Redondeado" }).click();
   const salasSrc = await preview(page);
@@ -212,14 +218,17 @@ try {
   assert.equal(await preview(page), salasSrc);
   check("Mesa 1: mismo enlace y mismo dibujo en Salas y en Mesas; el estilo se recuerda");
 
-  // ── readable address resolves; a label the door cannot resolve has none ──
-  const resolved = await rpc("resolve_venue_entry", { p_venue: venues.a.slug, p_label: "1", p_code: mesa.code });
+  // ── readable address, for any table name (needs migration 297) ──
+  const resolved = await rpc("resolve_venue_entry", { p_venue: venues.a.slug, p_label: "mesa1", p_code: mesa.code });
   assert.equal(resolved?.[0]?.table_qr_token, mesa.token);
   await close(page);
+  const spaced = table("Table 1");
   await mesasQr(page, "Table 1");
-  assert.equal(await dialog(page).getByTestId("qr-address").count(), 0);
+  assert.equal(await address(page), `${venues.a.slug}.jchat.cloud/table1-${spaced.code}`);
+  const opened = await rpc("resolve_venue_entry", { p_venue: venues.a.slug, p_label: "table1", p_code: spaced.code });
+  assert.deepEqual([opened?.[0]?.table_label, opened?.[0]?.table_qr_token], ["Table 1", spaced.token]);
   await close(page);
-  check("La dirección legible mostrada resuelve; «Table 1» no enseña ninguna");
+  check("La dirección legible mostrada abre su mesa, también «Table 1»");
 
   // ── downloads: what is downloaded reads as the link ──
   await mesasQr(page, "Mesa 1");
@@ -301,7 +310,8 @@ try {
   assert.notEqual(next.token, mesa.token);
   assert.notEqual(next.code, mesa.code);
   assert.notEqual(next.roomToken, mesa.roomToken);
-  assert.equal(await dialog(page).getByTestId("qr-address").innerText(), `${venues.a.slug}.jchat.cloud/1-${next.code}`);
+  await dialog(page).getByTestId("qr-address").filter({ hasText: next.code }).waitFor();
+  assert.equal(await address(page), `${venues.a.slug}.jchat.cloud/mesa1-${next.code}`);
   await close(page);
   assert.equal(await tablesSection.locator(`img[data-qr-url="${next.url}"]`).count(), 1, "thumbnail updated");
   await openMesas(page);

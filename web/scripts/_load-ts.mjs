@@ -14,7 +14,7 @@ export async function loadTs(path) {
     const target = join(out, `${done.size}.mjs`);
     done.set(file, target);
     let code = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-    code = code.replace(/from "(\.[^"]+)"/g, (_m, rel) => {
+    code = code.replace(/from ["'](\.[^"']+)["']/g, (_m, rel) => {
       const dep = resolve(dirname(file), rel.endsWith(".ts") ? rel : `${rel}.ts`);
       return `from "${pathToFileURL(emit(dep)).href}"`;
     });
