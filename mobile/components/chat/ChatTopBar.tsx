@@ -50,6 +50,7 @@ import { palette } from '../../theme/tokens';
 import type { UserAnchor } from './MessageBubble';
 import { getInitials } from '../../utils/initials';
 import { BusinessIcon } from '../common/BusinessIcon';
+import { tableSections } from '../../utils/tableRoomPeople';
 import { useKeyboardOpen } from '../../hooks/useKeyboardOpen';
 import { typeCap, typeStyle } from '../../theme/typography';
 
@@ -68,6 +69,8 @@ export interface UserSummary {
   id: string;
   display_name: string;
   avatar_url: string | null;
+  /** Migration 299, in a table's subchat: at this table, or just looking at its chat. */
+  relation?: 'anchored' | 'visiting' | 'present';
   /** True when the user entered the room as incognito */
   is_incognito?: boolean;
   /** Nickname to show when incognito */
@@ -201,6 +204,8 @@ export function ChatTopBar({
   const insets = useSafeAreaInsets();
   // With the keyboard up the avatar strip steps aside: the message list keeps the room (large fonts left it a sliver).
   const keyboardOpen = useKeyboardOpen();
+  // A table's subchat: two groups with their title and number. Null everywhere else.
+  const sections = tableSections(usersInRoom);
 
   return (
     <View onLayout={onLayout} style={[topBarStyles.wrapper, { backgroundColor: theme.topBg, paddingTop: insets.top }]}>
@@ -312,14 +317,31 @@ export function ChatTopBar({
             {...(Platform.OS === 'web' ? ({ role: 'group' } as object) : { accessibilityRole: 'list' as const })}
             accessibilityLabel={t('topBar.peopleList')}
           >
-            {usersInRoom.map((u) => (
-              <UserAvatar
-                key={u.id}
-                user={u}
-                theme={theme}
-                onPressUser={onUserPress}
-              />
-            ))}
+            {sections ? (
+              (['anchored', 'visiting'] as const).map((group) =>
+                group === 'visiting' && sections.visiting.length === 0 ? null : (
+                  <React.Fragment key={group}>
+                    <View testID={`people-group-${group}`} style={topBarStyles.groupLabel}>
+                      <Text maxFontSizeMultiplier={typeCap('caption')} style={[topBarStyles.groupText, { color: theme.bubbleInText }]}>
+                        {t(group === 'anchored' ? 'tableRoom.atTable' : 'tableRoom.visiting')} · {sections[group].length}
+                      </Text>
+                      {sections[group].length === 0 ? (
+                        <Text maxFontSizeMultiplier={typeCap('caption')} style={[topBarStyles.groupEmpty, { color: theme.tabInactive }]}>
+                          {t('tableRoom.atTableEmpty')}
+                        </Text>
+                      ) : null}
+                    </View>
+                    {sections[group].map((u) => (
+                      <UserAvatar key={u.id} user={u} theme={theme} onPressUser={onUserPress} />
+                    ))}
+                  </React.Fragment>
+                ),
+              )
+            ) : (
+              usersInRoom.map((u) => (
+                <UserAvatar key={u.id} user={u} theme={theme} onPressUser={onUserPress} />
+              ))
+            )}
           </ScrollView>
           {onGalleryPress ? (
             <Pressable
@@ -342,6 +364,9 @@ export function ChatTopBar({
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const topBarStyles = StyleSheet.create({
+  groupLabel: { justifyContent: 'center', maxWidth: 150, paddingHorizontal: 6 },
+  groupText: { ...typeStyle('caption'), fontWeight: '700' },
+  groupEmpty: { ...typeStyle('caption') },
   wrapper: {
     zIndex: 10,
   },

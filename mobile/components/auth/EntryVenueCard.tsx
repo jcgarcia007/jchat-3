@@ -9,6 +9,7 @@
  */
 
 import React from 'react';
+import { tableText } from '../../utils/tableLabel';
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -60,7 +61,7 @@ export function EntryVenueCard({ variant, style }: { variant: Variant; style?: S
 
   const { entry } = preview;
   const plainName = t('entry.goingTo', { name: entry.businessName }).replace(/<\/?b>/g, '');
-  const tableText = entry.tableLabel ? t('entry.table', { label: entry.tableLabel }) : null;
+  const table = entry.tableLabel ? tableText(entry.tableLabel, (label) => t('entry.table', { label })) : null;
   const logoSize = compact ? 36 : 52;
 
   return (
@@ -68,7 +69,7 @@ export function EntryVenueCard({ variant, style }: { variant: Variant; style?: S
       testID="entry-card"
       accessible
       accessibilityRole="summary"
-      accessibilityLabel={[plainName, tableText, compact ? null : t('entry.signInToEnter')].filter(Boolean).join('. ')}
+      accessibilityLabel={[plainName, table, compact ? null : t('entry.signInToEnter')].filter(Boolean).join('. ')}
       style={[styles.card, compact && styles.cardCompact, { backgroundColor: c.surface, borderColor: c.border }, style]}
     >
       <View style={styles.row}>
@@ -90,7 +91,7 @@ export function EntryVenueCard({ variant, style }: { variant: Variant; style?: S
               components={{ b: <Text style={styles.bold} /> }}
             />
           </Text>
-          {tableText ? <Text style={[styles.table, { color: c.muted }]}>{tableText}</Text> : null}
+          {table ? <Text style={[styles.table, { color: c.muted }]}>{table}</Text> : null}
         </View>
       </View>
       {compact ? null : <Text style={[styles.hint, { color: c.muted }]}>{t('entry.signInToEnter')}</Text>}

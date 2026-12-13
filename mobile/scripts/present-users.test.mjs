@@ -240,9 +240,9 @@ test('hook: a failed call keeps the last list; no calls unless enabled; foregrou
   assert.equal(PRESENT_POLL_INTERVAL_MS, 60_000);
 });
 
-test('ChatRoomScreen: the avatar row and the count are the server list of the entry room', () => {
+test('ChatRoomScreen: the avatar row and the count are the server list of the room on screen (the entry room for older servers)', () => {
   const room = read('screens/chat/ChatRoomScreen.tsx');
-  assert.match(room, /useRoomPresence\(\{\s*roomId: rootRoomId,\s*enabled: isSupabaseConfigured && !entryVisible && !!user\?\.id,/);
+  assert.match(room, /useRoomPresence\(\{\s*roomId: activeRoomId,\s*anchorRoomId: rootRoomId,\s*enabled: isSupabaseConfigured && !entryVisible && !!user\?\.id,/);
   assert.match(room, /const usersInRoom = \(isSupabaseConfigured \? peopleWithOwner : DEMO_USERS\)\.filter\(/);
   assert.match(room, /const activeCount = usersInRoom\.length;/);
   assert.match(room, /onChange: presenceChanged,/);

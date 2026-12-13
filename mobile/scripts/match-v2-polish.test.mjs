@@ -46,7 +46,6 @@ test('the entry sheet in ChatRoomScreen calls no global t / tc / tPos', () => {
   assert.deepEqual(offenders, [], `global t in the sheet:\n${offenders.join('\n')}`);
   assert.match(chatRoom, /const gt = useMemo\(\(\) => i18n\.getFixedT\(sheetLang, 'chat'\)/);
   assert.match(chatRoom, /const gtMatch = useMemo\(\(\) => i18n\.getFixedT\(sheetLang, 'match'\)/);
-  assert.match(chatRoom, /const gtCommon = useMemo\(\(\) => i18n\.getFixedT\(sheetLang, 'common'\)/);
   // the sheet's language never touches the app's language
   assert.doesNotMatch(chatRoom, /i18n\.changeLanguage\(sheetLang/);
   assert.doesNotMatch(notice, /changeLanguage/);
@@ -78,6 +77,8 @@ test('every key the sheet asks for exists in es and en (the language switch neve
     for (const [, key] of sheet.matchAll(re)) for (const lang of ['es', 'en']) if (!has(ns[lang], key)) missing.push(`${lang}:${key}`);
   }
   for (const [, key] of notice.matchAll(/\bt\('([\w.]+)'/g)) for (const lang of ['es', 'en']) if (!has(match[lang], key)) missing.push(`${lang}:match.${key}`);
+  // the table rows speak from the chat namespace, with their own fixed translator (also the on / off pair picked by value)
+  for (const [, key] of notice.matchAll(/'(tableVisibility\.\w+)'/g)) for (const lang of ['es', 'en']) if (!has(chat[lang], key)) missing.push(`${lang}:chat.${key}`);
   assert.deepEqual(missing, []);
 });
 

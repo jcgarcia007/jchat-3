@@ -31,7 +31,12 @@ export type SettingsPatch = Partial<Pick<
   | 'notifWork' | 'notifSocial' | 'proximityMode' | 'appearance' | 'feedRadiusMiles'
   | 'gamesEnabled' | 'pushPreviewMatch' | 'pushPreviewDm' | 'matchNotifyNewPeople'
   | 'matchAgeMin' | 'matchAgeMax'
->>;
+>> & {
+  /** Migration 298: "show my table". */
+  tableVisibility?: 'on' | 'off';
+  /** Migration 298: "I saw the notice"; the server stores its own date. */
+  tableDisclosureSeenAt?: true;
+};
 
 function isProximityMode(value: unknown): value is ProximityMode {
   return value === 'all' || value === 'favorites' || value === 'visited' || value === 'off';

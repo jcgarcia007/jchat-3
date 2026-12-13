@@ -1,4 +1,18 @@
 {
+  "tableRoom": {
+    "atTable": "At this table",
+    "visiting": "Visiting",
+    "atTableEmpty": "No one has scanned this table yet."
+  },
+  "tableVisibility": {
+    "title": "Show my table",
+    "on": "People here will see you're at {{table}}.",
+    "off": "No one will see which table you're at. You can still use the {{table}} chat.",
+    "tableName": "Table {{label}}",
+    "changeLater": "Change it anytime in Privacy.",
+    "done": "Done",
+    "hideFailed": "We couldn't hide your table, so nothing changed. Check your connection and try again."
+  },
   "quickCard": {
     "tapForProfile": "Tap to view profile",
     "profile": "Profile",
@@ -291,7 +305,7 @@
     "nicknameRequired": "Please enter a nickname to continue.",
     "messageFailed": "Message failed to send.",
     "chatRoomFallback": "Chat Room",
-    "gateSubtitle": "Choose how you want to appear before entering.",
+    "gateSubtitle": "Choose how you appear before you join.",
     "enterRoomA11y": "Enter room",
     "enterRoom": "Enter Room",
     "emptyState": "No messages yet. Say hi! 👋",
@@ -518,7 +532,7 @@
     "table": "Table {{label}}",
     "namelessA11y": "A person, photo only",
     "cardA11y": "{{name}}",
-    "cardTableA11y": "{{name}}, table {{label}}",
+    "cardTableA11y": "{{name}}, {{table}}",
     "listA11y": "People in the venue"
   }
 }

@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 import { typeCap, typeStyle } from '../../theme/typography';
 import { getInitials } from '../../utils/initials';
+import { tableText } from '../../utils/tableLabel';
 import { galleryCardText, type GalleryColors } from '../../utils/peopleGallery';
 import type { PresentPerson } from '../../utils/roomPresence';
 import type { UserAnchor } from './MessageBubble';
@@ -30,8 +31,10 @@ export function PeopleGalleryCard({ person, isMe, width, colors, onPressPerson }
   const ref = useRef<View>(null);
   const text = galleryCardText(person, isMe);
   const a11yName = text.name ?? t('peopleGallery.namelessA11y');
-  const a11yLabel = text.table
-    ? t('peopleGallery.cardTableA11y', { name: a11yName, label: text.table })
+  // "Table X" without "Table Table 1" when the venue already named it that way.
+  const table = text.table ? tableText(text.table, (label) => t('peopleGallery.table', { label })) : null;
+  const a11yLabel = table
+    ? t('peopleGallery.cardTableA11y', { name: a11yName, table })
     : t('peopleGallery.cardA11y', { name: a11yName });
 
   const handlePress = useCallback(() => {
@@ -71,9 +74,9 @@ export function PeopleGalleryCard({ person, isMe, width, colors, onPressPerson }
             {text.name}
           </Text>
         ) : null}
-        {text.table ? (
+        {table ? (
           <Text style={[styles.table, { color: colors.textSecondary }]} numberOfLines={2}>
-            {t('peopleGallery.table', { label: text.table })}
+            {table}
           </Text>
         ) : null}
       </View>

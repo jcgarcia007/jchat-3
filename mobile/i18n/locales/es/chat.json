@@ -1,4 +1,18 @@
 {
+  "tableRoom": {
+    "atTable": "En esta mesa",
+    "visiting": "De paso",
+    "atTableEmpty": "Nadie ha escaneado esta mesa todavía."
+  },
+  "tableVisibility": {
+    "title": "Mostrar mi mesa",
+    "on": "Quienes están aquí verán que estás en {{table}}.",
+    "off": "Nadie verá en qué mesa estás. Igual puedes usar el chat de {{table}}.",
+    "tableName": "Mesa {{label}}",
+    "changeLater": "Cámbialo cuando quieras en Privacidad.",
+    "done": "Listo",
+    "hideFailed": "No pudimos ocultar tu mesa, así que no cambió nada. Revisa tu conexión y vuelve a intentarlo."
+  },
   "quickCard": {
     "tapForProfile": "Toca para ver perfil",
     "profile": "Perfil",
@@ -518,7 +532,7 @@
     "table": "Mesa {{label}}",
     "namelessA11y": "Una persona, solo foto",
     "cardA11y": "{{name}}",
-    "cardTableA11y": "{{name}}, mesa {{label}}",
+    "cardTableA11y": "{{name}}, {{table}}",
     "listA11y": "Personas en el local"
   }
 }

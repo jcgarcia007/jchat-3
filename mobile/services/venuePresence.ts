@@ -117,6 +117,9 @@ export async function setMyTable(token: string): Promise<boolean> {
 export async function clearMyTable(businessId: string): Promise<void> {
   if (!isSupabaseConfigured || !businessId) return;
   try {
+    // Signing out ends the venue session too: without a session this would only get a 401 (the seat expires on the server).
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
     await supabase.rpc('clear_my_table' as never, { p_business: businessId } as never);
   } catch {
     // Best effort: the seat expires with the venue session anyway.

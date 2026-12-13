@@ -55,6 +55,9 @@ import { showAlert } from '../../utils/dialog';
 import { ThemedSwitch } from '../../components/common/ThemedSwitch';
 import { DEFAULT_PLACES_VISIBILITY } from '../../utils/profilePlaces';
 import { galleryPrefsFrom, galleryPreview } from '../../utils/peopleGallery';
+import { tableText } from '../../utils/tableLabel';
+import { fetchTableVisibility, saveTableSettings } from '../../services/tableVisibility';
+import { keepTableState, withTableState, type TableVisibility } from '../../utils/tableVisibility';
 import { getInitials } from '../../utils/initials';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -97,7 +100,7 @@ export interface PrivacySettings {
   // In the venue (migration 291): what people in the same venue see of me in "Personas en el local".
   /** On by default (a missing key means on). Off → others see only my photo there. Never hides my chat messages. */
   showNameInVenueGallery: boolean;
-  /** Off by default. On → others see the table I scanned, while I am in the venue. */
+  /** The older key (migration 291), used only with a server without migration 298; there users.settings.tableVisibility rules. */
   showTableInVenueGallery: boolean;
 }
 
@@ -480,6 +483,44 @@ export default function PrivacyScreen() {
     }, [user]),
   );
 
+  // ── "Show my table": the same setting as the entry sheet (users.settings, migration 298). Null = a server without it: ─
+  // the switch keeps the older privacy_settings key. Reloaded on focus, since the sheet changes it too.
+  const [tableState, setTableState] = useState<TableVisibility | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (user == null) return undefined;
+      let active = true;
+      void fetchTableVisibility().then((state) => {
+        if (active) setTableState((previous) => keepTableState(previous, state));
+      });
+      return () => {
+        active = false;
+      };
+    }, [user]),
+  );
+  const showTable = tableState ? tableState.visible : settings.showTableInVenueGallery;
+  // Read at save time (the save of another switch is debounced and must not carry an older table value).
+  const tableStateRef = useRef<TableVisibility | null>(null);
+  tableStateRef.current = tableState;
+  function setShowTable(value: boolean) {
+    if (!tableState) {
+      updateSettings({ showTableInVenueGallery: value });
+      return;
+    }
+    const previous = tableState;
+    const next: TableVisibility = { ...previous, visible: value, choice: value ? 'on' : 'off' };
+    tableStateRef.current = next;
+    setTableState(next);
+    // The loaded copy of the old key follows the switch, so a later save cannot carry an older value.
+    setSettings((current) => ({ ...current, showTableInVenueGallery: value }));
+    void saveTableSettings({ tableVisibility: value ? 'on' : 'off' }).then((saved) => {
+      if (saved) return;
+      setTableState(previous);
+      setSettings((current) => ({ ...current, showTableInVenueGallery: previous.visible }));
+      showAlert(t('privacy.saveFailedTitle'), t('privacy.saveFailedMessage'));
+    });
+  }
+
   // ── Load settings on mount ─────────────────────────────────────────────────
   useEffect(() => {
     let mounted = true;
@@ -526,7 +567,7 @@ export default function PrivacyScreen() {
           .from('users')
           .update({
             // TODO(schema): add users.privacy_settings jsonb default '{}'
-            privacy_settings: next as unknown as Record<string, unknown>,
+            privacy_settings: withTableState(next, tableStateRef.current) as unknown as Record<string, unknown>,
           } as unknown as { privacy_settings: Record<string, unknown> })
           .eq('id', user.id);
         if (error) {
@@ -903,8 +944,8 @@ export default function PrivacyScreen() {
           icon={<IconTable size={20} color={iconColor} strokeWidth={1.5} />}
           label={t('privacy.venueShowTable')}
           subLabel={t('privacy.venueShowTableSub')}
-          value={settings.showTableInVenueGallery}
-          onValueChange={(v) => updateSettings({ showTableInVenueGallery: v })}
+          value={showTable}
+          onValueChange={setShowTable}
           bgColor={rowBg}
           borderColor={rowBorder}
           isLast
@@ -915,13 +956,13 @@ export default function PrivacyScreen() {
       <VenuePreview
         title={t('privacy.venuePreviewTitle')}
         preview={galleryPreview(
-          { showName: settings.showNameInVenueGallery, showTable: settings.showTableInVenueGallery },
+          { showName: settings.showNameInVenueGallery, showTable },
           { displayName: me.name, tableLabel: t('privacy.venuePreviewTable') },
         )}
         avatar={me.avatar}
         initials={getInitials(me.name || '?')}
         nameHiddenText={t('privacy.venuePreviewNoName')}
-        tableText={(label) => t('privacy.venuePreviewTableLine', { label })}
+        tableText={(label) => tableText(label, (n) => t('privacy.venuePreviewTableLine', { label: n }))}
         colors={{ bg: rowBg, border: rowBorder, title: c.textTertiary, text: c.textPrimary, sub: c.textSecondary, avatarBg: c.bgElevated, initials: c.textSecondary }}
       />
 

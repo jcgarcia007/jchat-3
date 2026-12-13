@@ -17,6 +17,7 @@ import { useReduceTransparency } from '../../hooks/useReduceTransparency';
 import { typeStyle } from '../../theme/typography';
 import { GALLERY_SERVER_LIMIT, galleryCardWidth, galleryColors, type GalleryThemeInput } from '../../utils/peopleGallery';
 import type { PresentPerson } from '../../utils/roomPresence';
+import { sectionRows, tableSections } from '../../utils/tableRoomPeople';
 import type { UserAnchor } from './MessageBubble';
 import { PeopleGalleryCard } from './PeopleGalleryCard';
 
@@ -71,6 +72,7 @@ export function PeopleGalleryPanel({ people, meId, top, bottom, theme, onClose, 
   const onLayout = useCallback((event: LayoutChangeEvent) => setPanelWidth(event.nativeEvent.layout.width), []);
   const cardWidth = galleryCardWidth(panelWidth, GRID_PADDING, GRID_GAP);
   const sorted = people; // the server already puts me first and the rest by most recent
+  const sections = tableSections(people); // a table's subchat: "At this table" / "Visiting"
   // No blur (Android): translucency alone lets the chat text show through the gaps, so the panel is opaque there, same as Reduce transparency.
   const colors = galleryColors(theme, reduceTransparency || !blur);
 
@@ -109,24 +111,52 @@ export function PeopleGalleryPanel({ people, meId, top, bottom, theme, onClose, 
           </Pressable>
         </View>
 
-        <FlatList
-          data={sorted}
-          keyExtractor={(person) => person.id}
-          numColumns={2}
-          columnWrapperStyle={styles.column}
-          contentContainerStyle={styles.grid}
-          style={styles.list}
-          initialNumToRender={8}
-          windowSize={7}
-          removeClippedSubviews={Platform.OS === 'android'}
-          keyboardShouldPersistTaps="handled"
-          accessibilityLabel={t('peopleGallery.listA11y')}
-          renderItem={({ item }) =>
-            cardWidth > 0 ? (
-              <PeopleGalleryCard person={item} isMe={!!meId && item.id === meId} width={cardWidth} colors={colors} onPressPerson={onPressPerson} />
-            ) : null
-          }
-        />
+        {sections ? (
+          <FlatList
+            data={sectionRows(sections)}
+            keyExtractor={(row) => row.key}
+            contentContainerStyle={styles.grid}
+            style={styles.list}
+            keyboardShouldPersistTaps="handled"
+            accessibilityLabel={t('peopleGallery.listA11y')}
+            renderItem={({ item: row }) => {
+              if (row.kind === 'header') {
+                return (
+                  <Text testID={`gallery-group-${row.group}`} accessibilityRole="header" style={[styles.groupTitle, { color: colors.text }]}>
+                    {t(row.group === 'anchored' ? 'tableRoom.atTable' : 'tableRoom.visiting')} · {row.count}
+                  </Text>
+                );
+              }
+              if (row.kind === 'empty') return <Text style={[styles.hint, { color: colors.textSecondary }]}>{t('tableRoom.atTableEmpty')}</Text>;
+              return cardWidth > 0 ? (
+                <View style={styles.cardRow}>
+                  {row.people.map((person) => (
+                    <PeopleGalleryCard key={person.id} person={person} isMe={!!meId && person.id === meId} width={cardWidth} colors={colors} onPressPerson={onPressPerson} />
+                  ))}
+                </View>
+              ) : null;
+            }}
+          />
+        ) : (
+          <FlatList
+            data={sorted}
+            keyExtractor={(person) => person.id}
+            numColumns={2}
+            columnWrapperStyle={styles.column}
+            contentContainerStyle={styles.grid}
+            style={styles.list}
+            initialNumToRender={8}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === 'android'}
+            keyboardShouldPersistTaps="handled"
+            accessibilityLabel={t('peopleGallery.listA11y')}
+            renderItem={({ item }) =>
+              cardWidth > 0 ? (
+                <PeopleGalleryCard person={item} isMe={!!meId && item.id === meId} width={cardWidth} colors={colors} onPressPerson={onPressPerson} />
+              ) : null
+            }
+          />
+        )}
 
         <View style={[styles.footer, { backgroundColor: colors.band, borderTopColor: colors.cardBorder }]}>
           {people.length >= GALLERY_SERVER_LIMIT ? (
@@ -150,6 +180,8 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   grid: { padding: GRID_PADDING, gap: GRID_GAP },
   column: { gap: GRID_GAP },
+  cardRow: { flexDirection: 'row', gap: GRID_GAP },
+  groupTitle: { ...typeStyle('button'), fontWeight: '700' },
   footer: { alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: StyleSheet.hairlineWidth, gap: 2 },
   hint: { ...typeStyle('caption'), textAlign: 'center' },
 });

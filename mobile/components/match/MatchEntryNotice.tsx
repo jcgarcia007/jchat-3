@@ -1,24 +1,25 @@
 /**
- * JChat 3.0 — games entry notice (Fase D1, Match v2)
+ * JChat 3.0 — the body of the chat's pre-entry sheet (compact sheet, E1)
  *
- * Block shown inside the chat's pre-entry sheet when the venue has ANY game on (Match and/or Truth or Dare).
- *  - FIRST time at a venue (full): 6 key points, the switch, safety guide box (scroll) and legal links.
- *  - Later visits (short): the switch + a "See safety guide" toggle.
- * ONE switch: "Take part in games" (users.settings.gamesEnabled), for Match and Truth or Dare at every venue; it can also be changed in Settings.
- * Turning it off leaves the venue's Match on entry (match_leave_venue).
+ *  1. ONE card with switch rows: "Show my table" (only when the person came in through a table) and "Take part in games" (only where
+ *     the venue has a game). Without rows there is no card.
+ *  2. The safety points, in full: they are about the chat, so they are always there; the "erased" one is about Match only.
+ *  3. Where there are games: the safety guide (open the first time at a venue) and the legal links.
+ * ONE switch for games (users.settings.gamesEnabled), for Match and Truth or Dare at every venue; it can also be changed in Settings.
  * The ES / EN selector (top-right of the venue-name row, in ChatRoomScreen) changes ONLY the texts of the sheet; this block receives its language.
- * Presentational: state and persistence live in ChatRoomScreen.
+ * Presentational: state and persistence live in ChatRoomScreen. It does not scroll by itself: the sheet's scroll view does.
  */
 
 import React, { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { IconBan, IconCamera, IconEye, IconLifebuoy, IconShieldCheck, IconTrash } from '@tabler/icons-react-native';
+import { IconBan, IconCamera, IconDeviceGamepad2, IconEye, IconLifebuoy, IconMapPin, IconShieldCheck, IconTrash } from '@tabler/icons-react-native';
 
 import { useThemeColors } from '../../theme/colors';
 import { palette } from '../../theme/tokens';
 import { ThemedSwitch } from '../common/ThemedSwitch';
 import { legalUrl } from '../../utils/legalLinks';
+import { tableText } from '../../utils/tableLabel';
 
 
 /** Safety guide: section key → number of bullet items (texts in match.json entry.guide). */
@@ -42,17 +43,28 @@ const POINTS = [
 
 type SheetLanguage = 'en' | 'es';
 
+/** The table the person came in through, and the switch for showing it. */
+export interface EntryTableChoice {
+  label: string;
+  on: boolean;
+  onChange: (value: boolean) => void;
+}
+
 interface MatchEntryNoticeProps {
-  businessName: string;
-  /** First time at this venue → full notice. */
+  /** First time at this venue → the safety guide starts open. */
   full: boolean;
+  matchAvailable: boolean;
+  todAvailable: boolean;
   gamesEnabled: boolean;
   onGamesEnabledChange: (value: boolean) => void;
+  table: EntryTableChoice | null;
   /** The sheet's language (chosen with the selector; starts as the app's language). */
   language: SheetLanguage;
 }
 
 interface SwitchRowProps {
+  Icon: typeof IconEye;
+  testID?: string;
   label: string;
   hint?: string;
   value: boolean;
@@ -60,7 +72,7 @@ interface SwitchRowProps {
   onChange: (value: boolean) => void;
 }
 
-function SwitchRow({ label, hint, value, disabled, onChange }: SwitchRowProps) {
+function SwitchRow({ Icon, testID, label, hint, value, disabled, onChange }: SwitchRowProps) {
   const c = useThemeColors();
   return (
     // ONE control per row: the Switch (role switch, label, hint, checked). The row only widens the tap target for
@@ -70,12 +82,16 @@ function SwitchRow({ label, hint, value, disabled, onChange }: SwitchRowProps) {
       accessible={false}
       style={styles.switchRow}
     >
+      <Icon size={20} color={c.brandText} />
       <View style={styles.switchTexts}>
         {/* Disabled = the dimmer textTertiary (still >= 4.5:1), not opacity 0.5, which dropped it to ~2.5:1. */}
         <Text style={[styles.switchLabel, { color: disabled ? c.textTertiary : c.textPrimary }]}>{label}</Text>
         {hint ? <Text style={[styles.switchHint, { color: disabled ? c.textTertiary : c.textSecondary }]}>{hint}</Text> : null}
       </View>
       <ThemedSwitch
+        // RN aligns the iOS Switch to the top of its row by default.
+        style={styles.switchControl}
+        testID={testID}
         value={value}
         disabled={disabled}
         onValueChange={onChange}
@@ -85,6 +101,37 @@ function SwitchRow({ label, hint, value, disabled, onChange }: SwitchRowProps) {
       />
     </Pressable>
   );
+}
+
+/** "Show my table": the same row in the entry sheet and in the one-time sheet. */
+export function TableChoiceRow({ table, language }: { table: EntryTableChoice; language: SheetLanguage }) {
+  const { i18n } = useTranslation();
+  const chatT = useMemo(() => i18n.getFixedT(language, 'chat'), [i18n, language]);
+  const name = tableText(table.label, (label) => chatT('tableVisibility.tableName', { label }));
+  return (
+    <SwitchRow
+      Icon={IconMapPin}
+      testID="entry-show-table"
+      label={chatT('tableVisibility.title')}
+      hint={chatT(table.on ? 'tableVisibility.on' : 'tableVisibility.off', { table: name })}
+      value={table.on}
+      onChange={table.onChange}
+    />
+  );
+}
+
+/** The line under the card (and in the one-time sheet). */
+export function TableChoiceFootnote({ language }: { language: SheetLanguage }) {
+  const c = useThemeColors();
+  const { i18n } = useTranslation();
+  const chatT = useMemo(() => i18n.getFixedT(language, 'chat'), [i18n, language]);
+  return <Text style={[styles.cardNote, { color: c.textSecondary }]}>{chatT('tableVisibility.changeLater')}</Text>;
+}
+
+/** The card around the switch rows. */
+export function EntryCard({ children }: { children: React.ReactNode }) {
+  const c = useThemeColors();
+  return <View style={[styles.switchBlock, { borderColor: c.borderSubtle, backgroundColor: c.bgElevated }]}>{children}</View>;
 }
 
 /** ES | EN selector: two small buttons, the active one filled. */
@@ -112,37 +159,41 @@ export function LanguageSelector({ value, onChange, label }: { value: SheetLangu
   );
 }
 
-export function MatchEntryNotice({ businessName, full, gamesEnabled, onGamesEnabledChange, language }: MatchEntryNoticeProps) {
+export function MatchEntryNotice({ full, matchAvailable, todAvailable, gamesEnabled, onGamesEnabledChange, table, language }: MatchEntryNoticeProps) {
   const c = useThemeColors();
   const { i18n } = useTranslation();
   // Fixed to the sheet's language (chosen by the selector in ChatRoomScreen's title row): never touches i18n.language.
   const t = useMemo(() => i18n.getFixedT(language, 'match'), [i18n, language]);
-  const [guideOpen, setGuideOpen] = useState(full);
+  // null = the person has not opened or closed it: it follows `full`, which is known a moment after the sheet appears.
+  const [guideChoice, setGuideOpen] = useState<boolean | null>(null);
+  const guideOpen = guideChoice ?? full;
+  const gamesAvailable = matchAvailable || todAvailable;
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-      nestedScrollEnabled
-    >
-      <Text style={[styles.title, { color: c.textPrimary }]} accessibilityRole="header" numberOfLines={2}>
-        {full ? t('entry.title') : t('entry.shortTitle', { business: businessName })}
-      </Text>
+    <View style={styles.content}>
+      {(table || gamesAvailable) && (
+        <View style={styles.cardWrap}>
+          <EntryCard>
+            {table ? <TableChoiceRow table={table} language={language} /> : null}
+            {table && gamesAvailable ? <View style={[styles.cardRule, { backgroundColor: c.borderSubtle }]} /> : null}
+            {/* The one games switch: Match and Truth or Dare */}
+            {gamesAvailable ? (
+              <SwitchRow
+                Icon={IconDeviceGamepad2}
+                label={t('entry.gamesGlobal')}
+                hint={t('entry.gamesGlobalHint')}
+                value={gamesEnabled}
+                onChange={onGamesEnabledChange}
+              />
+            ) : null}
+          </EntryCard>
+          {table ? <TableChoiceFootnote language={language} /> : null}
+        </View>
+      )}
 
-      {/* The one switch: Match and Truth or Dare */}
-      <View style={[styles.switchBlock, { borderColor: c.borderSubtle, backgroundColor: c.bgElevated }]}>
-        <SwitchRow
-          label={t('entry.gamesGlobal')}
-          hint={t('entry.gamesGlobalHint')}
-          value={gamesEnabled}
-          onChange={onGamesEnabledChange}
-        />
-      </View>
-
-      {/* Key points: always visible */}
+      {/* Safety points: about the chat, always visible; "erased" speaks of likes and matches, so only with Match */}
       <View style={styles.points}>
-        {POINTS.map(({ key, Icon }) => (
+        {POINTS.filter(({ key }) => key !== 'erased' || matchAvailable).map(({ key, Icon }) => (
           <View key={key} style={styles.pointRow}>
             <Icon size={20} color={c.brandText} />
             <View style={styles.pointTexts}>
@@ -153,10 +204,12 @@ export function MatchEntryNotice({ businessName, full, gamesEnabled, onGamesEnab
         ))}
       </View>
 
+      {gamesAvailable && (
+        <>
       {/* Safety guide */}
       {!full && (
         <Pressable
-          onPress={() => setGuideOpen((v) => !v)}
+          onPress={() => setGuideOpen(!guideOpen)}
           accessibilityRole="button"
           accessibilityState={{ expanded: guideOpen }}
           style={styles.guideToggle}
@@ -210,14 +263,17 @@ export function MatchEntryNotice({ businessName, full, gamesEnabled, onGamesEnab
           {t('entry.privacy')}
         </Text>
       </Text>
-    </ScrollView>
+        </>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexShrink: 1 },
   content: { gap: 14, paddingBottom: 4 },
-  title: { fontSize: 17, fontWeight: '700' },
+  cardWrap: { gap: 6 },
+  cardRule: { height: StyleSheet.hairlineWidth },
+  cardNote: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
   langBox: { flexDirection: 'row', borderWidth: 1, borderRadius: 999, overflow: 'hidden' },
   langBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   langText: { fontSize: 12, fontWeight: '800' },
@@ -234,6 +290,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingVertical: 8,
   },
+  switchControl: { alignSelf: 'center' },
   switchTexts: { flex: 1, gap: 2 },
   switchLabel: { fontSize: 15, fontWeight: '600' },
   switchHint: { fontSize: 12, lineHeight: 16 },

@@ -41,7 +41,7 @@ test('B6 matrix fixes: a status-bar baseline, the entry sheet clears the nav bar
   const app = read('../App.tsx');
   assert.match(app, /<StatusBar barStyle=\{colorScheme === 'light' \? 'dark-content' : 'light-content'\} \/>/);
   const chat = read('../screens/chat/ChatRoomScreen.tsx');
-  assert.match(chat, /paddingBottom: Math\.max\(48, gateInsets\.bottom \+ 24\)/);
+  assert.match(chat, /paddingBottom: Math\.max\(24, gateInsets\.bottom \+ 12\)/);
   const top = read('../components/chat/ChatTopBar.tsx');
   assert.match(top, /usersInRoom\.length > 0 && !keyboardOpen/);
   assert.match(top, /useKeyboardOpen\(\)/);

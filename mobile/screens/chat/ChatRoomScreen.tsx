@@ -80,6 +80,10 @@ import { subscribeMyProfileChanged } from '../../services/profileEvents';
 import { GiftSheet } from '../../components/gift/GiftSheet';
 import { useGiftAvailable } from '../../hooks/useGiftAvailable';
 import { useRoomPresence } from '../../hooks/useRoomPresence';
+import { useRoomViewBeat } from '../../hooks/useRoomViewBeat';
+import { useTableVisibility } from '../../hooks/useTableVisibility';
+import { needsTableNotice } from '../../utils/tableVisibility';
+import { TableNoticeSheet } from '../../components/chat/TableNoticeSheet';
 import { withOwnerSelf } from '../../utils/roomPresence';
 import { useOrdersBar } from '../../context/OrdersBarContext';
 import { useNotifications } from '../../hooks/useNotifications';
@@ -286,7 +290,6 @@ export default function ChatRoomScreen() {
   const [sheetLang, setSheetLang] = useState<'en' | 'es'>(matchLanguage);
   const gt = useMemo(() => i18n.getFixedT(sheetLang, 'chat'), [i18n, sheetLang]);
   const gtMatch = useMemo(() => i18n.getFixedT(sheetLang, 'match'), [i18n, sheetLang]);
-  const gtCommon = useMemo(() => i18n.getFixedT(sheetLang, 'common'), [i18n, sheetLang]);
 
   const rootRoomId = route.params.id;
 
@@ -414,12 +417,17 @@ export default function ChatRoomScreen() {
   const anchorRoomId = rootRoomId;
   const mainRoomId = subRooms.find((r) => r.is_main)?.id;
 
+  // The list of the room on screen; in a table's subchat the server splits it in two groups (migration 299).
   const { people, signal: presenceChanged } = useRoomPresence({
-    roomId: rootRoomId,
+    roomId: activeRoomId,
+    anchorRoomId: rootRoomId,
     enabled: isSupabaseConfigured && !entryVisible && !!user?.id,
     fallbackName: t('chatRoom.fallbackUserName'),
     refreshKey: `${blockedIds.size}:${hiddenUserIds.size}:${selfRevision}`,
   });
+
+  // Which room I am looking at, while the chat is on screen.
+  useRoomViewBeat(isSupabaseConfigured && !entryVisible && screenFocused && !!user?.id ? activeRoomId : null);
 
   usePresenceChannels({
     mainRoomId,
@@ -494,6 +502,16 @@ export default function ChatRoomScreen() {
   // Table context from a table QR when the chat is REOPENED for a venue whose session already exists
   // (a first entry passes it to startSession instead).
   const enteredTableLabel = route.params.tableLabel;
+  // "Show my table" (migration 298): the row of the entry sheet, or the one-time sheet for someone already inside.
+  const tableVisibility = useTableVisibility({ businessId: matchBusinessId, userId: user?.id, tableLabel: enteredTableLabel });
+  const tableChoice = enteredTableLabel && tableVisibility.state && tableVisibility.staff === false
+    ? { label: enteredTableLabel, on: tableVisibility.on, onChange: tableVisibility.setOn }
+    : null;
+  const showTableNotice = screenFocused && !tableVisibility.closed && needsTableNotice({
+    tableLabel: enteredTableLabel, entered: !entryVisible, state: tableVisibility.state, staff: tableVisibility.staff,
+  });
+  const { acknowledge: acknowledgeTable, hiding: hidingTable, dismiss: dismissTableNotice } = tableVisibility;
+  const tableSaveFailed = useCallback(() => showAlert(t('chatRoom.errorTitle'), t('tableVisibility.hideFailed')), [t]);
   const sessionBusinessId = venue.session?.businessId ?? null;
   const setSessionTableLabel = venue.setTableLabel;
   useEffect(() => {
@@ -1070,8 +1088,15 @@ export default function ChatRoomScreen() {
       return;
     }
     setIncognitoError(undefined);
+    // Switching the table off is saved BEFORE becoming present (and entry stops if it cannot be saved).
+    if (hidingTable && !(await acknowledgeTable())) {
+      tableSaveFailed();
+      return;
+    }
     const granted = await geoGate.checkAndEnter();
     if (!granted) return; // stays on the entry gate; geoGate.gateStatus drives the message shown
+    // Saved before the person shows up as present: "I saw the notice", and the switch if they touched it.
+    if (!hidingTable) await acknowledgeTable();
     // Incognito is hidden (INCOGNITO_ENABLED): any stored choice counts as off.
     setEnteredIncognito(INCOGNITO_ENABLED ? incognitoState : null);
     if (matchBusinessId && (matchAvailable || todAvailable)) {
@@ -1093,7 +1118,7 @@ export default function ChatRoomScreen() {
       if (!started) return; // declined to switch: stay at the gate
     }
     setEntryVisible(false);
-  }, [incognitoState, t, geoGate, initialLoading, matchBusinessId, matchAvailable, todAvailable, gamesEnabled, isOwner, venue, business?.name, rootRoomId, route.params.tableLabel]);
+  }, [incognitoState, t, geoGate, initialLoading, matchBusinessId, matchAvailable, todAvailable, gamesEnabled, isOwner, venue, business?.name, rootRoomId, route.params.tableLabel, acknowledgeTable, hidingTable, tableSaveFailed]);
 
   // "Not now" / back: never return into the order flow (it would loop with the order screens).
   const handleBack = useCallback(() => {
@@ -1760,7 +1785,6 @@ export default function ChatRoomScreen() {
 
   // ── Pre-entry incognito gate modal ─────────────────────────────────────────
 
-  const gamesNotice = matchAvailable || todAvailable;
   if (entryVisible) {
     return (
       <SafeAreaView style={[gateStyles.safeArea, { backgroundColor: themeColors.bgBase }]}>
@@ -1772,7 +1796,7 @@ export default function ChatRoomScreen() {
           statusBarTranslucent
         >
           <View style={gateStyles.overlay}>
-            <View style={[gateStyles.sheet, { backgroundColor: themeColors.bgSurface, borderTopColor: themeColors.borderSubtle, paddingBottom: Math.max(48, gateInsets.bottom + 24) }]}>
+            <View style={[gateStyles.sheet, { backgroundColor: themeColors.bgSurface, borderTopColor: themeColors.borderSubtle, paddingBottom: Math.max(24, gateInsets.bottom + 12) }]}>
               {/* Drag handle */}
               <View style={[gateStyles.handle, { backgroundColor: themeColors.borderSubtle }]} />
 
@@ -1783,45 +1807,48 @@ export default function ChatRoomScreen() {
                   <View style={gateStyles.titleWrap}>
                     {business?.icon_url ? (
                       // The owner's uploaded icon next to the name (the emoji stays inline in the title when there is none).
-                      <View style={[gateStyles.roomTitleRow, gamesNotice && gateStyles.titleWithSelector]}>
+                      <View style={[gateStyles.roomTitleRow, gateStyles.titleWithSelector]}>
                         <BusinessIcon iconUrl={business.icon_url} emoji={business.icon_emoji} size={36} radius={10} />
                         <Text style={[gateStyles.roomTitle, { color: themeColors.textPrimary, flexShrink: 1 }]}>
                           {business.name ?? gt('chatRoom.chatRoomFallback')}
                         </Text>
                       </View>
                     ) : (
-                      <Text style={[gateStyles.roomTitle, { color: themeColors.textPrimary }, gamesNotice && gateStyles.titleWithSelector]}>
+                      <Text style={[gateStyles.roomTitle, { color: themeColors.textPrimary }, gateStyles.titleWithSelector]}>
                         {business?.icon_emoji ?? '🏪'}{' '}
                         {business?.name ?? gt('chatRoom.chatRoomFallback')}
                       </Text>
                     )}
-                    {gamesNotice && (
-                      <View style={gateStyles.langSlot}>
-                        <LanguageSelector value={sheetLang} onChange={setSheetLang} label={gtMatch('entry.langA11y')} />
-                      </View>
-                    )}
+                    <View style={gateStyles.langSlot}>
+                      <LanguageSelector value={sheetLang} onChange={setSheetLang} label={gtMatch('entry.langA11y')} />
+                    </View>
                   </View>
                   <Text style={[gateStyles.roomSub, { color: themeColors.textSecondary }]}>
                     {gt('chatRoom.gateSubtitle')}
                   </Text>
-                  <Text testID="chat-retention-24h" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
-                    {gt('chatRoom.retention24h')}
-                  </Text>
-                  {/* Why the location is asked (read BEFORE tapping Enter, which triggers the permission prompt). */}
-                  <Text testID="chat-geo-why" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
-                    {gt('chatRoom.geoWhy', { business: business?.name ?? gt('chatRoom.chatRoomFallback') })}
-                  </Text>
+                  {/* Room for the «you will appear as» row (next round): it goes here, above the card. */}
 
-                  {/* Games entry notice — where the venue has ANY game on (Match and/or Truth or Dare) */}
-                  {(matchAvailable || todAvailable) && (
-                    <MatchEntryNotice
-                      businessName={business?.name ?? gt('chatRoom.chatRoomFallback')}
-                      full={matchNoticeFull}
-                      gamesEnabled={gamesEnabled}
-                      onGamesEnabledChange={handleGamesEnabledChange}
-                      language={sheetLang}
-                    />
-                  )}
+                  {/* One card with the switches, then the safety points */}
+                  <MatchEntryNotice
+                    full={matchNoticeFull}
+                    matchAvailable={matchAvailable}
+                    todAvailable={todAvailable}
+                    gamesEnabled={gamesEnabled}
+                    onGamesEnabledChange={handleGamesEnabledChange}
+                    table={tableChoice}
+                    language={sheetLang}
+                  />
+
+                  {/* Small print */}
+                  <View>
+                    <Text testID="chat-retention-24h" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
+                      {gt('chatRoom.retention24h')}
+                    </Text>
+                    {/* Why the location is asked (read BEFORE tapping Enter, which triggers the permission prompt). */}
+                    <Text testID="chat-geo-why" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
+                      {gt('chatRoom.geoWhy', { business: business?.name ?? gt('chatRoom.chatRoomFallback') })}
+                    </Text>
+                  </View>
 
                   {/* IncognitoToggle */}
                   {INCOGNITO_ENABLED && (
@@ -1852,7 +1879,7 @@ export default function ChatRoomScreen() {
                   ]}
                 >
                   <Text style={[gateStyles.enterBtnLabel, { color: palette.onBrand }]}>
-                    {matchAvailable || todAvailable ? gtMatch('entry.enter') : gt('chatRoom.enterRoom')}
+                    {gtMatch('entry.enter')}
                   </Text>
                 </Pressable>
               )}
@@ -1930,7 +1957,7 @@ export default function ChatRoomScreen() {
                 style={gateStyles.cancelWrap}
               >
                 <Text style={[gateStyles.cancelText, { color: themeColors.textSecondary }]}>
-                  {matchAvailable || gateRefused ? gtMatch('entry.notNow') : gtCommon('actions.cancel')}
+                  {gtMatch('entry.notNow')}
                 </Text>
               </Pressable>
             </View>
@@ -2294,6 +2321,9 @@ export default function ChatRoomScreen() {
         onLeaveVenue={handleLeaveVenue}
         onOwnerSettings={() => navigation.navigate('Settings')}
       />
+      {showTableNotice && tableChoice ? (
+        <TableNoticeSheet table={tableChoice} language={matchLanguage} onDone={() => void acknowledgeTable().then((ok) => { if (!ok) tableSaveFailed(); })} onDismiss={hidingTable ? () => void acknowledgeTable().then((ok) => { if (!ok) tableSaveFailed(); }) : dismissTableNotice} />
+      ) : null}
       <ServiceCallSheet
         visible={serviceSheetVisible}
         roomId={activeRoomId}
@@ -2321,7 +2351,7 @@ export default function ChatRoomScreen() {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const gateStyles = StyleSheet.create({
-  geoWhy: { fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 10 },
+  geoWhy: { fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 6 },
   outsideWrap: { alignItems: 'center', gap: 12, paddingTop: 8 },
   outsideIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   outsideTitle: { fontSize: 20, fontWeight: '700', textAlign: 'center' },

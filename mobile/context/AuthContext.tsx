@@ -30,6 +30,7 @@ import { showAlert } from '../utils/dialog';
 import { setMonitoringUser } from '../services/monitoring';
 import { clearReviewModeCache } from '../services/reviewMode';
 import { adoptMetadataEntry } from '../services/venueEntry';
+import { clearRoomView } from '../services/roomViews';
 
 /** Server-side 18+ confirmation state of the signed-in user. */
 export type AgeStatus = 'loading' | 'confirmed' | 'required' | 'error';
@@ -318,6 +319,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.warn('[AuthContext] Failed to clear push token before sign out:', message);
       }
     }
+    // Migration 299: forget the room on screen while there is still a session.
+    await clearRoomView();
     setLocked(false);
     setJustSignedIn(false);
     setAgeHold(false);

@@ -110,8 +110,11 @@ test('saveMyMatchPrefs does not use upsert (its DO UPDATE would also set user_id
 const notice = read('components/match/MatchEntryNotice.tsx');
 const chat = read('screens/chat/ChatRoomScreen.tsx');
 
-test('the entry sheet has ONE switch (users.settings.gamesEnabled) and no per-game switch', () => {
-  assert.equal((notice.match(/<SwitchRow\b/g) ?? []).length, 1);
+test('the entry sheet has ONE games switch (users.settings.gamesEnabled) and no per-game switch; the other row is "show my table"', () => {
+  assert.equal((notice.match(/<SwitchRow\b/g) ?? []).length, 2);
+  assert.equal((notice.match(/label=\{t\('entry\.gamesGlobal'\)\}/g) ?? []).length, 1);
+  assert.match(notice, /testID="entry-show-table"/);
+  assert.match(notice, /\{gamesAvailable \? \(\s*<SwitchRow/);
   assert.doesNotMatch(notice, /matchOptIn|onMatchOptInChange|games\.map|game\.key/);
   assert.match(notice, /t\('entry\.gamesGlobal'\)/);
   assert.match(notice, /t\('entry\.gamesGlobalHint'\)/);
@@ -131,8 +134,12 @@ test('the sheet has its own ES/EN selector: it uses a fixed translator and never
   assert.match(notice, /testID=\{`entry-lang-\$\{code\}`\}/);
 });
 
-test('the sheet shows when the venue has ANY game (Match or Truth or Dare); the per-venue local flag is gone; matchLeaveVenue stays', () => {
-  assert.match(chat, /\{\(matchAvailable \|\| todAvailable\) && \(\s*<MatchEntryNotice/);
+test('the safety points are always in the sheet; games need ANY game (Match or Truth or Dare); the per-venue local flag is gone; matchLeaveVenue stays', () => {
+  assert.doesNotMatch(chat, /&& \(\s*<MatchEntryNotice/, 'the block is not hidden without games');
+  assert.match(chat, /<MatchEntryNotice[\s\S]*?matchAvailable=\{matchAvailable\}\s*todAvailable=\{todAvailable\}/);
+  assert.match(notice, /const gamesAvailable = matchAvailable \|\| todAvailable;/);
+  assert.match(notice, /POINTS\.filter\(\(\{ key \}\) => key !== 'erased' \|\| matchAvailable\)/, 'only the Match point depends on a game');
+  assert.match(notice, /\{gamesAvailable && \(\s*<>/, 'guide and legal links only with games');
   assert.doesNotMatch(chat, /matchOptIn|MatchOptIn/);
   assert.match(chat, /const matchActive = matchAvailable && gamesEnabled;/);
   assert.match(chat, /if \(matchAvailable && !gamesEnabled\) void matchLeaveVenue\(matchBusinessId\)/);

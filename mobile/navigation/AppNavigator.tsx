@@ -9,6 +9,8 @@
  */
 
 import { claimMyTable } from '../services/tableSeat';
+import { supabase } from '../services/supabase';
+import { fetchIsVenueStaff } from '../services/tableVisibility';
 import { setEntryTableToken } from '../services/venueTable';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -311,7 +313,11 @@ function EntryBridge({ active }: { active: boolean }) {
         // sheet hands it to the framed menu by postMessage.
         setEntryTableToken(entry.roomId, entry.tableQrToken);
         // R-2: tell the server which table this person is at (only shown to others if they turned it on); quiet retries if no presence yet.
-        claimMyTable(entry.tableQrToken);
+        // Owner and employees are never anchored to a table (when it cannot be checked, the server refuses them anyway).
+        void supabase.auth.getSession().then(async ({ data }) => {
+          const staff = await fetchIsVenueStaff(entry.businessId, data.session?.user.id ?? '');
+          if (staff !== true) claimMyTable(entry.tableQrToken);
+        });
         openVenueChat(entry.roomId, entry.tableLabel ?? undefined);
       } catch {
         const again = await confirm(t('entry.networkTitle'), t('entry.networkBody'), {
