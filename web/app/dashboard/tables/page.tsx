@@ -34,7 +34,8 @@ import {
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useActiveBusinessName } from "@/components/dashboard/useActiveBusinessName";
 import { TableDetailPanel, type PanelTable } from "@/components/dashboard/TableDetailPanel";
-import { TableQrModal, type QrTable } from "@/components/dashboard/TableQrModal";
+import { QrModal } from "@/components/dashboard/QrModal";
+import { useQrPrefs, useQrVenue } from "@/components/dashboard/qrShared";
 
 interface TableRow {
   id: string;
@@ -157,7 +158,12 @@ export default function TablesPage() {
   const [detailTable, setDetailTable] = useState<PanelTable | null>(null);
 
   // Per-table QR modal (B5).
-  const [qrTable, setQrTable] = useState<QrTable | null>(null);
+  const [qrTableId, setQrTableId] = useState<string | null>(null);
+  const qrVenue = useQrVenue(activeId);
+  const [qrOpts, setQrOpts] = useQrPrefs(activeId);
+
+  // short_code is not in TableRow (migration 199, not in the generated types): read through a cast.
+  const qrRow = rows.find((r) => r.id === qrTableId) as (TableRow & { short_code?: string | null }) | undefined;
 
   const load = useCallback(async () => {
     if (!activeId || !isSupabaseConfigured) {
@@ -649,7 +655,7 @@ export default function TablesPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setQrTable({ id: r.id, label: r.label, qr_token: r.qr_token, short_code: (r as { short_code?: string | null }).short_code ?? null, room_id: r.room_id })}
+                            onClick={() => setQrTableId(r.id)}
                             aria-label={t("tablesQrAria", { label: r.label })}
                             title={t("tablesQrAria", { label: r.label })}
                             style={ICON_BTN}
@@ -676,7 +682,16 @@ export default function TablesPage() {
         />
       )}
 
-      {qrTable && <TableQrModal table={qrTable} onClose={() => setQrTable(null)} />}
+      {qrRow && qrVenue && (
+        <QrModal
+          target={{ kind: "table", id: qrRow.id, label: qrRow.label, qrToken: qrRow.qr_token, shortCode: qrRow.short_code ?? null }}
+          venue={qrVenue}
+          opts={qrOpts}
+          onOpts={setQrOpts}
+          onClose={() => setQrTableId(null)}
+          onTableChanged={(id, qrToken, shortCode) => setRows((prev) => prev.map((r) => (r.id === id ? ({ ...r, qr_token: qrToken, short_code: shortCode } as TableRow) : r)))}
+        />
+      )}
     </Shell>
   );
 }

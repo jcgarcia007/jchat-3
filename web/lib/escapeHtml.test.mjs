@@ -10,8 +10,9 @@ test("escapes the characters that open markup", () => {
   assert.equal(escapeHtml("Mesa 5"), "Mesa 5");
 });
 
-test("the table QR print window escapes the owner's table label", () => {
-  const src = readFileSync(new URL("../components/dashboard/TableQrModal.tsx", import.meta.url), "utf8");
+test("the QR print window escapes the owner's table and venue names", () => {
+  const src = readFileSync(new URL("../components/dashboard/QrModal.tsx", import.meta.url), "utf8");
   assert.match(src, /import \{ escapeHtml \} from "@\/lib\/escapeHtml"/);
-  assert.match(src, /const title = escapeHtml\(t\("tablesQrModalTitle", \{ label: table\.label \}\)\)/);
+  assert.match(src, /const heading = escapeHtml\(title\)/);
+  assert.match(src, /\$\{escapeHtml\(venue\.name\)\}/);
 });

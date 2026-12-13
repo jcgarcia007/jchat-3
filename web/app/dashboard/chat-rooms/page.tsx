@@ -22,11 +22,14 @@ import {
   IconUsers,
   IconX,
   IconQrcode,
-  IconLoader2,
-  IconDownload,
-  IconRefresh,
+  IconPrinter,
+  IconFileZip,
+  IconArmchair,
 } from "@tabler/icons-react";
-import { roomQrUrl, generateStyledQrPngDataUrl, downloadStyledQrPdf, downloadDataUrl } from "@/services/qr";
+import { qrSheetPdf, qrZip, roomQrUrl, saveBlob, tableQrUrl, type QrPrintItem } from "@/services/qr";
+import { qrFileName, uniqueFileNames } from "@/lib/qrRender";
+import { QrModal, type QrTarget } from "@/components/dashboard/QrModal";
+import { chosenLogo, QrThumb, useQrLogos, useQrPrefs, useQrVenue } from "@/components/dashboard/qrShared";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { resolveActiveBusiness, type ActiveBusiness } from "@/lib/business";
 import { NoBusinessCTA } from "@/components/dashboard/NoBusinessCTA";
@@ -44,6 +47,18 @@ interface RoomRow {
   chat_theme_id: number;
   member_count: number;
 }
+
+interface TableRow {
+  id: string;
+  label: string;
+  qr_token: string;
+  short_code: string | null;
+  room_id: string | null;
+  is_active: boolean;
+}
+
+/** Key of the main room in the print selection (tables use their id). */
+const MAIN = "main";
 
 type RoomType = "Main" | "Event" | "Private" | "Sub-room";
 
@@ -101,84 +116,90 @@ export default function ChatRoomsPage() {
   const [themeRoom, setThemeRoom] = useState<RoomRow | null>(null);
   const [savingTheme, setSavingTheme] = useState(false);
 
-  // QR modal
-  const [qrRoom, setQrRoom] = useState<RoomRow | null>(null);
-  // qr_token is no longer read from the rooms table (S1 lockdown); fetched on demand
-  // via the get_room_qr_token RPC (owner/admin only) when the QR modal opens.
-  const [qrToken, setQrToken] = useState<string | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [qrGenerating, setQrGenerating] = useState(false);
-  const [qrRenewing, setQrRenewing] = useState(false);
-  const [qrRenewError, setQrRenewError] = useState<string | null>(null);
+  // QR: one window for tables and rooms; the tables list shares its style with the window.
+  const [tables, setTables] = useState<TableRow[]>([]);
+  const [qrTarget, setQrTarget] = useState<QrTarget | null>(null);
+  const [mainToken, setMainToken] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [exporting, setExporting] = useState(false);
 
-  async function openQr(room: RoomRow) {
-    setQrRoom(room);
-    setQrToken(null);
-    setQrDataUrl(null);
-    setQrGenerating(true);
-    setQrRenewError(null);
+  const t_qr = useTranslations("dashboardQr");
+  const venue = useQrVenue(business?.id);
+  const [qrOpts, setQrOpts] = useQrPrefs(business?.id);
+  const logos = useQrLogos(venue?.logo_url);
+  const logo = chosenLogo(qrOpts, logos);
+
+  const mainRoom = rooms.find((r) => r.is_main) ?? null;
+  // A room that belongs to a table has no QR of its own here: it is reached through the table's QR.
+  const tableRoomIds = new Set(tables.map((tb) => tb.room_id).filter(Boolean));
+  const otherRooms = rooms.filter((r) => !r.is_main && !tableRoomIds.has(r.id));
+  const activeTables = tables.filter((tb) => tb.is_active);
+  const shownMainToken = isSupabaseConfigured ? mainToken : mainRoom ? `demo-${mainRoom.id}` : null;
+
+  const mainRoomId = mainRoom?.id ?? null;
+  useEffect(() => {
+    if (!mainRoomId || !isSupabaseConfigured) return;
+    let active = true;
+    void supabase.rpc("get_room_qr_token", { p_room_id: mainRoomId }).then(({ data }) => {
+      if (active && typeof data === "string") setMainToken(data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [mainRoomId]);
+
+  function toggle(key: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  function selectedItems(): QrPrintItem[] {
+    const venueName = venue?.name ?? business?.name ?? "JChat";
+    const items: QrPrintItem[] = [];
+    if (selected.has(MAIN) && mainRoom && shownMainToken) {
+      items.push({ url: roomQrUrl(shownMainToken), venue: venueName, name: mainRoom.name, fileName: qrFileName(venueName, mainRoom.name) });
+    }
+    for (const tb of activeTables) {
+      if (selected.has(tb.id)) items.push({ url: tableQrUrl(tb.qr_token), venue: venueName, name: tb.label, fileName: qrFileName(venueName, tb.label) });
+    }
+    const names = uniqueFileNames(items.map((i) => i.fileName));
+    return items.map((item, i) => ({ ...item, fileName: names[i] }));
+  }
+
+  async function printSelected() {
+    // Opened in the click, filled after: a window opened after an await is blocked. Blocked anyway → download.
+    const w = window.open("", "_blank");
+    setExporting(true);
+    setError(null);
     try {
-      let token: string;
-      if (!isSupabaseConfigured) {
-        token = `demo-${room.id}`;
+      const pdf = await qrSheetPdf(selectedItems(), qrOpts, logo, { cta: t_qr("cta") });
+      if (w) {
+        const href = URL.createObjectURL(pdf);
+        w.location.href = href;
+        setTimeout(() => URL.revokeObjectURL(href), 60_000);
       } else {
-        const { data, error: rpcErr } = await supabase.rpc("get_room_qr_token", { p_room_id: room.id });
-        if (rpcErr || typeof data !== "string") {
-          setQrRenewError(t("chatRoomsQrFetchError"));
-          setQrGenerating(false);
-          return;
-        }
-        token = data;
+        saveBlob(pdf, `${qrFileName(venue?.name ?? "JChat", "qr")}.pdf`);
       }
-      setQrToken(token);
-      const u = await generateStyledQrPngDataUrl(roomQrUrl(token));
-      setQrDataUrl(u);
     } catch {
-      // qrDataUrl stays null → the modal shows the "Error al generar" fallback.
+      w?.close();
+      setError(t_qr("fileError"));
     } finally {
-      setQrGenerating(false);
+      setExporting(false);
     }
   }
 
-  async function renewQr() {
-    if (!qrRoom) return;
-    const confirmed = window.confirm(t("chatRoomsRenewConfirm"));
-    if (!confirmed) return;
-
-    setQrRenewing(true);
-    setQrRenewError(null);
-
+  async function downloadZip() {
+    setExporting(true);
+    setError(null);
     try {
-      let newToken: string;
-      if (!isSupabaseConfigured) {
-        newToken = `demo-main-${Date.now().toString(16).slice(-8)}`;
-      } else {
-        const { data, error: rpcErr } = await supabase.rpc("regenerate_room_qr_token", {
-          _room_id: qrRoom.id,
-        });
-        if (rpcErr) {
-          const msg = (rpcErr as { message?: string }).message ?? "";
-          setQrRenewError(
-            msg.includes("not_authorized")
-              ? t("chatRoomsRenewNoPermission")
-              : t("chatRoomsRenewError"),
-          );
-          return;
-        }
-        newToken = data as string;
-      }
-
-      setQrToken(newToken);
-
-      setQrDataUrl(null);
-      setQrGenerating(true);
-      void generateStyledQrPngDataUrl(roomQrUrl(newToken))
-        .then((u) => { setQrDataUrl(u); setQrGenerating(false); })
-        .catch(() => { setQrGenerating(false); });
+      saveBlob(await qrZip(selectedItems(), qrOpts, logo), `${qrFileName(venue?.name ?? "JChat", "qr")}.zip`);
     } catch {
-      setQrRenewError(t("chatRoomsRenewError"));
+      setError(t_qr("fileError"));
     } finally {
-      setQrRenewing(false);
+      setExporting(false);
     }
   }
 
@@ -219,6 +240,16 @@ export default function ChatRoomsPage() {
           .then(({ data: msgs }) => new Set((msgs ?? []).map((m) => m.user_id as string)).size),
       ),
     );
+    const { data: tableData, error: tablesErr } = await supabase
+      .from("tables")
+      .select("id, label, qr_token, short_code, room_id, is_active")
+      .eq("business_id", bizId)
+      .order("floor", { ascending: true })
+      .order("sort", { ascending: true })
+      .order("label", { ascending: true });
+    if (tablesErr) throw tablesErr;
+    // tables.short_code (migration 199) is not in the generated types yet → via unknown.
+    setTables((tableData ?? []) as unknown as TableRow[]);
     setRooms(base.map((r, i) => ({ ...r, member_count: counts[i] })));
   }
 
@@ -288,6 +319,35 @@ export default function ChatRoomsPage() {
     } finally {
       setCreating(false);
     }
+  }
+
+  function openRoomQr(room: RoomRow) {
+    setQrTarget({ kind: "room", id: room.id, name: room.name });
+  }
+
+  function openTableQr(tb: TableRow) {
+    setQrTarget({ kind: "table", id: tb.id, label: tb.label, qrToken: tb.qr_token, shortCode: tb.short_code });
+  }
+
+  /** What every room keeps: open the chat, its theme and the public page. */
+  function roomActions(r: RoomRow) {
+    return (
+      <>
+        <Link href={`/dashboard/chat?room=${r.id}`} style={action}>
+          <IconMessages size={14} />
+          {t("chatRoomsOpenChatButton")}
+        </Link>
+        <button type="button" onClick={() => setThemeRoom(r)} title={t("chatRoomsChangeThemeTitle")} style={action}>
+          <span aria-hidden style={{ width: "12px", height: "12px", borderRadius: "50%", background: getChatTheme(r.chat_theme_id).accent, border: "1px solid var(--db-border)", flexShrink: 0 }} />
+          {t("chatRoomsThemeButton")}
+        </button>
+        {business?.slug && (
+          <a href={`/b/${business.slug}`} style={action}>
+            {t("eventsManageButton")}
+          </a>
+        )}
+      </>
+    );
   }
 
   if (!loading && needsRegister) {
@@ -434,388 +494,169 @@ export default function ChatRoomsPage() {
 
       {loading ? (
         <div style={{ padding: "40px", color: "var(--db-text-secondary)", fontSize: "14px" }}>{tCommon("loading")}</div>
-      ) : rooms.length === 0 && !error ? (
-        <div
-          style={{
-            padding: "40px",
-            textAlign: "center",
-            color: "var(--db-text-secondary)",
-            fontSize: "14px",
-            background: "var(--db-bg-surface)",
-            border: "1px solid var(--db-border)",
-            borderRadius: "var(--db-radius-card)",
-          }}
-        >
-          {t("chatRoomsEmptyState")}
-        </div>
-      ) : (
-        <div style={{ background: "var(--db-bg-surface)", border: "1px solid var(--db-border)", borderRadius: "var(--db-radius-card)", overflow: "hidden" }}>
-          {/* Header */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 110px 70px 360px",
-              gap: "12px",
-              padding: "12px 20px",
-              fontSize: "11px",
-              fontWeight: 700,
-              color: "var(--db-text-tertiary)",
-              letterSpacing: "0.05em",
-              textTransform: "uppercase",
-              borderBottom: "1px solid var(--db-border)",
-            }}
-          >
-            <span>{t("chatRoomsColRoom")}</span>
-            <span>{t("chatRoomsColType")}</span>
-            <span style={{ textAlign: "right" }}>{t("chatRoomsColMembers")}</span>
-            <span style={{ textAlign: "right" }}>{t("chatRoomsColAction")}</span>
-          </div>
-
-          {rooms.map((r) => {
-            const type = roomType(r);
-            const meta = TYPE_META[type];
-            const TypeIcon = meta.icon;
-            return (
-              <div
-                key={r.id}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 110px 70px 360px",
-                  gap: "12px",
-                  padding: "14px 20px",
-                  alignItems: "center",
-                  borderBottom: "1px solid var(--db-border)",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
-                  <span style={{ fontSize: "18px" }}>{r.icon ?? "💬"}</span>
-                  <span
-                    style={{
-                      fontSize: "14px",
-                      fontWeight: 600,
-                      color: "var(--db-text-primary)",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {r.name}
-                  </span>
-                  {!r.is_active && <span style={{ fontSize: "11px", color: "var(--db-text-tertiary)" }}>{t("chatRoomsInactiveBadge")}</span>}
+      ) : !error || rooms.length > 0 ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          {/* 1 · Main room */}
+          <section aria-labelledby="salas-main">
+            <h2 id="salas-main" style={sectionTitle}>{t_qr("mainRoom")}</h2>
+            {mainRoom ? (
+              <div style={{ ...card, border: "1px solid var(--db-accent)", padding: "16px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px" }}>
+                <input type="checkbox" checked={selected.has(MAIN)} onChange={() => toggle(MAIN)} aria-label={t_qr("selectOne", { name: mainRoom.name })} style={checkbox} />
+                {shownMainToken && logos.ready ? (
+                  <QrThumb url={roomQrUrl(shownMainToken)} opts={qrOpts} logo={logo} size={96} alt={t_qr("qrAlt", { name: mainRoom.name })} />
+                ) : (
+                  <span style={{ width: 96, height: 96, borderRadius: "6px", background: "var(--db-bg-elevated)" }} />
+                )}
+                <div style={{ flex: 1, minWidth: "160px" }}>
+                  <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--db-text-primary)" }}>
+                    <span aria-hidden>{mainRoom.icon ?? "💬"} </span>{mainRoom.name}
+                    {!mainRoom.is_active && <span style={inactive}> {t("chatRoomsInactiveBadge")}</span>}
+                  </div>
+                  <div style={{ fontSize: "13px", color: "var(--db-text-secondary)", display: "flex", alignItems: "center", gap: "5px" }}>
+                    <IconUsers size={14} /> {t_qr("members", { count: mainRoom.member_count })}
+                  </div>
                 </div>
+                <div style={actions}>
+                  <button type="button" onClick={() => openRoomQr(mainRoom)} disabled={!venue} style={{ ...action, background: "var(--db-accent)", color: "var(--db-accent-text)", border: "none" }}>
+                    <IconQrcode size={14} /> {t_qr("viewQr")}
+                  </button>
+                  {roomActions(mainRoom)}
+                </div>
+              </div>
+            ) : (
+              <div style={empty}>{t_qr("noMainRoom")}</div>
+            )}
+          </section>
 
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "13px", color: meta.color, fontWeight: 600 }}>
-                  <TypeIcon size={14} />
-                  {roomTypeLabel(type, t)}
-                </span>
-
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "14px", fontWeight: 600, color: "var(--db-text-primary)", justifyContent: "flex-end" }}>
-                  <IconUsers size={14} color="var(--db-text-tertiary)" />
-                  {r.member_count}
-                </span>
-
-                <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
-                  <Link
-                    href={`/dashboard/chat?room=${r.id}`}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      padding: "7px 12px",
-                      borderRadius: "var(--db-radius)",
-                      background: "var(--db-accent)",
-                      color: "var(--db-accent-text)",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      textDecoration: "none",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    <IconMessages size={14} />
-                    {t("chatRoomsOpenChatButton")}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setThemeRoom(r)}
-                    title={t("chatRoomsChangeThemeTitle")}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      padding: "7px 10px",
-                      borderRadius: "var(--db-radius)",
-                      border: "1px solid var(--db-border)",
-                      background: "var(--db-bg-elevated)",
-                      color: "var(--db-text-secondary)",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    <span
-                      aria-hidden
-                      style={{
-                        width: "12px",
-                        height: "12px",
-                        borderRadius: "50%",
-                        background: getChatTheme(r.chat_theme_id).accent,
-                        border: "1px solid var(--db-border)",
-                        flexShrink: 0,
+          {/* 2 · Table subchats */}
+          <section aria-labelledby="salas-tables">
+            <h2 id="salas-tables" style={sectionTitle}>{t_qr("tablesSection")}</h2>
+            {activeTables.length === 0 ? (
+              <div style={empty}>
+                {t_qr("noTables")} <Link href="/dashboard/tables" style={link}>{t_qr("goToTables")}</Link>
+              </div>
+            ) : (
+              <div style={card}>
+                <div style={{ ...actions, justifyContent: "flex-start", alignItems: "center", padding: "12px 16px", borderBottom: "1px solid var(--db-border)" }}>
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 600, color: "var(--db-text-primary)", marginRight: "auto" }}>
+                    <input
+                      type="checkbox"
+                      checked={activeTables.every((tb) => selected.has(tb.id))}
+                      onChange={(e) => {
+                        const all = e.target.checked;
+                        setSelected((prev) => {
+                          const next = new Set(prev);
+                          for (const tb of activeTables) {
+                            if (all) next.add(tb.id);
+                            else next.delete(tb.id);
+                          }
+                          return next;
+                        });
                       }}
+                      style={checkbox}
                     />
-                    {t("chatRoomsThemeButton")}
+                    {t_qr("selectAll")}
+                  </label>
+                  <button type="button" onClick={() => void printSelected()} disabled={!selected.size || !logos.ready || exporting} style={{ ...action, opacity: selected.size ? 1 : 0.5 }}>
+                    <IconPrinter size={14} /> {t_qr("printSelected", { count: selected.size })}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => { void openQr(r); }}
-                    title={t("chatRoomsViewQrTitle")}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      padding: "7px 10px",
-                      borderRadius: "var(--db-radius)",
-                      border: "1px solid var(--db-border)",
-                      background: "var(--db-bg-elevated)",
-                      color: "var(--db-accent)",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      whiteSpace: "nowrap",
-                      opacity: 1,
-                    }}
-                  >
-                    <IconQrcode size={14} />
-                    {t("chatRoomsQrButton")}
+                  <button type="button" onClick={() => void downloadZip()} disabled={!selected.size || !logos.ready || exporting} style={{ ...action, opacity: selected.size ? 1 : 0.5 }}>
+                    <IconFileZip size={14} /> {t_qr("zip")}
                   </button>
-                  {business?.slug && (
-                    <a
-                      href={`/b/${business.slug}`}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "4px",
-                        padding: "7px 10px",
-                        borderRadius: "var(--db-radius)",
-                        background: "var(--db-bg-elevated)",
-                        color: "var(--db-text-secondary)",
-                        fontSize: "13px",
-                        fontWeight: 600,
-                        textDecoration: "none",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {t("eventsManageButton")}
-                    </a>
-                  )}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* QR modal — preview + download */}
-      {qrRoom && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("chatRoomsQrModalAria", { name: qrRoom.name })}
-          onClick={(e) => { if (e.target === e.currentTarget) { setQrRoom(null); setQrToken(null); setQrRenewError(null); } }}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 200,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "rgba(0,0,0,0.55)",
-            padding: "16px",
-          }}
-        >
-          <div
-            style={{
-              background: "var(--db-bg-surface)",
-              border: "1px solid var(--db-border)",
-              borderRadius: "var(--db-radius-card)",
-              padding: "24px",
-              width: "340px",
-              maxWidth: "100%",
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-            }}
-          >
-            {/* Header */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <IconQrcode size={18} color="var(--db-accent)" />
-                <h2 style={{ fontSize: "16px", fontWeight: 700, color: "var(--db-text-primary)", margin: 0 }}>
-                  {qrRoom.name}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => void renewQr()}
-                  disabled={qrRenewing || qrGenerating}
-                  title={t("chatRoomsRenewCodeTitle")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: "26px",
-                    height: "26px",
-                    borderRadius: "var(--db-radius)",
-                    border: "1px solid var(--db-border)",
-                    background: "var(--db-bg-elevated)",
-                    color: "var(--db-text-secondary)",
-                    cursor: qrRenewing || qrGenerating ? "not-allowed" : "pointer",
-                    opacity: qrRenewing || qrGenerating ? 0.5 : 1,
-                    padding: 0,
-                    flexShrink: 0,
-                  }}
-                >
-                  {qrRenewing
-                    ? <IconLoader2 size={13} className="spin" />
-                    : <IconRefresh size={13} />}
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setQrRoom(null); setQrToken(null); setQrRenewError(null); }}
-                aria-label={t("tablesQrModalCloseAria")}
-                style={{ border: "none", background: "transparent", color: "var(--db-text-secondary)", cursor: "pointer", padding: "4px" }}
-              >
-                <IconX size={20} />
-              </button>
-            </div>
-
-            {/* Renew error */}
-            {qrRenewError && (
-              <div
-                role="alert"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "8px 12px",
-                  borderRadius: "var(--db-radius)",
-                  background: "rgba(239,68,68,0.12)",
-                  color: "var(--db-danger)",
-                  fontSize: "12px",
-                }}
-              >
-                <IconAlertCircle size={14} />
-                {qrRenewError}
+                <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                  {activeTables.map((tb) => {
+                    const sub = rooms.find((r) => r.id === tb.room_id && r.is_active) ?? null;
+                    return (
+                      <li key={tb.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", padding: "12px 16px", borderBottom: "1px solid var(--db-border)" }}>
+                        <input type="checkbox" checked={selected.has(tb.id)} onChange={() => toggle(tb.id)} aria-label={t_qr("selectOne", { name: tb.label })} style={checkbox} />
+                        {logos.ready ? (
+                          <QrThumb url={tableQrUrl(tb.qr_token)} opts={qrOpts} logo={logo} alt={t_qr("qrAlt", { name: tb.label })} />
+                        ) : (
+                          <span style={{ width: 64, height: 64 }} />
+                        )}
+                        <div style={{ flex: 1, minWidth: "110px" }}>
+                          <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--db-text-primary)", overflowWrap: "anywhere" }}>
+                            <IconArmchair size={14} aria-hidden /> {tb.label}
+                          </div>
+                          <div style={{ fontSize: "12px", color: sub ? "var(--db-success)" : "var(--db-text-tertiary)" }}>
+                            {sub ? t_qr("subchatOn") : t_qr("subchatOff")}
+                            {!sub && (
+                              <>
+                                {" · "}
+                                <Link href="/dashboard/tables" style={link}>{t_qr("enableSubchat")}</Link>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <div style={actions}>
+                          <button type="button" onClick={() => openTableQr(tb)} disabled={!venue} aria-label={t_qr("viewQrOf", { name: tb.label })} style={{ ...action, color: "var(--db-accent)" }}>
+                            <IconQrcode size={14} /> {t_qr("viewQr")}
+                          </button>
+                          {sub && roomActions(sub)}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
+          </section>
 
-            {/* QR preview */}
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: "var(--db-radius-card)",
-                padding: "16px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                minHeight: "240px",
-              }}
-            >
-              {qrGenerating ? (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", color: "#888", fontSize: "13px" }}>
-                  <IconLoader2 size={28} className="spin" style={{ color: "#5C7CFA" }} />
-                  {t("chatRoomsGeneratingQr")}
-                </div>
-              ) : qrDataUrl ? (
-                <img
-                  src={qrDataUrl}
-                  alt={t("chatRoomsQrAltText", { name: qrRoom.name })}
-                  style={{ width: "100%", maxWidth: "240px", height: "auto", display: "block" }}
-                />
-              ) : (
-                <span style={{ color: "#888", fontSize: "13px" }}>{t("chatRoomsQrGenerateError")}</span>
-              )}
-            </div>
-
-            {/* URL */}
-            {qrToken && (
-              <p style={{
-                fontSize: "11px",
-                color: "var(--db-text-secondary)",
-                textAlign: "center",
-                margin: 0,
-                wordBreak: "break-all",
-                fontFamily: "monospace",
-              }}>
-                {roomQrUrl(qrToken)}
-              </p>
-            )}
-
-            {/* Download buttons */}
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                type="button"
-                disabled={!qrDataUrl || !qrToken}
-                onClick={() => {
-                  if (!qrDataUrl || !qrToken) return;
-                  downloadDataUrl(qrDataUrl, `qr-${qrToken}.png`);
-                }}
-                style={{
-                  flex: 1,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px",
-                  padding: "9px 12px",
-                  borderRadius: "var(--db-radius)",
-                  border: "1px solid var(--db-border)",
-                  background: "var(--db-bg-elevated)",
-                  color: "var(--db-text-primary)",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  cursor: qrDataUrl ? "pointer" : "default",
-                  opacity: qrDataUrl ? 1 : 0.5,
-                }}
-              >
-                <IconDownload size={14} />
-                PNG
-              </button>
-              <button
-                type="button"
-                disabled={!qrDataUrl || !qrToken}
-                onClick={() => {
-                  if (!qrToken) return;
-                  void downloadStyledQrPdf(
-                    roomQrUrl(qrToken),
-                    `qr-${qrToken}`,
-                    business?.name ?? "JChat",
-                    qrRoom.name
+          {/* 3 · Other rooms */}
+          <section aria-labelledby="salas-other">
+            <h2 id="salas-other" style={sectionTitle}>{t_qr("otherRooms")}</h2>
+            {otherRooms.length === 0 ? (
+              <div style={empty}>{t_qr("noOtherRooms")}</div>
+            ) : (
+              <ul style={{ ...card, listStyle: "none", margin: 0, padding: 0 }}>
+                {otherRooms.map((r) => {
+                  const type = roomType(r);
+                  const meta = TYPE_META[type];
+                  const TypeIcon = meta.icon;
+                  return (
+                    <li key={r.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", padding: "12px 16px", borderBottom: "1px solid var(--db-border)" }}>
+                      <div style={{ flex: 1, minWidth: "160px" }}>
+                        <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--db-text-primary)", overflowWrap: "anywhere" }}>
+                          <span aria-hidden>{r.icon ?? "💬"} </span>{r.name}
+                          {!r.is_active && <span style={inactive}> {t("chatRoomsInactiveBadge")}</span>}
+                        </div>
+                        <div style={{ display: "flex", gap: "10px", fontSize: "12px", color: "var(--db-text-secondary)" }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", color: meta.color, fontWeight: 600 }}>
+                            <TypeIcon size={13} /> {roomTypeLabel(type, t)}
+                          </span>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                            <IconUsers size={13} /> {t_qr("members", { count: r.member_count })}
+                          </span>
+                        </div>
+                      </div>
+                      <div style={actions}>
+                        <button type="button" onClick={() => openRoomQr(r)} disabled={!venue} aria-label={t_qr("viewQrOf", { name: r.name })} style={{ ...action, color: "var(--db-accent)" }}>
+                          <IconQrcode size={14} /> {t_qr("viewQr")}
+                        </button>
+                        {roomActions(r)}
+                      </div>
+                    </li>
                   );
-                }}
-                style={{
-                  flex: 1,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px",
-                  padding: "9px 12px",
-                  borderRadius: "var(--db-radius)",
-                  background: "var(--db-accent)",
-                  color: "var(--db-accent-text)",
-                  border: "none",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  cursor: qrDataUrl ? "pointer" : "default",
-                  opacity: qrDataUrl ? 1 : 0.5,
-                }}
-              >
-                <IconDownload size={14} />
-                PDF
-              </button>
-            </div>
-          </div>
+                })}
+              </ul>
+            )}
+          </section>
         </div>
+      ) : null}
+
+      {qrTarget && venue && (
+        <QrModal
+          target={qrTarget}
+          venue={venue}
+          opts={qrOpts}
+          onOpts={setQrOpts}
+          onClose={() => setQrTarget(null)}
+          onTableChanged={(id, qrToken, shortCode) => setTables((prev) => prev.map((tb) => (tb.id === id ? { ...tb, qr_token: qrToken, short_code: shortCode } : tb)))}
+          onRoomChanged={(id, qrToken) => {
+            if (id === mainRoomId) setMainToken(qrToken);
+          }}
+        />
       )}
 
       {/* Theme picker modal — 15 chat themes with color previews */}
@@ -917,6 +758,29 @@ export default function ChatRoomsPage() {
     </div>
   );
 }
+
+const sectionTitle: React.CSSProperties = { fontSize: "13px", fontWeight: 700, color: "var(--db-text-secondary)", textTransform: "uppercase", letterSpacing: "0.04em", margin: "0 0 8px" };
+const card: React.CSSProperties = { background: "var(--db-bg-surface)", border: "1px solid var(--db-border)", borderRadius: "var(--db-radius-card)", overflow: "hidden" };
+const empty: React.CSSProperties = { ...card, padding: "20px", fontSize: "14px", color: "var(--db-text-secondary)" };
+const actions: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: "8px", justifyContent: "flex-end" };
+const action: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "6px",
+  padding: "7px 10px",
+  borderRadius: "var(--db-radius)",
+  border: "1px solid var(--db-border)",
+  background: "var(--db-bg-elevated)",
+  color: "var(--db-text-primary)",
+  fontSize: "13px",
+  fontWeight: 600,
+  cursor: "pointer",
+  textDecoration: "none",
+  whiteSpace: "nowrap",
+};
+const checkbox: React.CSSProperties = { width: "18px", height: "18px", accentColor: "var(--db-accent)", flexShrink: 0 };
+const link: React.CSSProperties = { color: "var(--db-accent)", fontWeight: 600 };
+const inactive: React.CSSProperties = { fontSize: "11px", fontWeight: 400, color: "var(--db-text-tertiary)" };
 
 const labelStyle: React.CSSProperties = {
   display: "block",
