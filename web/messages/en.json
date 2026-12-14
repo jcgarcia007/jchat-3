@@ -4231,6 +4231,8 @@
     }
   },
   "reportsAdmin": {
+    "venueNickname": "Nickname at {venue}: “{nickname}”",
+    "venueNicknameInferred": "Nickname at {venue}: “{nickname}” (venue inferred from co-presence)",
     "reviewStars": "{n} of 5 stars",
     "reviewResponse": "Venue response",
     "tab": {

@@ -25,3 +25,4 @@ Misma tabla que `COLLECTED_DATA_TYPES` en `mobile/app.config.ts` (el privacy man
 Notas:
 - Payment Info en vez de Other Financial Info: el número de tarjeta se teclea en los campos de Stripe; la app no lo guarda en sus servidores.
 - Google Play (Data safety) debe decir lo mismo: ubicación precisa, fotos, audio, mensajes, correo, nombre, teléfono opcional, ID de usuario, compras, información de pago (Stripe), fallos y rendimiento (Sentry), año de nacimiento.
+- **2026-12-13 (nombre por local y mesa visible): ninguna casilla cambia.** El apodo de un local es contenido del usuario visible para otros usuarios del local (ya cubierto por *Name* y *Other User Content*). La mesa la declara la propia persona al escanear su QR (no es ubicación del dispositivo) y puede ocultarla.

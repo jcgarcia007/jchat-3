@@ -534,5 +534,26 @@
     "cardA11y": "{{name}}",
     "cardTableA11y": "{{name}}, {{table}}",
     "listA11y": "Personas en el local"
+  },
+  "venueName": {
+    "seenAs": "Te verán como",
+    "change": "Cambiar",
+    "onlyPhoto": "Solo tu foto",
+    "changeA11y": "Cambiar cómo te ven. Ahora: {{name}}",
+    "title": "Tu nombre en {{venue}}",
+    "subtitle": "En el chat, la galería y los juegos.",
+    "optionName": "Mi nombre",
+    "optionUsername": "Mi usuario",
+    "optionNickname": "Un apodo para este local",
+    "placeholder": "Tu apodo",
+    "help": "Máx. 20. Es un apodo, no anonimato: quien abra tu perfil ve tu @. En mensajes directos se usa tu nombre real.",
+    "done": "Listo",
+    "menu": "Tu nombre aquí",
+    "clash": "Alguien que está aquí ya usa «{{nickname}}». Elige otro; mientras tanto te ven por tu nombre.",
+    "errorTaken": "Alguien que está aquí ya usa ese apodo.",
+    "errorNotAllowed": "Ese apodo no está permitido.",
+    "errorTooSoon": "Podrás cambiarlo en {{count}} min.",
+    "errorEmpty": "Escribe un apodo.",
+    "errorUnknown": "No se pudo guardar. Inténtalo de nuevo."
   }
 }

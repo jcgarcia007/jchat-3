@@ -16,6 +16,8 @@ export interface ProfileRow {
   id: string;
   name?: string | null;
   avatar?: string | null;
+  /** "@handle" beside a venue nickname (migration 301): only sent to the owner, the staff and yourself. */
+  handle?: string | null;
 }
 
 export type ProfileFetcher = (ids: string[]) => Promise<ProfileRow[]>;
@@ -30,10 +32,13 @@ export interface SenderMessage {
 export interface ProfileCache {
   readonly names: Map<string, string>;
   readonly avatars: Map<string, string | null>;
+  readonly handles: Map<string, string>;
   /** True when this user's profile has been loaded (even if they have no photo). */
   known(id: string | null | undefined): boolean;
   /** Stores a profile (own profile, a hydrated page…). */
-  prime(id: string, profile: { name?: string | null; avatar?: string | null }): void;
+  prime(id: string, profile: { name?: string | null; avatar?: string | null; handle?: string | null }): void;
+  /** Asks again for people already known (somebody changed their venue name). Returns the ids whose name changed. */
+  reload(ids: ReadonlyArray<string>): Promise<string[]>;
   /** Makes sure the given users are loaded: cache hits cost nothing, in-flight lookups are shared, the rest is ONE fetch. */
   ensure(ids: ReadonlyArray<string | null | undefined>): Promise<void>;
   /** The message with the author's name / photo when known; unchanged otherwise (and for incognito senders). */
@@ -43,6 +48,7 @@ export interface ProfileCache {
 export function createProfileCache(fetcher: ProfileFetcher): ProfileCache {
   const names = new Map<string, string>();
   const avatars = new Map<string, string | null>();
+  const handles = new Map<string, string>();
   const inflight = new Map<string, Promise<void>>();
 
   const known = (id: string | null | undefined): boolean => !!id && avatars.has(id);
@@ -50,6 +56,27 @@ export function createProfileCache(fetcher: ProfileFetcher): ProfileCache {
   const prime: ProfileCache['prime'] = (id, profile) => {
     if (profile.name) names.set(id, profile.name);
     avatars.set(id, profile.avatar ?? null);
+    if (profile.handle) handles.set(id, profile.handle);
+    else handles.delete(id);
+  };
+
+  const reload: ProfileCache['reload'] = async (ids) => {
+    const wanted = [...new Set(ids.filter(Boolean))];
+    if (wanted.length === 0) return [];
+    let rows: ProfileRow[];
+    try {
+      rows = await fetcher(wanted);
+    } catch {
+      return []; // keep what there was
+    }
+    const changed: string[] = [];
+    for (const row of rows) {
+      const before = names.get(row.id);
+      if (!row.name) names.delete(row.id);
+      prime(row.id, row);
+      if (names.get(row.id) !== before) changed.push(row.id);
+    }
+    return changed;
   };
 
   const ensure: ProfileCache['ensure'] = (ids) => {
@@ -64,7 +91,7 @@ export function createProfileCache(fetcher: ProfileFetcher): ProfileCache {
     if (toFetch.length > 0) {
       const request = fetcher(toFetch)
         .then((rows) => {
-          for (const row of rows) prime(row.id, { name: row.name, avatar: row.avatar });
+          for (const row of rows) prime(row.id, row);
           // Asked for but not returned = no visible profile: remember it, do not ask again for every message.
           for (const id of toFetch) if (!avatars.has(id)) avatars.set(id, null);
         })
@@ -92,7 +119,7 @@ export function createProfileCache(fetcher: ProfileFetcher): ProfileCache {
     };
   };
 
-  return { names, avatars, known, prime, ensure, apply };
+  return { names, avatars, handles, known, prime, reload, ensure, apply };
 }
 
 /**

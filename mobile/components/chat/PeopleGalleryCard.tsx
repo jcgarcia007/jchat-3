@@ -74,6 +74,11 @@ export function PeopleGalleryCard({ person, isMe, width, colors, onPressPerson }
             {text.name}
           </Text>
         ) : null}
+        {person.handle ? (
+          <Text testID={`gallery-handle-${person.id}`} style={[styles.table, { color: colors.textSecondary }]} numberOfLines={1}>
+            {person.handle}
+          </Text>
+        ) : null}
         {table ? (
           <Text style={[styles.table, { color: colors.textSecondary }]} numberOfLines={2}>
             {table}

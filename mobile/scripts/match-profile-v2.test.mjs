@@ -139,7 +139,11 @@ test('the safety points are always in the sheet; games need ANY game (Match or T
   assert.match(chat, /<MatchEntryNotice[\s\S]*?matchAvailable=\{matchAvailable\}\s*todAvailable=\{todAvailable\}/);
   assert.match(notice, /const gamesAvailable = matchAvailable \|\| todAvailable;/);
   assert.match(notice, /POINTS\.filter\(\(\{ key \}\) => key !== 'erased' \|\| matchAvailable\)/, 'only the Match point depends on a game');
-  assert.match(notice, /\{gamesAvailable && \(\s*<>/, 'guide and legal links only with games');
+  // the guide is general and the legal links must always be reachable; only the Match line of the guide needs Match
+  assert.doesNotMatch(notice, /\{gamesAvailable && \(\s*<>/, 'guide and legal links are not behind games');
+  assert.match(notice, /t\('entry\.terms'\)/);
+  assert.match(notice, /key !== 'erased' \|\| item !== 'i1' \|\| matchAvailable/);
+  assert.match(notice, /const guideOpen = guideChoice \?\? \(full && gamesAvailable\);/);
   assert.doesNotMatch(chat, /matchOptIn|MatchOptIn/);
   assert.match(chat, /const matchActive = matchAvailable && gamesEnabled;/);
   assert.match(chat, /if \(matchAvailable && !gamesEnabled\) void matchLeaveVenue\(matchBusinessId\)/);

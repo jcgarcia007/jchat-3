@@ -145,6 +145,9 @@ test('privacy: the two switches exist with the right defaults and the "así te v
   assert.match(screen, /setting-showTableInVenueGallery/);
   assert.match(screen, /venue-gallery-preview/);
   assert.match(screen, /galleryPrefsFrom\(raw\)\.showName/);
+  // migration 301: the name is chosen per venue; the switch only stays for a server without it
+  assert.match(screen, /venueNamesOn \? \(\s*<InfoRow\s+testID="setting-venue-name-info"/);
+  assert.doesNotMatch(screen, /setting-venue-name-info"[^>]*onPress/);
 });
 
 test('the table is saved from the QR entry and forgotten when the venue session ends; the presence channels still carry no identities', () => {

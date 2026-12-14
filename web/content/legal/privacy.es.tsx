@@ -12,7 +12,7 @@ export function PrivacyES() {
         Política de privacidad
       </h1>
       <p style={{ color: "var(--gray-500)", fontSize: "14px", marginTop: "0", marginBottom: "32px" }}>
-        Última actualización: 28 de noviembre de 2026
+        Última actualización: 13 de diciembre de 2026
       </p>
 
       <p style={P}>
@@ -151,6 +151,13 @@ export function PrivacyES() {
         chat. Tu perfil público (usuario, nombre, foto, biografía) es visible para otros miembros. Los
         dueños pueden moderar sus propios chats (silenciar, expulsar, bloquear). Puedes reportar o bloquear
         a cualquier persona desde su perfil.
+      </p>
+      <p style={P}>
+        Si entras al chat de un local con el QR de una mesa, las personas de ese chat pueden ver en qué mesa
+        estás; puedes apagarlo en la pantalla de entrada o en Privacidad. Mientras tienes abierto el chat de
+        una mesa, los demás pueden ver que estás de paso en él. En cada local eliges cómo te ven: tu nombre,
+        tu usuario o un apodo para ese local. El apodo no es anónimo: quien abra tu perfil ve tu usuario, y
+        el dueño y el personal del local pueden ver tu usuario.
       </p>
 
       <h2 id="data-retention" style={H2}>6. Conservación</h2>

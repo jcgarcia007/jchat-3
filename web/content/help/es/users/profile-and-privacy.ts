@@ -100,6 +100,8 @@ const chapter: HelpChapter = {
             `**Usuarios bloqueados**: la lista de personas que bloqueaste (mira [Seguridad](/help/users/safety)).`,
           ],
         },
+        { type: 'p', text: `**Tu nombre en cada local**: al entrar al chat de un local eliges cómo te ven allí: tu nombre, tu usuario o un apodo de hasta 20 letras. Puedes cambiarlo con **Cambiar**, o desde el menú del chat en **Tu nombre aquí** (un apodo, como mucho cada 10 minutos). En mensajes directos y en tu perfil se usa tu nombre real.` },
+        { type: 'p', text: `El apodo **no es anonimato**: quien abra tu perfil ve tu usuario, y el dueño y el personal del local lo ven junto al apodo.` },
       ],
     },
     {

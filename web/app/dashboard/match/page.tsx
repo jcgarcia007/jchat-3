@@ -24,6 +24,7 @@ import { IconHeart, IconLoader2, IconAlertCircle, IconBan, IconCheck, IconX } fr
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { resolveActiveBusiness, isBusinessOwner } from "@/lib/business";
 import { untypedDb } from "@/lib/untypedDb";
+import { panelNameMap } from "@/lib/venueNames";
 
 interface MatchReport {
   id: string;
@@ -38,12 +39,6 @@ interface KickRow {
   user_id: string;
   reason: string | null;
   created_at: string;
-}
-
-interface ProfileRow {
-  id: string;
-  display_name: string | null;
-  username: string | null;
 }
 
 interface ConfirmTarget {
@@ -104,25 +99,14 @@ export default function DashboardMatchPage() {
       setReports(reportList);
       setKicks(kickList);
 
-      // Visible names only (public_profiles has no email). Best effort: unknown user on failure.
+      // The name each person uses at this venue. Best effort: unknown user on failure.
       const ids = [
         ...new Set([
           ...reportList.map((r) => r.reported_user_id),
           ...kickList.map((k) => k.user_id),
         ].filter((id): id is string => !!id)),
       ];
-      if (ids.length > 0) {
-        const { data: profiles } = await untypedDb
-          .from("public_profiles")
-          .select("id, display_name, username")
-          .in("id", ids);
-        const map: Record<string, string> = {};
-        for (const p of (profiles ?? []) as ProfileRow[]) {
-          const name = p.display_name?.trim() || (p.username ? `@${p.username}` : "");
-          if (name) map[p.id] = name;
-        }
-        setNames(map);
-      }
+      if (ids.length > 0) setNames(await panelNameMap(untypedDb, bizId, ids));
     },
     [t],
   );

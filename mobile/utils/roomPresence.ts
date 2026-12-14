@@ -24,6 +24,8 @@ export interface PresentPerson {
   name_hidden?: boolean;
   /** The table the person chose to share (migration 291), or null. Never set for people who did not turn it on. */
   table_label?: string | null;
+  /** Migration 301: "@handle" beside a venue nickname, for the owner and the staff. */
+  handle?: string | null;
   /** Migration 299, in a table's subchat: at this table, or just looking at its chat. */
   relation?: 'anchored' | 'visiting' | 'present';
 }

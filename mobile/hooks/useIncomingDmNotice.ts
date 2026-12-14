@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useResilientChannel } from './useResilientChannel';
 import { isSupabaseConfigured } from '../services/supabase';
-import { getPublicProfile } from '../services/users';
+import { getChatMeta } from '../services/matchChat';
 import type { DmMessageRow } from '../services/dms';
 import { dmPreviewKind } from '../utils/dmPreview';
 
@@ -44,15 +44,16 @@ export function useIncomingDmNotice(enabled: boolean): { notice: IncomingDmNotic
           : kind === 'gift' ? t('inbox.previewGift')
           : row.body ?? '';
         void (async () => {
-          let name = namesRef.current.get(row.sender_id);
+          // By conversation: a Match chat of a venue calls the person as they chose there, a permanent DM by their name.
+          let name = namesRef.current.get(row.conversation_id);
           if (!name) {
             try {
-              const profile = await getPublicProfile(row.sender_id);
-              name = profile?.display_name?.trim() || profile?.username || '';
+              const meta = await getChatMeta(row.conversation_id, meId);
+              name = meta?.otherName ?? '';
+              if (name && !meta?.ephemeralBusinessId) namesRef.current.set(row.conversation_id, name);
             } catch {
               name = '';
             }
-            namesRef.current.set(row.sender_id, name);
           }
           setNotice({ conversationId: row.conversation_id, senderId: row.sender_id, name: name || t('inbox.title'), text });
         })();

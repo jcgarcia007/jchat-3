@@ -18,6 +18,7 @@
  */
 
 import { createAdminClient } from "../_shared/supabaseAdmin.ts";
+import { venuePushName } from "../_shared/venuePushName.ts";
 import { safeEqual } from "../_shared/safeEqual.ts";
 import { formatWhen } from "../_shared/ownerCloseEmails.ts";
 import { staffPushContent } from "../_shared/staffPush.ts";
@@ -492,7 +493,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       const { data: conversation, error: conversationError } = await admin
         .from("dm_conversations")
-        .select("user_a, user_b")
+        .select("user_a, user_b, ephemeral_business_id")
         .eq("id", record.conversation_id)
         .maybeSingle();
       if (conversationError) throw conversationError;
@@ -505,14 +506,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
       else return noContent();
       if (!recipientId) return noContent();
 
-      const { data: sender, error: senderError } = await admin
-        .from("users")
-        .select("display_name, username")
-        .eq("id", record.sender_id)
-        .maybeSingle();
-      if (senderError) throw senderError;
-
-      dmSenderName = nonEmptyString(sender?.display_name) ?? nonEmptyString(sender?.username);
+      // A Match chat that only exists inside a venue names the person as they chose there; a permanent DM, by their name.
+      dmSenderName = await venuePushName(admin, nonEmptyString(conversation.ephemeral_business_id), record.sender_id, async () => {
+        const { data: sender, error: senderError } = await admin
+          .from("users")
+          .select("display_name, username")
+          .eq("id", record.sender_id)
+          .maybeSingle();
+        if (senderError) throw senderError;
+        return nonEmptyString(sender?.display_name) ?? nonEmptyString(sender?.username);
+      });
       dmBody = typeof record.body === "string" ? record.body : null;
       type = "dm";
       notificationId = record.id; // DMs have no notifications row: the message id identifies the push
@@ -544,7 +547,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       let name: string | null = null;
       if (level !== "discreet" && type !== "match_new_people" && otherUserId) {
         try {
-          name = await resolveDisplayName(admin, otherUserId);
+          name = await venuePushName(admin, nonEmptyString(payload.business_id), otherUserId, () => resolveDisplayName(admin, otherUserId));
         } catch {
           name = null;
         }
@@ -558,8 +561,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       let businessName: string | null = null;
       if (level !== "discreet" && otherUserId) {
         try {
-          name = await resolveDisplayName(admin, otherUserId);
           const businessId = nonEmptyString(payload.business_id);
+          name = await venuePushName(admin, businessId, otherUserId, () => resolveDisplayName(admin, otherUserId));
           if (type === "gift_offer" && businessId) {
             const { data: business } = await admin.from("businesses").select("name").eq("id", businessId).maybeSingle();
             businessName = nonEmptyString(business?.name);

@@ -100,6 +100,8 @@ const chapter: HelpChapter = {
             `**Blocked users**: the list of people you blocked (see [Safety](/help/users/safety)).`,
           ],
         },
+        { type: 'p', text: `**Your name at each venue**: when you join a venue chat you choose how people see you there: your name, your username or a nickname of up to 20 characters. Change it with **Change**, or from the chat menu under **Your name here** (a nickname, at most every 10 minutes). Direct messages and your profile use your real name.` },
+        { type: 'p', text: `A nickname is **not anonymity**: anyone who opens your profile sees your username, and the venue's owner and staff see it next to the nickname.` },
       ],
     },
     {

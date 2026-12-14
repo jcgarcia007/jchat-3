@@ -37,6 +37,7 @@ import { isSupabaseConfigured } from "@/lib/supabase";
 import { resolveActiveBusiness, isBusinessOwner } from "@/lib/business";
 import { untypedDb } from "@/lib/untypedDb";
 import { TOD_CATEGORY_KEYS, TOD_TERMS_VERSION, asTodResult } from "@/lib/tod";
+import { panelNameMap } from "@/lib/venueNames";
 
 type TabId = "activity" | "official" | "reports" | "removed" | "log" | "stats";
 const TABS: TabId[] = ["activity", "official", "reports", "removed", "log", "stats"];
@@ -116,12 +117,6 @@ interface StatsData {
   reports: number;
   by_category: Record<string, number>;
   by_hour: Record<string, number>;
-}
-
-interface ProfileRow {
-  id: string;
-  display_name: string | null;
-  username: string | null;
 }
 
 interface ConfirmState {
@@ -316,7 +311,7 @@ export default function DashboardTruthOrDarePage() {
       setRoomId((current) => (roomList.some((r) => r.id === current) ? current : (roomList[0]?.id ?? "")));
       setCategory((current) => (categories.includes(current) ? current : categories[0]));
 
-      // Visible names only (public_profiles has no email). Best effort: "User" on failure.
+      // The name each person uses at this venue. Best effort: "User" on failure.
       const userIds = [
         ...new Set(
           [
@@ -339,10 +334,8 @@ export default function DashboardTruthOrDarePage() {
           ].filter((id): id is string => !!id),
         ),
       ];
-      const [profilesRes, cardsRes, hiddenRes] = await Promise.all([
-        userIds.length > 0
-          ? untypedDb.from("public_profiles").select("id, display_name, username").in("id", userIds)
-          : Promise.resolve({ data: [] as ProfileRow[] }),
+      const [nameMap, cardsRes, hiddenRes] = await Promise.all([
+        panelNameMap(untypedDb, bizId, userIds),
         conceptIds.length > 0
           ? untypedDb.from("tod_cards").select("concept_id, locale, body").in("concept_id", conceptIds)
           : Promise.resolve({ data: [] as { concept_id: string; locale: string; body: string }[] }),
@@ -350,11 +343,6 @@ export default function DashboardTruthOrDarePage() {
           ? untypedDb.from("messages").select("id").in("id", messageIds).not("hidden_at", "is", null)
           : Promise.resolve({ data: [] as { id: string }[] }),
       ]);
-      const nameMap: Record<string, string> = {};
-      for (const p of (profilesRes.data ?? []) as ProfileRow[]) {
-        const name = p.display_name?.trim() || (p.username ? `@${p.username}` : "");
-        if (name) nameMap[p.id] = name;
-      }
       setNames(nameMap);
       const textMap: Record<string, Record<string, string>> = {};
       for (const c of (cardsRes.data ?? []) as { concept_id: string; locale: string; body: string }[]) {

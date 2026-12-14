@@ -23,7 +23,7 @@ export async function touchRoomView(roomId: string): Promise<void> {
   try {
     await supabase.rpc('touch_room_view' as never, { p_room: roomId } as never);
   } catch {
-    // Best effort: the view expires on the server after 3 minutes.
+    // Best effort: the view expires on the server after 2 minutes.
   }
 }
 

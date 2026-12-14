@@ -4231,6 +4231,8 @@
     }
   },
   "reportsAdmin": {
+    "venueNickname": "Apodo en {venue}: «{nickname}»",
+    "venueNicknameInferred": "Apodo en {venue}: «{nickname}» (local deducido por coincidencia)",
     "reviewStars": "{n} de 5 estrellas",
     "reviewResponse": "Respuesta del local",
     "tab": {

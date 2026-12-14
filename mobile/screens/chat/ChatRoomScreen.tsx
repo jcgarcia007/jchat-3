@@ -77,6 +77,11 @@ import { useProfileMenuHint } from '../../hooks/useProfileMenuHint';
 import { profileHintAllowed } from '../../utils/profileHint';
 import { changeMyAvatar } from '../../services/avatar';
 import { subscribeMyProfileChanged } from '../../services/profileEvents';
+import { fetchVenueProfiles, subscribeVenueNameChanged } from '../../services/venueNames';
+import { useVenueIdentity } from '../../hooks/useVenueIdentity';
+import { rowName, staleNames } from '../../utils/venueNames';
+import { VenueNameRow } from '../../components/chat/VenueNameRow';
+import { VenueNameSheet } from '../../components/chat/VenueNameSheet';
 import { GiftSheet } from '../../components/gift/GiftSheet';
 import { useGiftAvailable } from '../../hooks/useGiftAvailable';
 import { useRoomPresence } from '../../hooks/useRoomPresence';
@@ -96,7 +101,7 @@ import { InlineToast } from '../../components/common/InlineToast';
 import { ReconnectingBanner } from '../../components/common/ReconnectingBanner';
 import { InlineRetryRow } from '../../components/common/InlineRetryRow';
 import { mergeMessages, planResync } from '../../utils/mergeMessages';
-import { createProfileCache, settleOptimistic, type ProfileCache, type ProfileRow } from '../../utils/messageProfiles';
+import { createProfileCache, settleOptimistic, type ProfileCache } from '../../utils/messageProfiles';
 import { retryWithTimeout } from '../../utils/retryWithTimeout';
 import type { NotificationRoute } from '../../services/notifications';
 import { openNotificationRoute, useNotificationPresenter } from '../../hooks/useNotificationPresenter';
@@ -263,17 +268,6 @@ const AUTOSCROLL_BOTTOM_THRESHOLD = 80;
 /** An incognito message shows its nickname, never my real name / photo. */
 const isIncognitoMessage = (message: ChatMessage): boolean => message.metadata?.incognito === true;
 
-/** public_profiles for the given users (the RLS of `users` only lets you read your own row). Throws on failure. */
-async function fetchPublicProfiles(ids: string[]): Promise<ProfileRow[]> {
-  const { data, error } = await supabase.from('public_profiles').select('id, username, display_name, avatar_url').in('id', ids);
-  if (error) throw error;
-  return (data ?? []).map((p) => ({
-    id: p.id as string,
-    name: ((p.display_name as string | null) ?? (p.username as string | null)) ?? null,
-    avatar: (p.avatar_url as string | null) ?? null,
-  }));
-}
-
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function ChatRoomScreen() {
@@ -344,7 +338,13 @@ export default function ChatRoomScreen() {
   // at once; a missing author is fetched ONCE (shared in-flight request) and the message is patched when it arrives.
   // Its two Maps are the name / avatar caches the rest of the screen reads.
   const profileCacheRef = useRef<ProfileCache | null>(null);
-  if (!profileCacheRef.current) profileCacheRef.current = createProfileCache(fetchPublicProfiles);
+  // Names are the venue's (migration 301). Without the venue id yet, fail: the cache asks again, it never guesses a name.
+  const venueIdRef = useRef<string | null>(null);
+  venueIdRef.current = room?.business_id ?? null;
+  if (!profileCacheRef.current) {
+    profileCacheRef.current = createProfileCache((ids) =>
+      venueIdRef.current ? fetchVenueProfiles(venueIdRef.current, ids) : Promise.reject(new Error('venue not loaded')));
+  }
   const profileCache = profileCacheRef.current;
   const userNameCacheRef = useRef(profileCache.names);
   // Cache user_id → avatar_url (null = no avatar) to resolve sender_avatar
@@ -425,6 +425,17 @@ export default function ChatRoomScreen() {
     fallbackName: t('chatRoom.fallbackUserName'),
     refreshKey: `${blockedIds.size}:${hiddenUserIds.size}:${selfRevision}`,
   });
+
+  const [, setNamesVersion] = useState(0);
+  useEffect(() => {
+    if (!people.length || !venueIdRef.current) return;
+    const ids = staleNames(people, (id) => profileCache.names.get(id), profileCache.known);
+    if (!ids.length) return;
+    void profileCache.reload(ids).then((changed) => {
+      if (changed.length) setMessages((prev) => prev.map((m) => (changed.includes(m.user_id) && !isIncognitoMessage(m) ? profileCache.apply(m, { incognito: false }) : m)));
+      setNamesVersion((value) => value + 1); // the "@handle" of the owner / staff comes from the cache
+    });
+  }, [people, profileCache]);
 
   // Which room I am looking at, while the chat is on screen.
   useRoomViewBeat(isSupabaseConfigured && !entryVisible && screenFocused && !!user?.id ? activeRoomId : null);
@@ -643,6 +654,7 @@ export default function ChatRoomScreen() {
   // 🎁 Gift (from the quick card / user sheet): only offered while both are present at the venue.
   const [giftTarget, setGiftTarget] = useState<{ id: string; name: string } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [nameSheetOpen, setNameSheetOpen] = useState(false);
   const [ownMenuOpen, setOwnMenuOpen] = useState(false);
   // First-time hint pointing at ⋯ ("Tu perfil está aquí"): inside the chat only, never over the entry screen.
   const moreButtonRef = useRef<View>(null);
@@ -694,7 +706,7 @@ export default function ChatRoomScreen() {
   );
   const usersInRoom = (isSupabaseConfigured ? peopleWithOwner : DEMO_USERS).filter(
     (u) => !hiddenUserIds.has(u.id) && !blockedIds.has(u.id),
-  );
+  ).map((u) => (u.id !== user?.id && profileCache.handles.has(u.id) ? { ...u, handle: profileCache.handles.get(u.id) } : u));
   const activeCount = usersInRoom.length;
   // The quick card reads the same presence list as the avatar row (see utils/quickCardAvatar.ts).
   const usersInRoomRef = useRef(usersInRoom);
@@ -840,8 +852,7 @@ export default function ChatRoomScreen() {
   // ── Load messages (initial page) ───────────────────────────────────────────
 
   /**
-   * Turns raw `messages` rows into ChatMessages: resolves sender names / avatars from public_profiles (the RLS of
-   * `users` only lets you read your own row) and fills the name caches. Shared by the page load and the catch-up.
+   * Turns raw `messages` rows into ChatMessages: resolves sender names (the venue's) and avatars and fills the caches. Shared by the page load and the catch-up.
    */
   const hydrateRows = useCallback(async (rows: Record<string, unknown>[]): Promise<ChatMessage[]> => {
     // A failed profile lookup must not lose the messages: they show with the generic sender name (and the next
@@ -971,33 +982,45 @@ export default function ChatRoomScreen() {
     void loadMessages(activeRoomId);
   }, [venue.historyEpoch, initialLoading, entryVisible, activeRoomId, loadMessages]);
 
-  // Sembrar el nombre propio en la caché (para envío optimista y para resolver
-  // el bubble propio). public_profiles es legible por authenticated.
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    if (!user?.id) return;
-    let cancelled = false;
-    void (async () => {
-      let name: string | null = null;
-      let avatarUrl: string | null = null;
-      try {
-        const { data: prof } = await supabase
-          .from('public_profiles')
-          .select('id, username, display_name, avatar_url')
-          .eq('id', user.id)
-          .maybeSingle();
-        name = prof?.display_name ?? prof?.username ?? null;
-        avatarUrl = prof?.avatar_url ?? null;
-      } catch {
-        // fall back to the translated generic name
-      }
-      if (cancelled) return;
-      profileCache.prime(user.id, { name, avatar: avatarUrl });
-      // Messages of mine sent before this arrived are patched with my photo / name.
-      setMessages((prev) => prev.map((m) => (m.user_id === user.id && !isIncognitoMessage(m) ? profileCache.apply(m, { incognito: false }) : m)));
-    })();
-    return () => { cancelled = true; };
+  // My own name at this venue (and photo) in the cache: the optimistic message and my bubbles use it.
+  const refreshMyName = useCallback(async () => {
+    const userId = user?.id;
+    if (!isSupabaseConfigured || !userId || !venueIdRef.current) return;
+    await profileCache.reload([userId]);
+    // Messages of mine painted before this arrived are patched with my photo / name.
+    setMessages((prev) => prev.map((m) => (m.user_id === userId && !isIncognitoMessage(m) ? profileCache.apply(m, { incognito: false }) : m)));
+    setSelfRevision((value) => value + 1);
   }, [user?.id, profileCache]);
+
+  useEffect(() => {
+    void refreshMyName();
+  }, [refreshMyName, room?.business_id]);
+
+  const { identity: venueIdentity, reload: reloadVenueIdentity } = useVenueIdentity(room?.business_id);
+  const venueIdentityRef = useRef(venueIdentity);
+  venueIdentityRef.current = venueIdentity;
+  useEffect(() => subscribeVenueNameChanged((changed) => { if (changed === venueIdRef.current) void refreshMyName(); }), [refreshMyName]);
+
+  // Inside the venue: if somebody present already had my nickname, ask for another (once per visit).
+  const clashAskedRef = useRef(false);
+  useEffect(() => {
+    if (entryVisible) return;
+    void reloadVenueIdentity().then((identity) => {
+      if (!identity) return;
+      void refreshMyName();
+      if (identity.clash && !clashAskedRef.current) { clashAskedRef.current = true; setNameSheetOpen(true); }
+    });
+  }, [entryVisible, reloadVenueIdentity, refreshMyName]);
+
+  // My public name, only for the "My name" option of the sheet.
+  const [profileName, setProfileName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user?.id) return undefined;
+    let cancelled = false;
+    void supabase.from('public_profiles').select('display_name').eq('id', user.id).maybeSingle()
+      .then(({ data }) => { if (!cancelled) setProfileName((data?.display_name as string | null | undefined) ?? null); });
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   // ── Realtime subscription (messages) ──────────────────────────────────────
   const meId = user?.id;
@@ -1614,6 +1637,7 @@ export default function ChatRoomScreen() {
     () =>
       subscribeMyProfileChanged((change) => {
         if (!user?.id || change.userId !== user.id) return;
+        if (venueIdentityRef.current) { void refreshMyName(); return; }
         if (change.displayName !== undefined && change.displayName) userNameCacheRef.current.set(user.id, change.displayName);
         if (change.avatarUrl !== undefined) userAvatarCacheRef.current.set(user.id, change.avatarUrl);
         setSelfRevision((value) => value + 1); // ask the server for the list again
@@ -1629,7 +1653,7 @@ export default function ChatRoomScreen() {
           ),
         );
       }),
-    [user?.id],
+    [user?.id, refreshMyName],
   );
 
   // 💬 in the top bar: the DM inbox is pushed ON TOP of this chat (no reset / popToTop), so ← and the
@@ -1826,7 +1850,14 @@ export default function ChatRoomScreen() {
                   <Text style={[gateStyles.roomSub, { color: themeColors.textSecondary }]}>
                     {gt('chatRoom.gateSubtitle')}
                   </Text>
-                  {/* Room for the «you will appear as» row (next round): it goes here, above the card. */}
+                  {venueIdentity ? (
+                    <VenueNameRow
+                      name={rowName(venueIdentity)}
+                      avatarUrl={(user?.id ? userAvatarCacheRef.current.get(user.id) : undefined) ?? null}
+                      language={sheetLang}
+                      onChange={() => setNameSheetOpen(true)}
+                    />
+                  ) : null}
 
                   {/* One card with the switches, then the safety points */}
                   <MatchEntryNotice
@@ -1962,6 +1993,17 @@ export default function ChatRoomScreen() {
               </Pressable>
             </View>
           </View>
+          {venueIdentity && room ? (
+            <VenueNameSheet
+              visible={nameSheetOpen}
+              businessId={room.business_id}
+              venueName={business?.name ?? gt('chatRoom.chatRoomFallback')}
+              identity={venueIdentity}
+              profileName={profileName}
+              language={sheetLang}
+              onClose={() => setNameSheetOpen(false)}
+            />
+          ) : null}
         </AppModal>
 
         {/* Background placeholder behind modal */}
@@ -2043,6 +2085,7 @@ export default function ChatRoomScreen() {
       {/* Truth or Dare: strip of active rounds of THIS room, right under the room tabs (hidden when there are none). */}
       <TodRoundsBar
         roomId={activeRoomId}
+        businessId={room?.business_id ?? null}
         enabled={todActive && !isOwner}
         refreshKey={todRefreshKey}
         theme={chatTheme}
@@ -2208,6 +2251,7 @@ export default function ChatRoomScreen() {
         targetName={quickCard.userName}
         targetAvatar={quickCard.avatarUrl}
         anchor={quickCard.anchor}
+        targetHandle={profileCache.handles.get(quickCard.userId) ?? null}
         onViewProfile={handleViewProfile}
         onDM={handleStartDM}
         onOpenFull={(userId, userName) => {
@@ -2320,7 +2364,19 @@ export default function ChatRoomScreen() {
         onAskHelp={() => setServiceSheetVisible(true)}
         onLeaveVenue={handleLeaveVenue}
         onOwnerSettings={() => navigation.navigate('Settings')}
+        onVenueName={venueIdentity ? () => setNameSheetOpen(true) : undefined}
       />
+      {venueIdentity && room ? (
+        <VenueNameSheet
+          visible={nameSheetOpen}
+          businessId={room.business_id}
+          venueName={business?.name ?? ''}
+          identity={venueIdentity}
+          profileName={profileName}
+          language={matchLanguage}
+          onClose={() => setNameSheetOpen(false)}
+        />
+      ) : null}
       {showTableNotice && tableChoice ? (
         <TableNoticeSheet table={tableChoice} language={matchLanguage} onDone={() => void acknowledgeTable().then((ok) => { if (!ok) tableSaveFailed(); })} onDismiss={hidingTable ? () => void acknowledgeTable().then((ok) => { if (!ok) tableSaveFailed(); }) : dismissTableNotice} />
       ) : null}

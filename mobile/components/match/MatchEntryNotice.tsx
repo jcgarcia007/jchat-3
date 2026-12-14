@@ -166,8 +166,9 @@ export function MatchEntryNotice({ full, matchAvailable, todAvailable, gamesEnab
   const t = useMemo(() => i18n.getFixedT(language, 'match'), [i18n, language]);
   // null = the person has not opened or closed it: it follows `full`, which is known a moment after the sheet appears.
   const [guideChoice, setGuideOpen] = useState<boolean | null>(null);
-  const guideOpen = guideChoice ?? full;
   const gamesAvailable = matchAvailable || todAvailable;
+  // Open by itself only the first time at a venue with games: without games the sheet stays short and the guide is one tap away.
+  const guideOpen = guideChoice ?? (full && gamesAvailable);
 
   return (
     <View style={styles.content}>
@@ -204,10 +205,8 @@ export function MatchEntryNotice({ full, matchAvailable, todAvailable, gamesEnab
         ))}
       </View>
 
-      {gamesAvailable && (
-        <>
-      {/* Safety guide */}
-      {!full && (
+      {/* Safety guide: general, so always here (only its Match line depends on Match) */}
+      {!(full && gamesAvailable) && (
         <Pressable
           onPress={() => setGuideOpen(!guideOpen)}
           accessibilityRole="button"
@@ -228,7 +227,7 @@ export function MatchEntryNotice({ full, matchAvailable, todAvailable, gamesEnab
                 <Text style={[styles.guideSectionTitle, { color: c.textPrimary }]}>
                   {t(`entry.guide.${key}.title`)}
                 </Text>
-                {Array.from({ length: count }, (_, i) => `i${i + 1}`).map((item) => (
+                {Array.from({ length: count }, (_, i) => `i${i + 1}`).filter((item) => key !== 'erased' || item !== 'i1' || matchAvailable).map((item) => (
                   <Text
                     key={item}
                     style={[styles.guideSectionBody, { color: c.textSecondary }, key === 'data' && item === 'i2' ? { textDecorationLine: 'underline' } : null]}
@@ -263,8 +262,6 @@ export function MatchEntryNotice({ full, matchAvailable, todAvailable, gamesEnab
           {t('entry.privacy')}
         </Text>
       </Text>
-        </>
-      )}
     </View>
   );
 }

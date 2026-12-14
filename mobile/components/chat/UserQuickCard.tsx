@@ -53,6 +53,8 @@ interface UserQuickCardProps {
   targetUserId: string;
   targetName: string;
   targetAvatar?: string;
+  /** "@handle" of somebody using a venue nickname: only the owner and the staff get one. */
+  targetHandle?: string | null;
   anchor: UserAnchor;
   onViewProfile: (userId: string) => void;
   onDM: (userId: string) => void;
@@ -106,6 +108,7 @@ export default function UserQuickCard({
   targetUserId,
   targetName,
   targetAvatar,
+  targetHandle,
   anchor,
   onViewProfile,
   onDM,
@@ -250,6 +253,11 @@ export default function UserQuickCard({
                 <Text style={[styles.name, { color: c.textPrimary }]} numberOfLines={1}>
                   {targetName}
                 </Text>
+                {targetHandle ? (
+                  <Text testID="quick-card-handle" style={[styles.subtitle, { color: c.textSecondary }]} numberOfLines={1}>
+                    {targetHandle}
+                  </Text>
+                ) : null}
                 <Text style={[styles.subtitle, { color: c.textSecondary }]} numberOfLines={1}>
                   {t('quickCard.tapForProfile')}
                 </Text>

@@ -31,6 +31,8 @@ import { MatchCard } from '../../components/match/MatchCard';
 import { useMyMatchProfile } from '../../hooks/useMyMatchProfile';
 import { joinMatchVenue } from '../../services/matchPresence';
 import { getPublicProfile } from '../../services/users';
+import { useVenueIdentity } from '../../hooks/useVenueIdentity';
+import { rowName } from '../../utils/venueNames';
 import type { PublicProfileRow } from '../../services/users';
 import {
   MAX_MATCH_PHOTOS,
@@ -83,6 +85,8 @@ export default function MatchMyProfileScreen() {
   const { user } = useAuth();
   const { session: venueSession } = useVenueSession();
   const session = venueSession?.owner ? null : venueSession; // the owner's session (bar only) is not a Match check-in
+  const { identity: venueIdentity } = useVenueIdentity(session?.businessId);
+  const venueDisplayName = venueIdentity ? rowName(venueIdentity) : null;
   const { width } = useAppWindow();
   const language: 'en' | 'es' = i18n.language?.startsWith('es') ? 'es' : 'en';
   const mine = useMyMatchProfile();
@@ -151,8 +155,8 @@ export default function MatchMyProfileScreen() {
       profile
         ? {
             id: profile.id,
-            username: profile.username,
-            display_name: profile.display_name,
+            username: venueIdentity?.mode === 'nickname' && venueDisplayName ? null : profile.username,
+            display_name: venueDisplayName ?? profile.display_name,
             avatar_url: profile.avatar_url,
             bio: profile.bio,
             is_verified: profile.is_verified,
@@ -160,7 +164,7 @@ export default function MatchMyProfileScreen() {
             interests: interestKeys,
           }
         : null,
-    [profile, approved, interestKeys],
+    [profile, approved, interestKeys, venueIdentity, venueDisplayName],
   );
 
   const run = useCallback(
@@ -473,7 +477,7 @@ export default function MatchMyProfileScreen() {
 
   if (view === 'complete') {
     const age = ageFromBirthYear(birthYear);
-    const name = profile.display_name?.trim() || (profile.username ? `@${profile.username}` : '');
+    const name = venueDisplayName ?? (profile.display_name?.trim() || (profile.username ? `@${profile.username}` : ''));
     const edit = () => {
       setEditing(true);
       setConfirmed(false);

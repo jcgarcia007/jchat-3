@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 import UnbanEmail from "@/components/super-admin/UnbanEmail";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { formatRelativeTime } from "@/lib/relativeTime";
+import { snapshotVenue } from "@/lib/venueNames";
 
 interface Report {
   id: string;
@@ -266,6 +267,7 @@ export default function ReportsQueue({ onPendingCount }: { onPendingCount?: (n: 
         const pending = r.status === "pending";
         const snapshotText = typeof r.snapshot?.body === "string" ? (r.snapshot.body as string) : typeof r.snapshot?.caption === "string" ? (r.snapshot.caption as string) : null;
         const media = mediaItems(r.snapshot);
+        const atVenue = snapshotVenue(r.snapshot);
         const busy = busyId === r.id;
         const isExpired = expired.has(r.id);
         // A review snapshot (migration 293) also carries the stars and the venue's answer; the body may be empty.
@@ -285,6 +287,11 @@ export default function ReportsQueue({ onPendingCount }: { onPendingCount?: (n: 
               {` · ${t("reportedBy")}: ${r.reporter_id ? (names[r.reporter_id] ?? r.reporter_id.slice(0, 8)) : t("deletedAccount")}`}
               {r.business_id ? ` · ${t("venue")}: ${businessNames[r.business_id] ?? r.business_id.slice(0, 8)}` : ""}
             </div>
+            {atVenue && (
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                {t(atVenue.inferred ? "venueNicknameInferred" : "venueNickname", { nickname: atVenue.nickname, venue: atVenue.name })}
+              </div>
+            )}
             {r.details && <div style={{ fontSize: 13, color: "var(--text-primary)", whiteSpace: "pre-wrap" }}>{r.details}</div>}
 
             {isExpired && (

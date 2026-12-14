@@ -534,5 +534,26 @@
     "cardA11y": "{{name}}",
     "cardTableA11y": "{{name}}, {{table}}",
     "listA11y": "People in the venue"
+  },
+  "venueName": {
+    "seenAs": "People will see you as",
+    "change": "Change",
+    "onlyPhoto": "Only your photo",
+    "changeA11y": "Change how people see you. Now: {{name}}",
+    "title": "Your name at {{venue}}",
+    "subtitle": "In the chat, the gallery and the games.",
+    "optionName": "My name",
+    "optionUsername": "My username",
+    "optionNickname": "A nickname for this venue",
+    "placeholder": "Your nickname",
+    "help": "Up to 20. A nickname, not anonymity: anyone who opens your profile sees your @. Direct messages use your real name.",
+    "done": "Done",
+    "menu": "Your name here",
+    "clash": "Someone here already uses “{{nickname}}”. Pick another; until then people see your name.",
+    "errorTaken": "Someone here is already using that nickname.",
+    "errorNotAllowed": "That nickname isn't allowed.",
+    "errorTooSoon": "You can change it in {{count}} min.",
+    "errorEmpty": "Type a nickname.",
+    "errorUnknown": "Couldn't save. Try again."
   }
 }

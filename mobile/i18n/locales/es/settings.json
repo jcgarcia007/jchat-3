@@ -534,6 +534,8 @@
     "accPublic": "Público",
     "accPrivate": "Privado",
     "sectionVenue": "En el local",
+    "venueNameInfo": "Tu nombre en cada local",
+    "venueNameInfoSub": "Se elige al entrar a cada local.",
     "venueShowName": "Mostrar mi nombre",
     "venueShowNameSub": "En «Personas en el local», otros ven tu foto y tu nombre. Si lo apagas, en la galería sale solo tu foto. Tu nombre sigue viéndose en tus mensajes y en tu perfil (también al tocar tu foto).",
     "venueShowTable": "Mostrar mi mesa",

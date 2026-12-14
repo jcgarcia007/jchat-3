@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { IconRosetteDiscountCheckFilled, IconUser } from '@tabler/icons-react-native';
 
 import { useThemeColors } from '../../theme/colors';
+import { secondLine } from '../../utils/venueNames';
 import { palette } from '../../theme/tokens';
 import { typeCap, typeStyle } from '../../theme/typography';
 import { cardName } from '../../services/matchTypes';
@@ -77,9 +78,9 @@ export function MatchCard({ card, photoUrl, interestNames, maxChips = 4 }: Match
             <IconRosetteDiscountCheckFilled size={20} color={c.brandText} accessibilityLabel={t('card.verified')} />
           )}
         </View>
-        {card.username && card.display_name?.trim() ? (
+        {secondLine(card.display_name, card.username) ? (
           <Text style={[styles.username, { color: palette.onImageMuted }]} numberOfLines={1}>
-            @{card.username}
+            {secondLine(card.display_name, card.username)}
           </Text>
         ) : null}
         {chips.length > 0 && (

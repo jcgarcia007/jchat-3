@@ -534,6 +534,8 @@
     "accPublic": "Public",
     "accPrivate": "Private",
     "sectionVenue": "In the venue",
+    "venueNameInfo": "Your name at each venue",
+    "venueNameInfoSub": "You choose it when you enter each venue.",
     "venueShowName": "Show my name",
     "venueShowNameSub": "In \"People in the venue\", others see your photo and name. If you turn it off, the gallery shows only your photo. Your name is still visible in your messages and on your profile (also when someone taps your photo).",
     "venueShowTable": "Show my table",

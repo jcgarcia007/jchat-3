@@ -38,6 +38,7 @@ export { default as IconChevronRight } from '@tabler/icons-react-native/IconChev
 export { default as IconChevronUp } from '@tabler/icons-react-native/IconChevronUp';
 export { default as IconCircle } from '@tabler/icons-react-native/IconCircle';
 export { default as IconCircleCheckFilled } from '@tabler/icons-react-native/IconCircleCheckFilled';
+export { default as IconCircleDot } from '@tabler/icons-react-native/IconCircleDot';
 export { default as IconClipboardList } from '@tabler/icons-react-native/IconClipboardList';
 export { default as IconClock } from '@tabler/icons-react-native/IconClock';
 export { default as IconCoffee } from '@tabler/icons-react-native/IconCoffee';
@@ -70,6 +71,7 @@ export { default as IconHeart } from '@tabler/icons-react-native/IconHeart';
 export { default as IconHeartFilled } from '@tabler/icons-react-native/IconHeartFilled';
 export { default as IconHeartHandshake } from '@tabler/icons-react-native/IconHeartHandshake';
 export { default as IconHelp } from '@tabler/icons-react-native/IconHelp';
+export { default as IconId } from '@tabler/icons-react-native/IconId';
 export { default as IconInfoCircle } from '@tabler/icons-react-native/IconInfoCircle';
 export { default as IconKey } from '@tabler/icons-react-native/IconKey';
 export { default as IconKeyboard } from '@tabler/icons-react-native/IconKeyboard';

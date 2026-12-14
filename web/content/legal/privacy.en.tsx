@@ -12,7 +12,7 @@ export function PrivacyEN() {
         Privacy Policy
       </h1>
       <p style={{ color: "var(--gray-500)", fontSize: "14px", marginTop: "0", marginBottom: "32px" }}>
-        Last updated: November 28, 2026
+        Last updated: December 13, 2026
       </p>
 
       <p style={P}>
@@ -150,6 +150,13 @@ export function PrivacyEN() {
         Messages you post in a venue or group chat are visible to other people in that chat. Your public
         profile (username, display name, photo, bio) is visible to other members. Venue owners can moderate
         their own chats (mute, remove, ban). You can report or block anyone from their profile.
+      </p>
+      <p style={P}>
+        If you join a venue chat through a table&apos;s QR code, people in that chat can see which table
+        you&apos;re at; you can turn this off on the entry screen or in Privacy. While you have a table&apos;s
+        chat open, others can see that you&apos;re visiting it. At each venue you choose how people see you:
+        your name, your username or a nickname for that venue. A nickname is not anonymous: anyone who opens
+        your profile sees your username, and the venue&apos;s owner and staff can see your username.
       </p>
 
       <h2 id="data-retention" style={H2}>6. Data retention</h2>

@@ -27,6 +27,7 @@ import {
 
 import type { MainStackParamList } from '../../navigation/AppNavigator';
 import { useThemeColors } from '../../theme/colors';
+import { secondLine } from '../../utils/venueNames';
 import { palette } from '../../theme/tokens';
 import { typeCap, typeStyle } from '../../theme/typography';
 import { MatchLightbox } from '../../components/match/MatchLightbox';
@@ -191,8 +192,8 @@ export default function MatchProfileScreen() {
                 <IconRosetteDiscountCheckFilled size={22} color={c.brandText} accessibilityLabel={t('card.verified')} />
               )}
             </View>
-            {card.username && card.display_name?.trim() ? (
-              <Text style={[styles.username, { color: c.textSecondary }]}>@{card.username}</Text>
+            {secondLine(card.display_name, card.username) ? (
+              <Text style={[styles.username, { color: c.textSecondary }]}>{secondLine(card.display_name, card.username)}</Text>
             ) : null}
             {card.super_liked_me && (
               <View style={[styles.superPill, { backgroundColor: c.brandFill }]}>

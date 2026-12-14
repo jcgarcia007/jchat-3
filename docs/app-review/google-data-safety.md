@@ -70,3 +70,7 @@ No se recoge: contactos, calendario (build 13: "Añadir al calendario" solo abre
 - **ID de publicidad:** no se usa.
 - **Permisos sensibles:** ubicación solo "mientras se usa" (sin segundo plano), y el texto del permiso es el de iOS/Android (`app.config.ts`). **Build 15:** el AAB ya no declara `BLUETOOTH*`, `NFC`, `READ_PHONE_STATE`, `HIDE_OVERLAY_WINDOWS`, `ACCESS_WIFI_STATE` ni `CHANGE_NETWORK_STATE` (el lector de tarjetas, Tap to Pay y las impresoras de red/Bluetooth salen del binario de tiendas). Cifrado en el dispositivo: la sesión de Supabase se guarda en el Keystore (`expo-secure-store`); sigue sin responder «sí» a cifrado de *todos* los datos (la caché de AsyncStorage no está cifrada).
 - **URL de eliminación de cuenta:** `https://jchat.cloud/account/delete` (la página existe en `main`; la versión con el detalle de qué se borra y qué se conserva está en la rama `fix/a6-web-legal`, que debe estar publicada antes del envío).
+
+## Nota 2026-12-13: nombre por local y mesa visible
+
+**Ninguna casilla cambia.** El apodo de un local es contenido generado por el usuario, visible para otros usuarios de ese local (ya cubierto por «Nombre» y «Otro contenido generado por usuarios»). No se «comparte» con terceros. La mesa la declara la propia persona al escanear el QR de la mesa (no sale de la ubicación del teléfono), y puede apagarla. Revisar al contestar IARC «comparte ubicación con otros usuarios»: la respuesta sigue siendo **no** (número de mesa declarado dentro de un local, no la ubicación del dispositivo).

@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import type { ChatTheme } from '../../theme/chatThemes';
-import { supabase } from '../../services/supabase';
+import { venueNameMap } from '../../services/venueNames';
 import { fetchActiveTodRounds, formatClock, useTodNow } from '../../services/tod';
 import type { TodActiveRound } from '../../services/tod';
 import { TOD_CATEGORY_META } from './todCategories';
@@ -24,12 +24,14 @@ interface Props {
   /** Changes whenever a round message arrives or is updated in the chat. */
   refreshKey: string;
   theme: ChatTheme;
+  /** The room's venue: names are the ones people chose there (migration 301). */
+  businessId?: string | null;
   /** Name already known by the chat for a user id (cache), if any. */
   resolveName?: (userId: string) => string | undefined;
   onGoToMessage: (messageId: string) => void;
 }
 
-export function TodRoundsBar({ roomId, enabled, refreshKey, theme, resolveName, onGoToMessage }: Props) {
+export function TodRoundsBar({ roomId, businessId, enabled, refreshKey, theme, resolveName, onGoToMessage }: Props) {
   const { t } = useTranslation('tod');
   const [rounds, setRounds] = useState<TodActiveRound[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -45,14 +47,10 @@ export function TodRoundsBar({ roomId, enabled, refreshKey, theme, resolveName, 
     setRounds(list);
     const missing = [...new Set(list.map((r) => r.creator_id))].filter((id) => !resolveName?.(id));
     if (missing.length === 0) return;
-    const { data } = await supabase.from('public_profiles').select('id, username, display_name').in('id', missing);
-    const found: Record<string, string> = {};
-    for (const p of data ?? []) {
-      const name = (p.display_name as string | null) ?? (p.username as string | null);
-      if (p.id && name) found[p.id as string] = name;
-    }
+    if (!businessId) return;
+    const found = Object.fromEntries(await venueNameMap(businessId, missing));
     setNames((prev) => ({ ...prev, ...found }));
-  }, [enabled, roomId, resolveName]);
+  }, [enabled, roomId, businessId, resolveName]);
 
   useEffect(() => {
     setOpen(false);

@@ -59,7 +59,7 @@ export interface GalleryCardText {
 }
 
 export function galleryCardText(
-  person: { display_name: string; name_hidden?: boolean; table_label?: string | null },
+  person: { display_name: string; name_hidden?: boolean; table_label?: string | null; handle?: string | null },
   isMe: boolean,
 ): GalleryCardText {
   return { name: person.name_hidden ? null : person.display_name, table: person.table_label ?? null, isMe };

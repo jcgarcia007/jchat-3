@@ -15,6 +15,7 @@ import { uriToUploadBody } from './uploadBody';
 import { dmPreviewKind, type DmPreviewKind } from '../utils/dmPreview';
 import { isConversationVisible, isExitHidden } from '../utils/dmHidden';
 import { supabase, isSupabaseConfigured, SUPABASE_URL } from './supabase';
+import { venueNameOverrides } from './venueNames';
 import { isDmMediaRef, type DmMediaScope } from '../utils/dmMedia';
 import i18n from '../i18n';
 
@@ -186,16 +187,28 @@ export async function listConversations(
     for (const v of (venues ?? []) as { id: string; name: string }[]) venueNames.set(v.id, v.name);
   }
 
+  // Match chats that only exist inside a venue call the person as they chose there (migration 301).
+  const venuePeople = new Map<string, Map<string, string> | null>();
+  await Promise.all(venueIds.map(async (venueId) => {
+    const ids = rows.filter((r) => r.ephemeral_business_id === venueId).map((r) => (r.user_a === userId ? r.user_b : r.user_a));
+    venuePeople.set(venueId, await venueNameOverrides(venueId, ids));
+  }));
+
   // 4 — for each conversation fetch last message + unread count
   const previews: ConversationPreview[] = await Promise.all(
     rows.map(async (c) => {
       const otherId = c.user_a === userId ? c.user_b : c.user_a;
-      const otherUser: DmParticipant = userMap.get(otherId) ?? {
+      const profile: DmParticipant = userMap.get(otherId) ?? {
         id: otherId,
         username: 'Unknown',
         display_name: null,
         avatar_url: null,
       };
+      const venue = c.ephemeral_business_id ? venuePeople.get(c.ephemeral_business_id) : null;
+      // never the real @ or name of somebody using a nickname: only what the venue answered
+      const otherUser: DmParticipant = venue
+        ? { ...profile, display_name: venue.get(otherId) ?? null, username: venue.get(otherId) ? '' : 'Unknown' }
+        : profile;
 
       // Last message
       const hiddenAt = hiddenAtForUser(c, userId);

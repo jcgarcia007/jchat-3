@@ -13,6 +13,7 @@ import { formatPanelDate } from "@/lib/dateFormat";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { IconArrowLeft, IconSend, IconAlertCircle } from "@tabler/icons-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { panelNameMap } from "@/lib/venueNames";
 
 interface Message {
   id: string;
@@ -39,6 +40,7 @@ export function LiveChat({ roomId }: { roomId: string }) {
   const [meId, setMeId] = useState<string | null>(null);
 
   const namesRef = useRef<Record<string, string>>({});
+  const businessRef = useRef("");
   const channelRef = useRef<RealtimeChannel | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -49,14 +51,11 @@ export function LiveChat({ roomId }: { roomId: string }) {
   }, []);
 
   const namesFor = useCallback(async (ids: string[]) => {
-    const missing = ids.filter((id) => id && !namesRef.current[id]);
-    if (missing.length === 0) return;
-    const { data } = await supabase.from("public_profiles").select("id, display_name, username").in("id", missing);
-    (data ?? []).forEach((u) => {
-      namesRef.current[u.id as string] =
-        (u.display_name as string) || (u.username ? `@${u.username}` : t("liveChatUnknownAuthor"));
-    });
-  }, [t]);
+    // Asked on every load: somebody may have changed the name they use at the venue.
+    const wanted = [...new Set(ids.filter(Boolean))];
+    if (wanted.length === 0 || !businessRef.current) return;
+    Object.assign(namesRef.current, await panelNameMap(supabase, businessRef.current, wanted));
+  }, []);
 
   const loadMessages = useCallback(async () => {
     const { data, error: err } = await supabase
@@ -89,7 +88,8 @@ export function LiveChat({ roomId }: { roomId: string }) {
         const { data: { user } } = await supabase.auth.getUser();
         if (active) setMeId(user?.id ?? null);
 
-        const { data: room } = await supabase.from("rooms").select("name").eq("id", roomId).maybeSingle();
+        const { data: room } = await supabase.from("rooms").select("name, business_id").eq("id", roomId).maybeSingle();
+        businessRef.current = (room as { business_id?: string } | null)?.business_id ?? "";
         if (active && room) setRoomName((room as { name: string }).name);
 
         await loadMessages();

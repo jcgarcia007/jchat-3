@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { supabase, isSupabaseConfigured } from '../services/supabase';
+import { venueNameOverrides } from '../services/venueNames';
 import { isMatchEnabledForBusiness } from '../services/match';
 import { isMatchNotificationType, isOrderNotificationType } from '../services/notifications';
 import type { NotificationRow } from '../services/notifications';
@@ -75,6 +76,20 @@ export function useMatchNotificationLabels(rows: NotificationRow[]): MatchNotifi
         const name = p.display_name?.trim() || (p.username ? `@${p.username}` : '');
         if (name) userNames[p.id] = name;
       }
+      // Match and gift notices are about the venue: the name the person chose there, kept under "venue|person".
+      const venuePeople = new Map<string, string[]>();
+      for (const row of rows) {
+        if (!/^(match|gift)_/.test(row.type)) continue;
+        const user = str(row.payload?.from_user_id) ?? str(row.payload?.other_user_id) ?? str(row.payload?.to_user_id);
+        const business = str(row.payload?.business_id);
+        if (user && business) venuePeople.set(business, [...(venuePeople.get(business) ?? []), user]);
+      }
+      await Promise.all([...venuePeople].map(async ([business, ids]) => {
+        const names = await venueNameOverrides(business, [...new Set(ids)]);
+        if (!names) return; // a server without venue names: the public one stays
+        for (const id of ids) userNames[`${business}|${id}`] = names.get(id) ?? '';
+      }));
+      if (!alive) return;
       const businessNames: Record<string, string> = {};
       for (const b of (businesses.data ?? []) as { id: string; name: string }[]) businessNames[b.id] = b.name;
       setLabels({
@@ -86,7 +101,7 @@ export function useMatchNotificationLabels(rows: NotificationRow[]): MatchNotifi
     return () => {
       alive = false;
     };
-  }, [key, userIds, businessIds]);
+  }, [key, userIds, businessIds, rows]);
 
   return labels;
 }

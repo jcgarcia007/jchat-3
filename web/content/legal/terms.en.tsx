@@ -11,7 +11,7 @@ export function TermsEN() {
         Terms of Service
       </h1>
       <p style={{ color: "var(--gray-500)", fontSize: "14px", marginTop: "0", marginBottom: "32px" }}>
-        Last updated: November 28, 2026
+        Last updated: December 13, 2026
       </p>
 
       <p style={P}>
@@ -83,7 +83,8 @@ export function TermsEN() {
         share others' personal information without consent, or interfere with the Service or other users. Do
         not use the Service to sell or promote illegal goods. Venues may set additional rules for their chats.
         We and venue owners may remove content, mute, remove or ban users, and we may suspend accounts, at
-        our discretion.
+        our discretion. Venue nicknames follow the same rules: do not use one to pass yourself off as venue
+        staff, JChat or another person.
       </p>
       <p style={P}>
         <strong>Report</strong> content or users from their profile or the message menu; we review reports

@@ -50,6 +50,7 @@ import { palette } from '../../theme/tokens';
 import { useThemeColors } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { supabase, isSupabaseConfigured } from '../../services/supabase';
+import { fetchVenueIdentity } from '../../services/venueNames';
 import type { SettingsStackParamList } from '../../navigation/SettingsStack';
 import { showAlert } from '../../utils/dialog';
 import { ThemedSwitch } from '../../components/common/ThemedSwitch';
@@ -330,6 +331,9 @@ function SelectRow({
 
 /** An informational / navigation-only row (no switch, no select). */
 interface InfoRowProps extends RowBaseProps {
+  testID?: string;
+  subLabel?: string;
+  subLabelColor?: string;
   icon?: React.ReactNode;
   label: string;
   value?: string;
@@ -341,8 +345,11 @@ interface InfoRowProps extends RowBaseProps {
   rightBadge?: React.ReactNode;
 }
 function InfoRow({
+  testID,
   icon,
   label,
+  subLabel,
+  subLabelColor,
   value,
   onPress,
   bgColor,
@@ -359,6 +366,7 @@ function InfoRow({
       {icon != null && <View style={styles.rowIcon}>{icon}</View>}
       <View style={[styles.rowContent, rightBadge != null && styles.rowContentWithBadge]}>
         <Text style={[styles.rowLabel, { color: labelColor }]}>{label}</Text>
+        {subLabel != null && <Text style={[styles.rowSubLabel, { color: subLabelColor ?? valueColor }]}>{subLabel}</Text>}
       </View>
       {value != null && (
         <Text style={[styles.rowValue, { color: valueColor }]}>{value}</Text>
@@ -379,7 +387,7 @@ function InfoRow({
   ];
 
   if (locked || onPress == null) {
-    return <View style={rowStyle}>{inner}</View>;
+    return <View testID={testID} style={rowStyle}>{inner}</View>;
   }
   return (
     <TouchableOpacity
@@ -498,6 +506,20 @@ export default function PrivacyScreen() {
       };
     }, [user]),
   );
+  // Migration 301: the name is chosen at each venue, so the switch is gone. A server without it keeps the switch.
+  const [venueNamesOn, setVenueNamesOn] = useState(false);
+  useEffect(() => {
+    if (user == null) return undefined;
+    let active = true;
+    // any venue id answers when the server has the feature; this one is nobody's
+    void fetchVenueIdentity('00000000-0000-0000-0000-000000000000').then((identity) => {
+      if (active && identity) setVenueNamesOn(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
   const showTable = tableState ? tableState.visible : settings.showTableInVenueGallery;
   // Read at save time (the save of another switch is debounced and must not carry an older table value).
   const tableStateRef = useRef<TableVisibility | null>(null);
@@ -926,19 +948,34 @@ export default function PrivacyScreen() {
          ══════════════════════════════════════════════════════════════════════ */}
       <SectionHeader title={t('privacy.sectionVenue')} textColor={c.textTertiary} />
       <View style={styles.card}>
-        <ToggleRow
-          testID="setting-showNameInVenueGallery"
-          icon={<IconBuildingStore size={20} color={iconColor} strokeWidth={1.5} />}
-          label={t('privacy.venueShowName')}
-          subLabel={t('privacy.venueShowNameSub')}
-          value={settings.showNameInVenueGallery}
-          onValueChange={(v) => updateSettings({ showNameInVenueGallery: v })}
-          bgColor={rowBg}
-          borderColor={rowBorder}
-          isFirst
-          labelColor={labelColor}
-          subLabelColor={subLabelColor}
-        />
+        {venueNamesOn ? (
+          <InfoRow
+            testID="setting-venue-name-info"
+            icon={<IconBuildingStore size={20} color={iconColor} strokeWidth={1.5} />}
+            label={t('privacy.venueNameInfo')}
+            subLabel={t('privacy.venueNameInfoSub')}
+            bgColor={rowBg}
+            borderColor={rowBorder}
+            isFirst
+            labelColor={labelColor}
+            subLabelColor={subLabelColor}
+            valueColor={valueColor}
+          />
+        ) : (
+          <ToggleRow
+            testID="setting-showNameInVenueGallery"
+            icon={<IconBuildingStore size={20} color={iconColor} strokeWidth={1.5} />}
+            label={t('privacy.venueShowName')}
+            subLabel={t('privacy.venueShowNameSub')}
+            value={settings.showNameInVenueGallery}
+            onValueChange={(v) => updateSettings({ showNameInVenueGallery: v })}
+            bgColor={rowBg}
+            borderColor={rowBorder}
+            isFirst
+            labelColor={labelColor}
+            subLabelColor={subLabelColor}
+          />
+        )}
         <ToggleRow
           testID="setting-showTableInVenueGallery"
           icon={<IconTable size={20} color={iconColor} strokeWidth={1.5} />}

@@ -36,7 +36,7 @@
     "guide": {
       "visible": {
         "title": "Qué ven los demás",
-        "i1": "Tu nombre, fotos, intereses y bio.",
+        "i1": "El nombre que elijas, fotos, intereses y bio.",
         "i2": "Nunca tu ubicación exacta, tu edad exacta ni tus datos de contacto."
       },
       "erased": {

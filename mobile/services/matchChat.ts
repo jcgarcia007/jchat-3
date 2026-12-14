@@ -9,6 +9,7 @@
  */
 
 import { supabase, isSupabaseConfigured } from './supabase';
+import { venueNameOverrides } from './venueNames';
 
 export interface ChatMeta {
   otherUserId: string;
@@ -41,9 +42,11 @@ export async function getChatMeta(conversationId: string, myId: string): Promise
 
   const display = (profile.data?.display_name as string | null | undefined)?.trim();
   const username = profile.data?.username as string | null | undefined;
+  // While the chat only exists inside the venue, the person is called as they chose there; a permanent DM uses their name.
+  const venue = ephemeralBusinessId ? await venueNameOverrides(ephemeralBusinessId, [otherUserId]) : null;
   return {
     otherUserId,
-    otherName: display || (username ? `@${username}` : null),
+    otherName: venue ? venue.get(otherUserId) ?? null : display || (username ? `@${username}` : null),
     ephemeralBusinessId,
     businessName: (business.data?.name as string | null | undefined) ?? null,
     firstSenderId: (data.first_sender_id as string | null) ?? null,

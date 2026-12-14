@@ -10,7 +10,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppModal } from '../common/AppModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { IconDoorExit, IconHelp, IconReceipt, IconSettings, IconUser } from '@tabler/icons-react-native';
+import { IconDoorExit, IconHelp, IconId, IconReceipt, IconSettings, IconUser } from '@tabler/icons-react-native';
 
 import { useThemeColors } from '../../theme/colors';
 import { palette } from '../../theme/tokens';
@@ -27,6 +27,8 @@ interface Props {
   onAskHelp: () => void;
   onLeaveVenue: () => void;
   onOwnerSettings: () => void;
+  /** "Your name here" (migration 301); absent when the server does not have it. */
+  onVenueName?: () => void;
 }
 
 export function ChatMoreSheet({
@@ -39,6 +41,7 @@ export function ChatMoreSheet({
   onAskHelp,
   onLeaveVenue,
   onOwnerSettings,
+  onVenueName,
 }: Props): React.ReactElement {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -57,6 +60,9 @@ export function ChatMoreSheet({
 
         <Row testID="more-my-profile" icon={<IconUser size={22} color={c.textPrimary} />} label={t('moreSheet.myProfile')} onPress={run(onMyProfile)} color={c.textPrimary} border={c.borderSubtle} />
         <Row icon={<IconReceipt size={22} color={c.textPrimary} />} label={t('moreSheet.myOrders')} onPress={run(onMyOrders)} color={c.textPrimary} border={c.borderSubtle} />
+        {onVenueName ? (
+          <Row testID="more-venue-name" icon={<IconId size={22} color={c.textPrimary} />} label={t('venueName.menu')} onPress={run(onVenueName)} color={c.textPrimary} border={c.borderSubtle} />
+        ) : null}
         {!isOwner && inVenue ? (
           <Row icon={<IconHelp size={22} color={c.textPrimary} />} label={t('moreSheet.askHelp')} onPress={run(onAskHelp)} color={c.textPrimary} border={c.borderSubtle} />
         ) : null}

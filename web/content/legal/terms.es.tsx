@@ -11,7 +11,7 @@ export function TermsES() {
         Términos de servicio
       </h1>
       <p style={{ color: "var(--gray-500)", fontSize: "14px", marginTop: "0", marginBottom: "32px" }}>
-        Última actualización: 28 de noviembre de 2026
+        Última actualización: 13 de diciembre de 2026
       </p>
 
       <p style={P}>
@@ -84,7 +84,8 @@ export function TermsES() {
         compartas datos personales de otros sin consentimiento ni interfieras con el Servicio u otros
         usuarios. No uses el Servicio para vender o promover bienes ilegales. Los locales pueden fijar reglas
         adicionales para sus chats. Nosotros y los dueños podemos retirar contenido, silenciar, expulsar o
-        bloquear usuarios, y podemos suspender cuentas, a nuestro criterio.
+        bloquear usuarios, y podemos suspender cuentas, a nuestro criterio. Los apodos de local siguen las
+        mismas reglas: no uses uno para hacerte pasar por el personal del local, por JChat o por otra persona.
       </p>
       <p style={P}>
         <strong>Reporta</strong> contenido o usuarios desde su perfil o el menú del mensaje; revisamos los

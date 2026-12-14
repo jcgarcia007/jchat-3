@@ -116,9 +116,13 @@ export function useNotificationPresenter(notifications: NotificationRow[]) {
     (notification: NotificationRow): string => {
       if (!isSocialNotificationType(notification.type)) return '';
       const payload = notification.payload;
-      const nameOf = (id: unknown): string =>
-        (typeof id === 'string' && matchLabels.userNames[id]) || t('messages.someone');
       const businessId = payload?.business_id;
+      // Match and gift notices use the name the person chose at that venue ("venue|person"), never their public one.
+      const nameOf = (id: unknown): string => {
+        if (typeof id !== 'string') return t('messages.someone');
+        const venueName = typeof businessId === 'string' && /^(match|gift)_/.test(notification.type) ? matchLabels.userNames[`${businessId}|${id}`] : undefined;
+        return (venueName ?? matchLabels.userNames[id]) || t('messages.someone');
+      };
       const businessName =
         (typeof payload?.business_name === 'string' && payload.business_name) ||
         (typeof businessId === 'string' && matchLabels.businessNames[businessId]) ||
