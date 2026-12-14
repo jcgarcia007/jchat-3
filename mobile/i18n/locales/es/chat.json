@@ -550,7 +550,7 @@
     "done": "Listo",
     "menu": "Tu nombre aquí",
     "clash": "Alguien que está aquí ya usa «{{nickname}}». Elige otro; mientras tanto te ven por tu nombre.",
-    "errorTaken": "Alguien que está aquí ya usa ese apodo.",
+    "errorTaken": "Ese nombre ya está en uso aquí.",
     "errorNotAllowed": "Ese apodo no está permitido.",
     "errorTooSoon": "Podrás cambiarlo en {{count}} min.",
     "errorEmpty": "Escribe un apodo.",

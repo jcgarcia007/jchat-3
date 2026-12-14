@@ -146,6 +146,33 @@ select pg_temp.forget(4), pg_temp.forget(6), pg_temp.leave_(5);
 select pg_temp.t_ok(pg_temp.setn(4, 'nickname', 'Carlos Pérez') = 'OK Carlos Pérez', '9a · B lo elige cuando A no está');
 select pg_temp.enter(5);
 select pg_temp.t_ok(not (pg_temp.mine(4)->>'clash')::boolean, '9b · caso inverso (limitación): entra A y a B no se le quita', pg_temp.mine(4)::text);
+-- E4-ter · «Listo» sin cambios: a quien ya se le ve con ese apodo no se le vuelve a comparar con los nombres
+create function pg_temp.old_change(p_user int) returns void language sql as $$
+  update public.venue_identities set nickname_changed_at = now() - interval '11 minutes' where user_id = pg_temp.uid(p_user) $$;
+create function pg_temp.active(p_user int) returns boolean language sql as $$
+  select nickname_active from public.venue_identities where user_id = pg_temp.uid(p_user) $$;
+set local session_replication_role = replica; update public.users set display_name = 'Lobo', username = 'ana_t' where id = pg_temp.uid(5); set local session_replication_role = origin;
+select pg_temp.leave_(5), pg_temp.forget(4), pg_temp.forget(5);
+select pg_temp.t_ok(pg_temp.setn(4, 'nickname', 'Lobo') = 'OK Lobo', '11a · B dentro, con «Lobo» activo');
+select pg_temp.enter(5);
+select pg_temp.t_ok(pg_temp.setn(4, 'nickname', 'Lobo') = 'OK Lobo' and pg_temp.active(4), '11b · caso inverso: «Listo» sin cambios se acepta', pg_temp.setn(4, 'nickname', 'Lobo'));
+select pg_temp.t_ok(pg_temp.setn(4, 'nickname', null) = 'OK Lobo' and pg_temp.active(4), '12 · igual sin mandar apodo', pg_temp.setn(4, 'nickname', null));
+select pg_temp.t_ok(pg_temp.setn(4, 'nickname', '  Lobo ') = 'OK Lobo', '12b · espacios de más: el texto guardado no cambia', pg_temp.setn(4, 'nickname', '  Lobo '));
+select pg_temp.old_change(4);
+select pg_temp.t_ok(pg_temp.setn(4, 'nickname', 'LOBO ') = 'nickname_taken', '13 · «LOBO »: el texto cambia, se compara', pg_temp.setn(4, 'nickname', 'LOBO '));
+select pg_temp.t_ok((pg_temp.mine(4)->>'display_name') = 'Lobo' and pg_temp.active(4), '13b · y B se queda como estaba', pg_temp.mine(4)::text);
+-- choque pendiente
+select pg_temp.leave_(4);
+select pg_temp.enter(4);
+select pg_temp.t_ok(not pg_temp.active(4), '14a · B vuelve a entrar y queda en choque');
+select pg_temp.t_ok(pg_temp.setn(4, 'nickname', 'Lobo') = 'nickname_taken', '14b · reenviar el mismo apodo no lo reactiva', pg_temp.setn(4, 'nickname', 'Lobo'));
+select pg_temp.t_ok(pg_temp.setn(4, 'nickname', null) = 'nickname_taken' and not pg_temp.active(4), '14c · tampoco sin mandarlo', pg_temp.setn(4, 'nickname', null));
+-- venía de modo nombre con el apodo guardado
+select pg_temp.leave_(5), pg_temp.forget(4);
+select pg_temp.setn(4, 'nickname', 'Lobo'), pg_temp.setn(4, 'name');
+select pg_temp.enter(5);
+select pg_temp.t_ok(pg_temp.setn(4, 'nickname', 'Lobo') = 'nickname_taken', '15a · de modo nombre a apodo sin cambiarlo: se compara', pg_temp.setn(4, 'nickname', 'Lobo'));
+select pg_temp.t_ok(pg_temp.setn(4, 'nickname', null) = 'nickname_taken' and (pg_temp.mine(4)->>'mode') = 'name', '15b · tampoco sin mandarlo', pg_temp.mine(4)::text);
 SQL
 echo "-- rollback"
 cat "$R"

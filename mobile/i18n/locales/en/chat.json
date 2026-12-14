@@ -550,7 +550,7 @@
     "done": "Done",
     "menu": "Your name here",
     "clash": "Someone here already uses “{{nickname}}”. Pick another; until then people see your name.",
-    "errorTaken": "Someone here is already using that nickname.",
+    "errorTaken": "That name is already in use here.",
     "errorNotAllowed": "That nickname isn't allowed.",
     "errorTooSoon": "You can change it in {{count}} min.",
     "errorEmpty": "Type a nickname.",

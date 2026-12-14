@@ -3,6 +3,7 @@
 --
 -- Limitaciones (a propósito):
 --   · Caso inverso: si entra alguien cuyo nombre coincide con el apodo activo de otra persona, no se le quita nada a nadie.
+--   · Guardar sin cambios un apodo ya activo no se vuelve a comparar.
 --   · Se compara al elegir y al entrar; un cambio posterior de nombre o de modo de la otra persona no se revisa.
 
 -- ¿El apodo p_nick es igual al nombre con el que se ve a OTRA persona presente (o del personal)?
@@ -99,8 +100,10 @@ begin
                   and (public.venue_is_present(p_business, o.user_id) or public.is_venue_staff(p_business, o.user_id))) then
       raise exception 'nickname_taken' using errcode = '23505';
     end if;
-    -- 302: tampoco igual al nombre con el que se ve a otra persona presente (mismo error: no se dice con qué chocó)
-    if public.venue_nick_clashes_shown(p_business, v_uid, v_nick) then
+    -- 302: tampoco igual al nombre con el que se ve a otra persona presente (mismo error: no se dice con qué chocó).
+    -- A quien ya se le ve con ese mismo apodo no se le vuelve a comparar: «Listo» sin cambios no da error.
+    if not coalesce(v_old.mode = 'nickname' and v_old.nickname_active and not v_changed, false)
+       and public.venue_nick_clashes_shown(p_business, v_uid, v_nick) then
       raise exception 'nickname_taken' using errcode = '23505';
     end if;
   end if;
