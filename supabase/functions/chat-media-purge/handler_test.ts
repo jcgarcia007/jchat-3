@@ -129,6 +129,45 @@ Deno.test("isChatMediaPath: the exact shapes the app uploads", () => {
   assertEquals(isChatMediaPath("post-media", BUSINESS_POST), false);
   assertEquals(isChatMediaPath("voice-notes", PHOTO), false);
   assertEquals(isChatMediaPath("post-media", VOICE), false);
-  assertEquals(isChatMediaPath("dm-media", `${ROOM}/${UID}/a.m4a`), false);
   assertEquals(isChatMediaPath("report-evidence", "r1/avatars/a.png"), false);
+});
+
+// ── E6e (migration 304): the files of a deleted DM conversation, in the private dm-media bucket ──
+const CONV = ROOM; // a conversation id is a uuid like any other
+const DM_FILE = `${CONV}/${UID}/1790000000003_ab12.jpg`;
+const DM_VOICE = `${CONV}/${UID}/1790000000004_cd34.m4a`;
+const DM_OTHER = `${CONV}/${BIZ}/1790000000005_ef56.jpg`; // the OTHER person's folder: this is exactly what delete-account does not list
+
+Deno.test("isChatMediaPath(dm-media): {conversation}/{uploader}/{file} only", () => {
+  assertEquals(isChatMediaPath("dm-media", DM_FILE), true);
+  assertEquals(isChatMediaPath("dm-media", DM_VOICE), true);
+  assertEquals(isChatMediaPath("dm-media", DM_OTHER), true);
+  assertEquals(isChatMediaPath("dm-media", `${UID}/x.jpg`), false); // 2 segments
+  assertEquals(isChatMediaPath("dm-media", `room/${ROOM}/${UID}/x.m4a`), false); // a room voice note is not a DM file
+  assertEquals(isChatMediaPath("dm-media", `${CONV}/${UID}/sub/x.jpg`), true); // deeper inside the uploader folder: still ours to remove
+  assertEquals(isChatMediaPath("dm-media", `${CONV}/../${UID}/x.jpg`), false);
+  assertEquals(isChatMediaPath("dm-media", `${CONV}/not-a-uuid/x.jpg`), false);
+  assertEquals(isChatMediaPath("dm-media", ""), false);
+});
+
+Deno.test("dm-media: the files of a deleted conversation (either person's) are removed from dm-media, a held one is not", async () => {
+  const rows: QueueRow[] = [
+    { id: ID(1), bucket: "dm-media", path: DM_FILE },
+    { id: ID(2), bucket: "dm-media", path: DM_VOICE },
+    { id: ID(3), bucket: "dm-media", path: DM_OTHER },
+    { id: ID(4), bucket: "post-media", path: PHOTO },
+  ];
+  const t = mk(rows, {}, [DM_OTHER]); // a report in hold still points at the other person's file
+  const res = await handleChatMediaPurge(post([ID(1), ID(2), ID(3), ID(4)]), t.deps);
+  assertEquals(await res.json(), { removed: 3, kept: 1, failed: 0 });
+  assertEquals(t.removed.find((r) => r.bucket === "dm-media")?.paths, [DM_FILE, DM_VOICE]);
+  assertEquals(t.asked.find((r) => r.bucket === "dm-media")?.paths, [DM_FILE, DM_VOICE, DM_OTHER]); // asked BEFORE removing
+  assertEquals(t.queue.size, 0); // the kept one leaves the queue too (its last reference re-queues it by whatever deletes that reference)
+});
+
+Deno.test("dm-media: if the in-use check fails, nothing of dm-media is removed", async () => {
+  const t = mk([{ id: ID(1), bucket: "dm-media", path: DM_FILE }], { inUse: () => Promise.reject(new Error("in_use_failed")) });
+  assertEquals((await handleChatMediaPurge(post([ID(1)]), t.deps)).status, 500);
+  assertEquals(t.removed.length, 0);
+  assertEquals(t.queue.size, 1);
 });

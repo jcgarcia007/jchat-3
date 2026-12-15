@@ -14,11 +14,17 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { IconArrowLeft, IconSend, IconAlertCircle } from "@tabler/icons-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { panelNameMap } from "@/lib/venueNames";
+import { TOD_CATEGORY_KEYS, type TodCategoryKey } from "@/lib/tod";
 
 interface Message {
   id: string;
   user_id: string | null;
   body: string | null;
+  /** messages.type: text, photo, voice, offer, tod_round, tod_draw… */
+  type?: string | null;
+  /** Only the two metadata keys the game labels need (never the whole jsonb). */
+  meta_category?: string | null;
+  meta_kind?: string | null;
   created_at: string;
   is_system: boolean;
   author: string;
@@ -44,6 +50,33 @@ export function LiveChat({ roomId }: { roomId: string }) {
   const channelRef = useRef<RealtimeChannel | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // What the bubble says when `body` is not the text to show: the game messages store a fixed English
+  // "Truth or Dare" (rounds) or nothing (cards), and photos and voice notes have an empty body.
+  const bodyOf = useCallback(
+    (m: Message): string => {
+      const type = m.type ?? "text";
+      if (type === "tod_round") {
+        const cat = TOD_CATEGORY_KEYS.includes(m.meta_category as TodCategoryKey) ? (m.meta_category as TodCategoryKey) : null;
+        return cat ? t("liveChatTodRoundCategory", { category: t(`todCategory_${cat}`) }) : t("liveChatTodRound");
+      }
+      if (type === "tod_draw") {
+        return m.meta_kind === "truth" || m.meta_kind === "dare"
+          ? t("liveChatTodDrawKind", { kind: t(`todDrawKind_${m.meta_kind}`) })
+          : t("liveChatTodDraw");
+      }
+      const text = (m.body ?? "").trim();
+      if (text) return m.body ?? "";
+      if (type === "photo") return t("liveChatPhoto");
+      if (type === "voice") return t("liveChatVoice");
+      return t("liveChatNoText");
+    },
+    [t],
+  );
+  const isLabel = (m: Message): boolean => {
+    const type = m.type ?? "text";
+    return type.startsWith("tod_") || ((m.body ?? "").trim() === "" && !m.is_system);
+  };
+
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
       if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -60,7 +93,7 @@ export function LiveChat({ roomId }: { roomId: string }) {
   const loadMessages = useCallback(async () => {
     const { data, error: err } = await supabase
       .from("messages")
-      .select("id, user_id, body, created_at, is_system")
+      .select("id, user_id, body, type, meta_category:metadata->>category, meta_kind:metadata->>kind, created_at, is_system")
       .eq("room_id", roomId)
       .eq("is_deleted", false)
       .order("created_at", { ascending: true })
@@ -183,7 +216,7 @@ export function LiveChat({ roomId }: { roomId: string }) {
             if (m.is_system) {
               return (
                 <div key={m.id} style={{ alignSelf: "center", fontSize: "12px", color: "var(--db-text-tertiary)", background: "var(--db-bg-elevated)", borderRadius: "999px", padding: "3px 12px" }}>
-                  {m.body}
+                  {bodyOf(m)}
                 </div>
               );
             }
@@ -199,9 +232,10 @@ export function LiveChat({ roomId }: { roomId: string }) {
                     color: mine ? "var(--db-accent-text)" : "var(--db-text-primary)",
                     fontSize: "14px",
                     wordBreak: "break-word",
+                    fontStyle: isLabel(m) ? "italic" : undefined,
                   }}
                 >
-                  {m.body}
+                  {bodyOf(m)}
                 </div>
                 <div style={{ fontSize: "10px", color: "var(--db-text-tertiary)", marginTop: "2px", textAlign: mine ? "right" : "left", padding: "0 4px" }}>
                   {timeOf(m.created_at, locale)}

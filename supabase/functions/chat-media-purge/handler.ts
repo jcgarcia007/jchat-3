@@ -1,12 +1,13 @@
 /**
- * JChat 3.0 — Lote G: deletion of the files of expired chat messages (buckets post-media and voice-notes). Import-free apart from safeEqual, so a Deno test
- * can drive it with fakes.
+ * JChat 3.0 — Lote G: deletion of the files of expired chat messages (buckets post-media and voice-notes) and, since E6e (migration 304), of the files of
+ * the DM conversations that were deleted (bucket dm-media). Import-free apart from safeEqual, so a Deno test can drive it with fakes.
  *
  * Called only by the database (chat_media_purge_retry(), migration 278) through pg_net with { ids: [...] } (rows of public.chat_media_purge_queue) and the
  * x-push-secret header. The retry function already counted the attempt before calling. For each row that still exists:
- *   - a row for another bucket, or whose path does not have the exact shape the app uploads (post-media: {uid}/{file}; voice-notes: room/{room}/{uid}/{file}),
+ *   - a row for another bucket, or whose path does not have the exact shape the app uploads (post-media: {uid}/{file}; voice-notes: room/{room}/{uid}/{file};
+ *     dm-media: {conversation}/{uid}/{file}),
  *     is never removed (it stays with last_error 'invalid_row' and the database gives up after 6 attempts);
- *   - a path that is STILL referenced (a pinned or held message, a business post, a report in hold: chat_media_paths_in_use) is not removed and leaves the
+ *   - a path that is STILL referenced (a pinned or held message, a live DM, a business post, a report in hold: chat_media_paths_in_use) is not removed and leaves the
  *     queue (if its last reference goes away later, it is queued again by whatever deletes that reference);
  *   - the rest are removed through the Storage API and leave the queue. A file that no longer exists counts as removed (Storage answers success).
  * If a removal fails the rows stay with a GENERIC last_error (never a path) and the database retries with backoff.
@@ -15,7 +16,7 @@
 import { safeEqual } from "../_shared/safeEqual.ts";
 
 export const MAX_IDS = 50;
-export const CHAT_MEDIA_BUCKETS = ["post-media", "voice-notes"] as const;
+export const CHAT_MEDIA_BUCKETS = ["post-media", "voice-notes", "dm-media"] as const;
 export type ChatMediaBucket = (typeof CHAT_MEDIA_BUCKETS)[number];
 
 export interface QueueRow {
@@ -45,6 +46,8 @@ const UID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 // post-media holds chat photos {uid}/{file} (2 segments) AND business posts {uid}/business/{business}/{file} (4): only the 2-segment shape is a chat photo.
 const PHOTO_PATH_RE = new RegExp(`^${UID}/[^/]+$`, "i");
 const VOICE_PATH_RE = new RegExp(`^room/${UID}/${UID}/[^/]+$`, "i");
+// dm-media (private): {conversation}/{uploader}/{file}, any file of a conversation that no longer exists (migration 304).
+const DM_PATH_RE = new RegExp(`^${UID}/${UID}/.+$`, "i");
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
@@ -55,6 +58,7 @@ export function isChatMediaPath(bucket: string, path: string): bucket is ChatMed
   if (path === "" || path.split("/").includes("..")) return false;
   if (bucket === "post-media") return PHOTO_PATH_RE.test(path);
   if (bucket === "voice-notes") return VOICE_PATH_RE.test(path);
+  if (bucket === "dm-media") return DM_PATH_RE.test(path);
   return false;
 }
 

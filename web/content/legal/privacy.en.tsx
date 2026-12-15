@@ -177,6 +177,11 @@ export function PrivacyEN() {
         while a follow request between you is pending, or if a message is under review because of a report.
       </p>
       <p style={P}>
+        <strong>Match profile and photos.</strong> Your Match profile and its photos are kept while your account is active, so you
+        don&apos;t have to set them up at every venue. You can delete your photos at any time from Settings → My Match profile, and
+        everything is deleted when you delete your account.
+      </p>
+      <p style={P}>
         We keep your information while your account is active. When you delete your account we delete{" "}
         <strong>right away</strong> your profile, photos, messages, Match profile and posts. Some records
         are kept after that, for these periods:

@@ -178,6 +178,11 @@ export function PrivacyES() {
         mientras haya una solicitud de seguimiento pendiente entre ambos o si un mensaje está en revisión por un reporte.
       </p>
       <p style={P}>
+        <strong>Perfil y fotos de Match.</strong> Tu perfil de Match y sus fotos se conservan mientras tu cuenta esté activa, para
+        que no tengas que crearlos en cada local. Puedes borrar tus fotos en cualquier momento desde Ajustes → Mi perfil de Match,
+        y todo se borra al eliminar tu cuenta.
+      </p>
+      <p style={P}>
         Conservamos tu información mientras tu cuenta esté activa. Cuando eliminas tu cuenta borramos{" "}
         <strong>al momento</strong> tu perfil, fotos, mensajes, perfil de Match y publicaciones. Algunos
         registros se conservan después, durante estos plazos:

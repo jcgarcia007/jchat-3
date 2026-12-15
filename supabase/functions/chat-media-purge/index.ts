@@ -1,6 +1,6 @@
 /**
- * JChat 3.0 — Lote G: chat-media-purge Edge Function. Removes, through the Storage API, the photos (bucket post-media) and voice notes (bucket voice-notes)
- * of the chat messages that purge_expired_messages() deleted after 24 h (queue chat_media_purge_queue, migration 278).
+ * JChat 3.0 — Lote G: chat-media-purge Edge Function. Removes, through the Storage API, the photos (bucket post-media), voice notes (bucket voice-notes) and DM files (bucket dm-media)
+ * of the chat messages that purge_expired_messages() deleted after 24 h (queue chat_media_purge_queue, migration 278) and of the DM conversations that were deleted (trigger of migration 304).
  * Runtime: Deno (Supabase Edge Functions). JWT verification is off (config.toml): every POST must carry x-push-secret = PUSH_WEBHOOK_SECRET.
  *
  * Deploy (BEFORE applying migration 278):

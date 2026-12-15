@@ -267,6 +267,10 @@ export default function ReportsQueue({ onPendingCount }: { onPendingCount?: (n: 
         const pending = r.status === "pending";
         const snapshotText = typeof r.snapshot?.body === "string" ? (r.snapshot.body as string) : typeof r.snapshot?.caption === "string" ? (r.snapshot.caption as string) : null;
         const media = mediaItems(r.snapshot);
+        // A game message (migration 245/301) stores a fixed English body ("Truth or Dare") or nothing; the label is only
+        // shown next to it. The snapshot itself is evidence and is never rewritten.
+        const snapType = typeof r.snapshot?.type === "string" ? (r.snapshot.type as string) : "";
+        const todLabel = snapType === "tod_round" ? t("todSnapshotRound") : snapType === "tod_draw" ? t("todSnapshotDraw") : null;
         const atVenue = snapshotVenue(r.snapshot);
         const busy = busyId === r.id;
         const isExpired = expired.has(r.id);
@@ -300,7 +304,7 @@ export default function ReportsQueue({ onPendingCount }: { onPendingCount?: (n: 
               </div>
             )}
 
-            {(snapshotText || media.length > 0 || rating !== null) && (
+            {(snapshotText || media.length > 0 || rating !== null || todLabel) && (
               <div style={{ border: "1px dashed var(--border-subtle)", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ fontSize: 11, color: "var(--text-tertiary)", textTransform: "uppercase" }}>{t("snapshot")}</div>
                 {rating !== null && (
@@ -308,6 +312,7 @@ export default function ReportsQueue({ onPendingCount }: { onPendingCount?: (n: 
                     {"★".repeat(rating)}{"☆".repeat(Math.max(0, 5 - rating))}
                   </div>
                 )}
+                {todLabel && <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>{todLabel}</div>}
                 {snapshotText && <div style={{ fontSize: 13, color: "var(--text-primary)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{snapshotText}</div>}
                 {venueResponse && <div style={{ fontSize: 12, color: "var(--text-secondary)", whiteSpace: "pre-wrap" }}>{t("reviewResponse")}: {venueResponse}</div>}
                 {media.map((m, i) => {
