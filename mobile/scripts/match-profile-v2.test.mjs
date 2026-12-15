@@ -164,7 +164,7 @@ test('the six points and the switch hint say exactly what was agreed, in es and 
   assert.equal(en.points.adults.body, 'JChat is for adults only. We use automatic filters and review reports; you can report or block anyone.');
   assert.equal(en.points.erased.body, 'Likes, matches and chats disappear, except with people you both follow.');
   assert.equal(en.points.help.body, 'Ask the venue staff for help from the app, without anyone else seeing it. In an emergency, call 911.');
-  assert.equal(es.gamesGlobalHint, 'Match y Truth or Dare en este local. Cámbialo cuando quieras en Ajustes.');
+  assert.equal(es.gamesGlobalHint, 'Match y Verdad o Reto en este local. Cámbialo cuando quieras en Ajustes.');
   assert.equal(en.gamesGlobalHint, 'Match and Truth or Dare at this venue. Change it anytime in Settings.');
 });
 
@@ -179,7 +179,7 @@ test('Settings: a "Juegos" section with the same switch and a "Mi perfil de Matc
   const es = json('es', 'settings').main;
   const en = json('en', 'settings').main;
   assert.equal(es.sectionGames, 'Juegos');
-  assert.equal(es.gamesSub, 'Match y Truth or Dare en todos los locales.');
+  assert.equal(es.gamesSub, 'Match y Verdad o Reto en todos los locales.');
   assert.equal(en.gamesSub, 'Match and Truth or Dare at every venue.');
   assert.deepEqual([es.matchProfileComplete, es.matchProfileReviewing, es.matchProfileIncomplete], ['Completo', 'En revisión', 'Incompleto']);
   assert.deepEqual([en.matchProfileComplete, en.matchProfileReviewing, en.matchProfileIncomplete], ['Complete', 'In review', 'Incomplete']);

@@ -17,7 +17,7 @@ const chapter: HelpChapter = {
         {
           type: 'image',
           src: '/help/users/venue-chat/entry-sheet-es.webp',
-          alt: 'Hoja de entrada al chat del local, con el aviso de que los mensajes se borran a las 24 horas y el botón Entrar al chat.',
+          alt: 'Hoja de entrada al chat del local: tu nombre en el local, la tarjeta Participar en juegos, los puntos de seguridad, las tres líneas sobre el botón Entrar al chat y Ahora no.',
           platform: 'ios',
           width: 780,
           height: 1696,
@@ -27,9 +27,24 @@ const chapter: HelpChapter = {
           items: [
             'Elige el local. En **Mapa**, toca su pin y luego **Entrar al chat**. En **Cerca**, toca **Entrar** en su tarjeta. También puedes escanear con la cámara de tu teléfono el QR del local o de tu mesa, si lo tiene.',
             'Si la app te lo pide, inicia sesión. Con un QR verás **Vas a entrar a** y el nombre del local antes de iniciar sesión.',
-            'En la pantalla del local, lee cómo se usa tu ubicación y toca **Entrar a la sala**. En algunos locales el botón dice **Entrar al chat**.',
+            'Se abre la hoja de entrada del local. Sale cada vez que entras al chat desde fuera (Mapa, Cerca o un QR), aunque ya hayas estado antes. Arriba, **ES | EN** cambia el idioma de la hoja. Mira lo que te muestra: tu nombre, los juegos, los puntos de seguridad y las tres líneas de abajo (más abajo se explican).',
+            'Toca **Entrar al chat**. Si no quieres entrar ahora, toca **Ahora no**.',
             'Permite la ubicación en el aviso de tu teléfono.',
             'Espera mientras la app muestra **Verificando tu ubicación…**. Si estás dentro del local, entras al chat.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Qué ves en la hoja de entrada:',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Te verán como**: el nombre con el que te ven en este local. Toca **Cambiar** para elegir tu nombre, tu usuario o un apodo.',
+            '**Mostrar mi mesa**: aparece solo si entraste con el QR de una mesa. Si lo dejas activado, quienes están en el local ven en qué mesa estás. Puedes cambiarlo cuando quieras en **Privacidad**.',
+            '**Participar en juegos**: «Match y Verdad o Reto en este local. Cámbialo cuando quieras en Ajustes.» Aparece solo si el local tiene juegos.',
+            'Los puntos de seguridad: solo te ven quienes están en el local, solo mayores de 18, Match se borra al salir, y puedes bloquear o reportar a cualquiera.',
+            'Tres líneas fijas sobre el botón: «Al entrar aceptas nuestros Términos y Privacidad», «Usamos tu ubicación solo para confirmar que estás en el local. No guardamos tu ubicación exacta.» y «Los mensajes se borran a las 24 horas (salvo fijados o reportados).»',
           ],
         },
         {
@@ -146,7 +161,7 @@ const chapter: HelpChapter = {
       blocks: [
         {
           type: 'p',
-          text: 'Los mensajes del chat del local se borran 24 horas después de enviarse. Esto vale para los tuyos y para los de los demás. La app te lo avisa al entrar al chat: «Los mensajes de este chat se borran a las 24 horas, salvo los fijados o los que estén en revisión por un reporte». En la hoja de **Más opciones** también ves un recordatorio de esta regla.',
+          text: 'Los mensajes del chat del local se borran 24 horas después de enviarse. Esto vale para los tuyos y para los de los demás. La hoja de entrada te lo dice: «Los mensajes se borran a las 24 horas (salvo fijados o reportados).» En la hoja de **Más opciones** también ves un recordatorio de esta regla.',
         },
         {
           type: 'image',
@@ -161,14 +176,14 @@ const chapter: HelpChapter = {
           items: [
             'El borrado se hace cada pocos minutos, así que un mensaje puede verse un rato más de lo esperado.',
             'Un mensaje fijado por el local se conserva mientras siga fijado.',
-            'Las fotos que enviaste a la sala se borran junto con su mensaje.',
-            'Un mensaje que esté en revisión por un reporte puede conservarse más tiempo, con su foto si la tiene.',
+            'Las fotos y las notas de voz que enviaste a la sala se borran junto con su mensaje.',
+            'Un mensaje que esté en revisión por un reporte se conserva hasta que se resuelve el reporte, con su foto si la tiene. Si el reporte es de seguridad infantil o de contenido sexual, o se envió a las autoridades, se conserva hasta un año después.',
           ],
         },
         {
           type: 'note',
           kind: 'important',
-          text: 'Esta regla es solo para el chat del local. Los mensajes directos son otra cosa: se explican en [Mensajes](/help/users/messages).',
+          text: 'Esta regla es solo para el chat del local. Los mensajes directos son otra cosa: se explican en [Mensajes](/help/users/messages). Los plazos de conservación están en la [Política de Privacidad](/privacy#data-retention).',
         },
       ],
     },

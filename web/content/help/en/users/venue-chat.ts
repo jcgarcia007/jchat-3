@@ -17,7 +17,7 @@ const chapter: HelpChapter = {
         {
           type: 'image',
           src: '/help/users/venue-chat/entry-sheet-en.webp',
-          alt: 'The venue chat entry sheet, with the notice that messages are deleted after 24 hours and the Enter the chat button.',
+          alt: 'The venue chat entry sheet: your name at the venue, the Take part in games card, the safety points, the three lines above the Enter the chat button, and Not now.',
           platform: 'ios',
           width: 780,
           height: 1696,
@@ -27,9 +27,24 @@ const chapter: HelpChapter = {
           items: [
             'Pick the venue. On **Map**, tap its pin and then **Enter Chat**. On **Nearby**, tap **Enter** on its card. You can also scan the venue’s QR, or your table’s, with your phone camera, if it has one.',
             'If the app asks, sign in. With a QR you will see **You\'re about to enter** and the venue name before you sign in.',
-            'On the venue screen, read how your location is used and tap **Enter Room**. At some venues the button says **Enter the chat**.',
+            'The venue’s entry sheet opens. It comes up every time you enter the chat from outside (Map, Nearby or a QR), even if you have been there before. At the top, **ES | EN** changes the language of the sheet. Look at what it shows: your name, the games, the safety points and the three lines at the bottom (explained below).',
+            'Tap **Enter the chat**. If you do not want to enter now, tap **Not now**.',
             'Allow location in your phone’s prompt.',
             'Wait while the app shows **Checking your location…**. If you are inside the venue, you are in the chat.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'What you see on the entry sheet:',
+        },
+        {
+          type: 'list',
+          items: [
+            '**People will see you as**: the name people see at this venue. Tap **Change** to choose your name, your username or a nickname.',
+            '**Show my table**: only appears if you came in through a table QR. If you leave it on, people at the venue see which table you are at. You can change it anytime in **Privacy**.',
+            '**Take part in games**: “Match and Truth or Dare at this venue. Change it anytime in Settings.” It only appears if the venue has games.',
+            'The safety points: only people here can see you, 18+ only, Match is erased when you leave, and you can block or report anyone.',
+            'Three fixed lines above the button: “By entering you accept our Terms and Privacy”, “We use your location only to confirm you’re at the venue. We don’t store your exact location.” and “Messages are deleted after 24 hours (except pinned or reported ones).”',
           ],
         },
         {
@@ -146,7 +161,7 @@ const chapter: HelpChapter = {
       blocks: [
         {
           type: 'p',
-          text: 'Messages in a venue chat are deleted 24 hours after they are sent. This applies to yours and to everyone else’s. The app tells you when you enter the chat: “Messages in this chat are deleted after 24 hours, except pinned ones or those under review because of a report”. The **More options** sheet shows a reminder of this rule.',
+          text: 'Messages in a venue chat are deleted 24 hours after they are sent. This applies to yours and to everyone else’s. The entry sheet tells you: “Messages are deleted after 24 hours (except pinned or reported ones).” The **More options** sheet shows a reminder of this rule too.',
         },
         {
           type: 'image',
@@ -161,14 +176,14 @@ const chapter: HelpChapter = {
           items: [
             'Deletion runs every few minutes, so a message can stay visible a little longer than expected.',
             'A message the venue has pinned is kept for as long as it stays pinned.',
-            'Photos you sent to the room are deleted together with their message.',
-            'A message that is under review because of a report may be kept longer, with its photo if it has one.',
+            'Photos and voice notes you sent to the room are deleted together with their message.',
+            'A message that is under review because of a report is kept until the report is resolved, with its photo if it has one. If the report is about child safety or sexual content, or was sent to the authorities, it is kept up to one year after that.',
           ],
         },
         {
           type: 'note',
           kind: 'important',
-          text: 'This rule is only for the venue chat. Direct messages are something else: they are explained in [Messages](/help/users/messages).',
+          text: 'This rule is only for the venue chat. Direct messages are something else: they are explained in [Messages](/help/users/messages). The retention periods are in the [Privacy Policy](/privacy#data-retention).',
         },
       ],
     },

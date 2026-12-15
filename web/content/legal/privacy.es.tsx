@@ -12,7 +12,7 @@ export function PrivacyES() {
         Política de privacidad
       </h1>
       <p style={{ color: "var(--gray-500)", fontSize: "14px", marginTop: "0", marginBottom: "32px" }}>
-        Última actualización: 13 de diciembre de 2026
+        Última actualización: 15 de diciembre de 2026
       </p>
 
       <p style={P}>
@@ -161,6 +161,12 @@ export function PrivacyES() {
       </p>
 
       <h2 id="data-retention" style={H2}>6. Conservación</h2>
+      <p style={P}>
+        <strong>Mensajes del chat de un local.</strong> Los mensajes del chat de un local, con sus fotos y notas de voz, se borran
+        automáticamente a las 24 horas. Se conservan más tiempo solo los mensajes que el local ha fijado, mientras sigan fijados, y
+        los que están en revisión por un reporte: hasta que se resuelve y, si el reporte es de seguridad infantil o de contenido
+        sexual, o se envió a las autoridades, hasta un año después.
+      </p>
       <p style={P}>
         Conservamos tu información mientras tu cuenta esté activa. Cuando eliminas tu cuenta borramos{" "}
         <strong>al momento</strong> tu perfil, fotos, mensajes, perfil de Match y publicaciones. Algunos

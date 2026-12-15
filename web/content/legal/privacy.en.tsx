@@ -12,7 +12,7 @@ export function PrivacyEN() {
         Privacy Policy
       </h1>
       <p style={{ color: "var(--gray-500)", fontSize: "14px", marginTop: "0", marginBottom: "32px" }}>
-        Last updated: December 13, 2026
+        Last updated: December 15, 2026
       </p>
 
       <p style={P}>
@@ -160,6 +160,12 @@ export function PrivacyEN() {
       </p>
 
       <h2 id="data-retention" style={H2}>6. Data retention</h2>
+      <p style={P}>
+        <strong>Venue chat messages.</strong> Messages in a venue chat, with their photos and voice notes, are deleted
+        automatically after 24 hours. Only messages pinned by the venue, while they stay pinned, and messages under review because
+        of a report are kept longer: until the report is resolved and, if the report is about child safety or sexual content, or
+        was sent to the authorities, up to one year after that.
+      </p>
       <p style={P}>
         We keep your information while your account is active. When you delete your account we delete{" "}
         <strong>right away</strong> your profile, photos, messages, Match profile and posts. Some records
