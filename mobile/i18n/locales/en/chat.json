@@ -408,7 +408,7 @@
     "markedRead_other": "{{count}} notifications marked as read"
   },
   "moreSheet": {
-    "retentionNote": "Messages in this chat are deleted after 24 hours, except pinned ones.",
+    "retentionNote": "Messages are deleted after 24 hours (except pinned or reported ones).",
     "myOrders": "My account and orders",
     "askHelp": "Ask the venue for help",
     "ownerSettings": "Owner settings",

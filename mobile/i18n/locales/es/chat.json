@@ -408,7 +408,7 @@
     "markedRead_other": "{{count}} notificaciones marcadas como leídas"
   },
   "moreSheet": {
-    "retentionNote": "Los mensajes de este chat se borran a las 24 horas, salvo los fijados.",
+    "retentionNote": "Los mensajes se borran a las 24 horas (salvo fijados o reportados).",
     "myOrders": "Mi cuenta y pedidos",
     "askHelp": "Pedir ayuda al local",
     "ownerSettings": "Ajustes del dueño",

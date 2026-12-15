@@ -17,8 +17,8 @@ test('7: the 24 h line is in the "before you enter" sheet and the room "more" sh
   }
   assert.match(read('screens/chat/ChatRoomScreen.tsx'), /gt\('chatRoom\.retention24h'\)/);
   assert.match(read('components/chat/ChatMoreSheet.tsx'), /t\('moreSheet\.retentionNote'\)/);
-  assert.match(get(json('es', 'chat'), 'moreSheet.retentionNote'), /fijados/);
-  assert.match(get(json('en', 'chat'), 'moreSheet.retentionNote'), /pinned/);
+  assert.equal(get(json('es', 'chat'), 'moreSheet.retentionNote'), 'Los mensajes se borran a las 24 horas (salvo fijados o reportados).');
+  assert.equal(get(json('en', 'chat'), 'moreSheet.retentionNote'), 'Messages are deleted after 24 hours (except pinned or reported ones).');
 });
 
 test('8: the age step says up front that JChat is for people 18 or older; the rejection dialog stays neutral (B2-13, age-rejection.test.mjs)', () => {

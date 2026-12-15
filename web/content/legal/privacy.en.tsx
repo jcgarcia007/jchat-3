@@ -167,6 +167,16 @@ export function PrivacyEN() {
         was sent to the authorities, up to one year after that.
       </p>
       <p style={P}>
+        <strong>Direct messages.</strong> Direct messages between two people are not deleted automatically. You can delete a
+        conversation from your inbox, but that only hides it for you: the other person still sees it. A conversation is deleted
+        for both people when either of them deletes their account.
+      </p>
+      <p style={P}>
+        <strong>Match and its chats.</strong> What you do in Match inside a venue (likes, matches and their chats) is deleted
+        shortly after you leave the venue or leave Match. The chat with a person is kept only if the two of you follow each other,
+        while a follow request between you is pending, or if a message is under review because of a report.
+      </p>
+      <p style={P}>
         We keep your information while your account is active. When you delete your account we delete{" "}
         <strong>right away</strong> your profile, photos, messages, Match profile and posts. Some records
         are kept after that, for these periods:

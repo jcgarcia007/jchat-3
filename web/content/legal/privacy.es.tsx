@@ -168,6 +168,16 @@ export function PrivacyES() {
         sexual, o se envió a las autoridades, hasta un año después.
       </p>
       <p style={P}>
+        <strong>Mensajes directos.</strong> Los mensajes directos entre dos personas no se borran automáticamente. Puedes eliminar
+        una conversación de tu bandeja, pero eso solo la oculta para ti: la otra persona la sigue viendo. Una conversación se
+        borra para las dos personas cuando cualquiera de las dos elimina su cuenta.
+      </p>
+      <p style={P}>
+        <strong>Match y sus chats.</strong> Lo que haces en Match dentro de un local (likes, matches y sus chats) se borra poco
+        después de que sales del local o dejas Match. Se conserva el chat con una persona solo si ustedes dos se siguen mutuamente,
+        mientras haya una solicitud de seguimiento pendiente entre ambos o si un mensaje está en revisión por un reporte.
+      </p>
+      <p style={P}>
         Conservamos tu información mientras tu cuenta esté activa. Cuando eliminas tu cuenta borramos{" "}
         <strong>al momento</strong> tu perfil, fotos, mensajes, perfil de Match y publicaciones. Algunos
         registros se conservan después, durante estos plazos:
