@@ -24,7 +24,17 @@ test('handleBack (the arrow, "Not now" and the Android back) only goes back', ()
 
 test('the chat top bar and the entry gate use handleBack for the arrow and "Not now"', () => {
   assert.match(chat, /onBack=\{handleBack\}/);
-  assert.match(chat, /testID="chat-entry-cancel"\s+onPress=\{handleBack\}/);
+  assert.match(chat, /testID="chat-entry-cancel"\s+onPress=\{handleSheetCancel\}/);
+  assert.match(chat, /onRequestClose=\{handleSheetCancel\}/);
+});
+
+test('"Not now" on the sheet goes back (or closes it over the chat) without ending the venue session', () => {
+  const start = chat.indexOf('const handleSheetCancel = useCallback(');
+  assert.ok(start > 0);
+  const body = chat.slice(start, chat.indexOf(']);', start));
+  assert.match(body, /handleBack\(\)/);
+  assert.doesNotMatch(body, ENDS);
+  assert.doesNotMatch(body, /startSession|checkAndEnter/);
 });
 
 test('goBackOrHome (utils/navFlow.ts) never touches the venue session', () => {

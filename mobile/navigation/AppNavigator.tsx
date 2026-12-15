@@ -55,6 +55,7 @@ import {
 } from '../services/venueEntry';
 import { confirm, showAlert } from '../utils/dialog';
 import { planVenueChatNavigation } from '../utils/venueChatNav';
+import { newEntryNonce } from '../utils/entrySheet';
 import { shouldLinkingHandle } from '../utils/entryUrl';
 import type { BottomTabParamList } from './tabs/BottomTabs';
 import type { SettingsStackParamList } from './SettingsStack';
@@ -125,8 +126,11 @@ export type MainStackParamList = {
   WebMessages: { section?: 'messages' | 'notifications' } | undefined;
   /** Web only: the nearby offers and posts feed (OffersScreen), reached from the "no venue" screen. */
   WebOffers: undefined;
-  /** `tableLabel`: table context from a table QR (shown in the venue session / pre-filled in the waiter call). */
-  ChatRoom: { id: string; tableLabel?: string };
+  /**
+   * `tableLabel`: table context from a table QR (shown in the venue session / pre-filled in the waiter call).
+   * `entryNonce`: sent by every entry from OUTSIDE the chat, never by a return to it (utils/entrySheet.ts).
+   */
+  ChatRoom: { id: string; tableLabel?: string; entryNonce?: string };
   /**
    * Onboarding — 4-screen flow for brand-new users.
    * TODO(Task 1.7): gate on users.onboarding_completed so it only shows once.
@@ -235,10 +239,10 @@ const linking: LinkingOptions<MainStackParamList> = {
  * is above it and mount a new instance (one reset: a single transition, the routes below keep their state);
  * no ChatRoom → a plain navigate.
  */
-function openVenueChat(roomId: string, tableLabel?: string): void {
+function openVenueChat(roomId: string, tableLabel?: string, entryNonce?: string): void {
   if (!navigationRef.isReady()) return;
   const rootState = navigationRef.getRootState();
-  const plan = planVenueChatNavigation(rootState?.routes ?? [], roomId, tableLabel);
+  const plan = planVenueChatNavigation(rootState?.routes ?? [], roomId, tableLabel, entryNonce);
   if (plan.kind === 'popTo') {
     navigationRef.dispatch(StackActions.popTo('ChatRoom', plan.params));
   } else if (plan.kind === 'replace' && rootState) {
@@ -318,7 +322,7 @@ function EntryBridge({ active }: { active: boolean }) {
           const staff = await fetchIsVenueStaff(entry.businessId, data.session?.user.id ?? '');
           if (staff !== true) claimMyTable(entry.tableQrToken);
         });
-        openVenueChat(entry.roomId, entry.tableLabel ?? undefined);
+        openVenueChat(entry.roomId, entry.tableLabel ?? undefined, newEntryNonce());
       } catch {
         const again = await confirm(t('entry.networkTitle'), t('entry.networkBody'), {
           confirmText: t('entry.retry'),

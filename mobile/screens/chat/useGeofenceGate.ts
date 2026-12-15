@@ -356,6 +356,7 @@ interface UseGeofenceGateArgs {
 interface UseGeofenceGateResult {
   /** Runs the permission → position → RPC sequence. Resolves true iff access is granted. */
   checkAndEnter: () => Promise<boolean>;
+  resetGate: () => void;
   gateStatus: GeoGateStatus;
   /** Distance in meters, only meaningful when gateStatus === 'outside_radius'. */
   outsideDistanceM: number | null;
@@ -481,6 +482,12 @@ export function useGeofenceGate({
     return false;
   }, [isOwner, handleReading]);
 
+  /** The entry sheet was closed without entering again: the next one starts on its Enter button. */
+  const resetGate = useCallback(() => {
+    setGateStatus('idle');
+    setOutsideDistanceM(null);
+  }, []);
+
   // ── Heartbeat: only while entered, non-owner, chat mounted + foreground ────
   useEffect(() => {
     if (!entered || isOwner || !isSupabaseConfigured) return;
@@ -527,6 +534,7 @@ export function useGeofenceGate({
 
   return {
     checkAndEnter,
+    resetGate,
     gateStatus,
     outsideDistanceM,
     reconnecting,

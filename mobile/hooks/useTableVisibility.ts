@@ -8,8 +8,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchIsVenueStaff, fetchTableVisibility, saveTableSettings } from '../services/tableVisibility';
 import { disclosurePatch, hidesTableNow, sheetTableOn, type TableVisibility } from '../utils/tableVisibility';
 
-export function useTableVisibility(input: { businessId: string | null; userId: string | undefined; tableLabel: string | undefined }) {
-  const { businessId, userId, tableLabel } = input;
+export function useTableVisibility(input: { businessId: string | null; userId: string | undefined; tableLabel: string | undefined; revision?: number }) {
+  // `revision`: the entry sheet came up again, so ask the server again (it may have changed in Settings).
+  const { businessId, userId, tableLabel, revision = 0 } = input;
   const key = businessId && userId && tableLabel ? `${businessId}:${userId}:${tableLabel}` : null;
   const [answer, setAnswer] = useState<{ key: string; state: TableVisibility | null; staff: boolean | null } | null>(null);
   const [touched, setTouched] = useState<boolean | null>(null);
@@ -25,7 +26,7 @@ export function useTableVisibility(input: { businessId: string | null; userId: s
     return () => {
       alive = false;
     };
-  }, [key, businessId, userId]);
+  }, [key, businessId, userId, revision]);
 
   const current = key && answer?.key === key ? answer : null;
   const state = current?.state ?? null;
@@ -47,6 +48,8 @@ export function useTableVisibility(input: { businessId: string | null; userId: s
   /** Back on the one-time sheet: closes it without accepting anything. */
   const dismiss = useCallback((): void => setClosedKey(key), [key]);
   const closed = !!key && closedKey === key;
+  /** The entry sheet was cancelled: forget a switch that was moved but not saved. */
+  const reset = useCallback((): void => setTouched(null), []);
 
-  return { state, staff, closed, on: touched ?? (state ? sheetTableOn(state) : true), setOn: setTouched, hiding, acknowledge, dismiss };
+  return { state, staff, closed, on: touched ?? (state ? sheetTableOn(state) : true), setOn: setTouched, hiding, acknowledge, dismiss, reset };
 }

@@ -32,6 +32,7 @@ import { colorIndex, initials } from '../../utils/mapPin';
 import { directionsUrl, nextWhenLabel } from '../../utils/nextReservation';
 import { parseRequests, type FlowLocale } from '../../utils/reservationFlow';
 import { statusLabelKey, statusTone } from '../../utils/reservationStatus';
+import { newEntryNonce } from '../../utils/entrySheet';
 
 /** "Add to calendar" opens the system event editor (native module arrives with build 13). */
 export const CALENDAR_BUTTON_ENABLED = true;
@@ -103,7 +104,7 @@ export default function NextReservationCard({ onChange }: NextReservationCardPro
     setError(null);
     try {
       const roomId = await resolveMainRoomId(row.business_id);
-      if (roomId) navigation.navigate('ChatRoom', { id: roomId });
+      if (roomId) navigation.navigate('ChatRoom', { id: roomId, entryNonce: newEntryNonce() });
     } catch (e) {
       console.warn('[next-reservation] venue error:', e);
     } finally {

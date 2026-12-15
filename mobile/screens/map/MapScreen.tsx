@@ -62,6 +62,7 @@ import type { MainStackParamList } from '../../navigation/AppNavigator';
 import { useHomeBarInset } from '../../components/venue/HomeBarInset';
 import { shareContent } from '../../utils/shareContent';
 import { BUSINESS_CARD_COLUMNS, resolveMainRoomId, toCardBusiness } from '../../services/businesses';
+import { newEntryNonce } from '../../utils/entrySheet';
 
 type MapNav = NativeStackNavigationProp<MainStackParamList>;
 
@@ -740,7 +741,7 @@ export default function MapScreen() {
                     // ChatRoom expects a ROOM id; resolve the business's main room.
                     const roomId = await resolveMainRoomId(businessId);
                     setSelected(null);
-                    navigation.navigate('ChatRoom', { id: roomId ?? businessId });
+                    navigation.navigate('ChatRoom', { id: roomId ?? businessId, entryNonce: newEntryNonce() });
                   })();
                 }}
                 onViewMenu={(id) => { setSelected(null); navigation.navigate('Menu', { businessId: id, businessName: selected.name }); }}

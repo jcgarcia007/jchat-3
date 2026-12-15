@@ -24,6 +24,7 @@ import { formatDistanceLabel, type NearbyBusiness } from '../../services/nearby'
 import { hereLabel } from '../../utils/distanceText';
 import { useThemeColors } from '../../theme/colors';
 import { useHomeBarInset } from '../../components/venue/HomeBarInset';
+import { newEntryNonce } from '../../utils/entrySheet';
 
 export default function NearbyScreen() {
   const colors = useThemeColors();
@@ -37,7 +38,7 @@ export default function NearbyScreen() {
   const showSkeleton = useDelayedLoading(nearby.loading);
 
   const enterBusiness = useCallback((business: NearbyBusiness) => {
-    navigation.navigate('ChatRoom', { id: business.main_room_id ?? business.id });
+    navigation.navigate('ChatRoom', { id: business.main_room_id ?? business.id, entryNonce: newEntryNonce() });
   }, [navigation]);
 
   const { position } = nearby;

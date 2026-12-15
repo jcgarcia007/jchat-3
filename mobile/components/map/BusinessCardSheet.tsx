@@ -24,6 +24,7 @@ import { useThemeColors } from '../../theme/colors';
 import { palette } from '../../theme/tokens';
 import { distanceText } from '../../utils/distanceText';
 import { shareContent } from '../../utils/shareContent';
+import { newEntryNonce } from '../../utils/entrySheet';
 
 interface Props {
   /** The business to show; null = closed. */
@@ -87,7 +88,7 @@ export default function BusinessCardSheet({ business, userCoords, onClose }: Pro
                   void (async () => {
                     const roomId = await resolveMainRoomId(businessId);
                     onClose();
-                    navigation.navigate('ChatRoom', { id: roomId ?? businessId });
+                    navigation.navigate('ChatRoom', { id: roomId ?? businessId, entryNonce: newEntryNonce() });
                   })();
                 }}
                 onViewMenu={(id) => {

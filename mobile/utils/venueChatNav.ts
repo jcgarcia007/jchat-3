@@ -13,6 +13,8 @@
 export interface ChatRoomParams {
   id: string;
   tableLabel?: string;
+  /** Set by entries from OUTSIDE the chat (utils/entrySheet.ts): the entry sheet comes up again. */
+  entryNonce?: string;
 }
 
 export interface StackRouteLike {
@@ -29,8 +31,9 @@ export function planVenueChatNavigation(
   routes: readonly StackRouteLike[],
   roomId: string,
   tableLabel?: string,
+  entryNonce?: string,
 ): VenueChatNavPlan {
-  const params: ChatRoomParams = tableLabel ? { id: roomId, tableLabel } : { id: roomId };
+  const params: ChatRoomParams = { id: roomId, ...(tableLabel ? { tableLabel } : {}), ...(entryNonce ? { entryNonce } : {}) };
   const chatIndexes = routes.flatMap((route, index) => (route.name === 'ChatRoom' ? [index] : []));
   if (chatIndexes.length === 0) return { kind: 'navigate', params };
 

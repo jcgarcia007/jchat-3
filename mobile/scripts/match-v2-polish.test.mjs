@@ -28,7 +28,7 @@ const myProfile = read('screens/match/MatchMyProfileScreen.tsx');
 const hook = read('hooks/useMyMatchProfile.ts');
 
 /** The pre-entry sheet in ChatRoomScreen: from `if (entryVisible)` to the placeholder behind the modal. */
-const sheet = chatRoom.slice(chatRoom.indexOf('  if (entryVisible) {'), chatRoom.indexOf('{/* Background placeholder behind modal */}'));
+const sheet = chatRoom.slice(chatRoom.indexOf('  if (sheetOpen) {'), chatRoom.indexOf('{/* Background placeholder behind modal */}'));
 const GLOBAL_T = /(?<![\w.$])(t|tc|tPos)\(/;
 
 // ── A: the sheet's texts all use a t fixed to the sheet's language ─────────────────────────────────────────────

@@ -69,6 +69,7 @@ import { createEnabledChecker, type EnabledChecker } from '../../utils/todEnable
 import { confirmLeaveVenue } from '../../utils/confirmLeaveVenue';
 import { setWebThemeColorOverride } from '../../utils/webThemeColor';
 import { useVenueSession } from '../../context/VenueSessionContext';
+import { cancelClosesSheetOnly, sheetOnMount, sheetOnNonce, type EntrySheet } from '../../utils/entrySheet';
 import { ChatNotificationsSheet } from '../../components/chat/ChatNotificationsSheet';
 import { ChatMoreSheet } from '../../components/chat/ChatMoreSheet';
 import { OwnProfileMenu } from '../../components/chat/OwnProfileMenu';
@@ -290,9 +291,22 @@ export default function ChatRoomScreen() {
   // ── State ──────────────────────────────────────────────────────────────────
 
   // Pre-entry incognito gate
-  // The entry notice shows once per venue session: re-opening a minimized chat skips it.
+  // The entry sheet comes up every time the venue is entered from outside the chat, not on the way back to it (utils/entrySheet.ts).
   const venue = useVenueSession();
-  const [entryVisible, setEntryVisible] = useState(() => venue.session?.roomId !== rootRoomId);
+  const entryNonce = route.params.entryNonce;
+  const [sheet, setSheet] = useState<EntrySheet>(() => sheetOnMount({ sessionRoomId: venue.session?.roomId, roomId: rootRoomId, entryNonce }));
+  /** Not inside yet: no presence, no heartbeat. With the session open the sheet is only on top and these keep running. */
+  const entryVisible = sheet === 'first';
+  const sheetOpen = sheet !== 'closed';
+  /** Goes up with each outside entry: the values shown in the sheet are asked again. */
+  const [entryRevision, setEntryRevision] = useState(0);
+  // The nonce counts once: it is taken out of the route as soon as it is read.
+  useEffect(() => {
+    if (!entryNonce) return;
+    navigation.setParams({ entryNonce: undefined });
+    setSheet((current) => sheetOnNonce(current, entryNonce));
+    setEntryRevision((value) => value + 1);
+  }, [entryNonce, navigation]);
   // The entry/gate sheet is a native Modal: it floats above any screen pushed on top (e.g. the pick-up menu on iOS).
   const screenFocused = useIsFocused();
   const [incognitoState, setIncognitoState] = useState<IncognitoState>({ enabled: false, nickname: '' });
@@ -438,7 +452,7 @@ export default function ChatRoomScreen() {
   }, [people, profileCache]);
 
   // Which room I am looking at, while the chat is on screen.
-  useRoomViewBeat(isSupabaseConfigured && !entryVisible && screenFocused && !!user?.id ? activeRoomId : null);
+  useRoomViewBeat(isSupabaseConfigured && !sheetOpen && screenFocused && !!user?.id ? activeRoomId : null);
 
   usePresenceChannels({
     mainRoomId,
@@ -466,11 +480,11 @@ export default function ChatRoomScreen() {
 
   // A table scanned before the entry was confirmed is saved now (and once more a moment later, when the geofence reading has landed).
   useEffect(() => {
-    if (entryVisible || isOwner) return undefined;
+    if (sheetOpen || isOwner) return undefined;
     retryMyTableNow();
     const timer = setTimeout(retryMyTableNow, 4000);
     return () => clearTimeout(timer);
-  }, [entryVisible, isOwner]);
+  }, [sheetOpen, isOwner]);
 
   // ── People gallery ("Personas en el local"): a panel over the chat, same list as the row of photos ──
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -514,22 +528,26 @@ export default function ChatRoomScreen() {
   // (a first entry passes it to startSession instead).
   const enteredTableLabel = route.params.tableLabel;
   // "Show my table" (migration 298): the row of the entry sheet, or the one-time sheet for someone already inside.
-  const tableVisibility = useTableVisibility({ businessId: matchBusinessId, userId: user?.id, tableLabel: enteredTableLabel });
-  const tableChoice = enteredTableLabel && tableVisibility.state && tableVisibility.staff === false
-    ? { label: enteredTableLabel, on: tableVisibility.on, onChange: tableVisibility.setOn }
+  // With the session open the sheet also offers the switch for the table I am already at.
+  const sessionTable = sheetOpen && venue.session?.businessId === matchBusinessId ? venue.session?.tableLabel : undefined;
+  const sheetTableLabel = enteredTableLabel ?? sessionTable;
+  const tableVisibility = useTableVisibility({ businessId: matchBusinessId, userId: user?.id, tableLabel: sheetTableLabel, revision: entryRevision });
+  const tableChoice = sheetTableLabel && tableVisibility.state && tableVisibility.staff === false
+    ? { label: sheetTableLabel, on: tableVisibility.on, onChange: tableVisibility.setOn }
     : null;
   const showTableNotice = screenFocused && !tableVisibility.closed && needsTableNotice({
-    tableLabel: enteredTableLabel, entered: !entryVisible, state: tableVisibility.state, staff: tableVisibility.staff,
+    tableLabel: enteredTableLabel, entered: !sheetOpen, state: tableVisibility.state, staff: tableVisibility.staff,
   });
   const { acknowledge: acknowledgeTable, hiding: hidingTable, dismiss: dismissTableNotice } = tableVisibility;
   const tableSaveFailed = useCallback(() => showAlert(t('chatRoom.errorTitle'), t('tableVisibility.hideFailed')), [t]);
   const sessionBusinessId = venue.session?.businessId ?? null;
   const setSessionTableLabel = venue.setTableLabel;
   useEffect(() => {
-    if (enteredTableLabel && sessionBusinessId && sessionBusinessId === matchBusinessId) {
+    // Not while the sheet is up: cancelling it must leave the open session as it was.
+    if (!sheetOpen && enteredTableLabel && sessionBusinessId && sessionBusinessId === matchBusinessId) {
       setSessionTableLabel(enteredTableLabel);
     }
-  }, [enteredTableLabel, sessionBusinessId, matchBusinessId, setSessionTableLabel]);
+  }, [sheetOpen, enteredTableLabel, sessionBusinessId, matchBusinessId, setSessionTableLabel]);
   const [matchAvailable, setMatchAvailable] = useState(false);
   const [matchGames, setMatchGames] = useState<GameRow[]>([]);
   const [gamesEnabled, setGamesEnabled] = useState(true);
@@ -561,7 +579,7 @@ export default function ChatRoomScreen() {
     return () => {
       alive = false;
     };
-  }, [matchBusinessId, user?.id]);
+  }, [matchBusinessId, user?.id, entryRevision]);
 
   // Truth or Dare has its OWN check, apart from the calls above (a failure of Match, the games list or the settings can no longer switch it off). It is
   // asked when the chat opens, whenever this screen regains focus and when the app returns to the foreground: the owner can switch the game on while
@@ -607,13 +625,13 @@ export default function ChatRoomScreen() {
   const sessionRoomId = venue.session?.roomId ?? null;
   const { setChatMounted, setMatchActive } = venue;
   useEffect(() => {
-    if (entryVisible || sessionRoomId !== rootRoomId) return;
+    if (sheetOpen || sessionRoomId !== rootRoomId) return;
     setChatMounted(true);
     return () => setChatMounted(false);
-  }, [entryVisible, sessionRoomId, rootRoomId, setChatMounted]);
+  }, [sheetOpen, sessionRoomId, rootRoomId, setChatMounted]);
   useEffect(() => {
-    if (sessionRoomId === rootRoomId) setMatchActive(matchActive);
-  }, [matchActive, sessionRoomId, rootRoomId, setMatchActive]);
+    if (!sheetOpen && sessionRoomId === rootRoomId) setMatchActive(matchActive);
+  }, [sheetOpen, matchActive, sessionRoomId, rootRoomId, setMatchActive]);
 
   // Games panel / ⋯ menu / QR (Fase D1). Hidden for the owner (no geofence reading → not in Match).
   const [qrScannerVisible, setQrScannerVisible] = useState(false);
@@ -658,7 +676,7 @@ export default function ChatRoomScreen() {
   const [ownMenuOpen, setOwnMenuOpen] = useState(false);
   // First-time hint pointing at ⋯ ("Tu perfil está aquí"): inside the chat only, never over the entry screen.
   const moreButtonRef = useRef<View>(null);
-  const profileHint = useProfileMenuHint({ userId: user?.id, enabled: profileHintAllowed({ entryVisible, inChat: true }) && !initialLoading });
+  const profileHint = useProfileMenuHint({ userId: user?.id, enabled: profileHintAllowed({ entryVisible: sheetOpen, inChat: true }) && !initialLoading });
   const {
     notifications: allNotifications,
     unreadCount,
@@ -1004,13 +1022,17 @@ export default function ChatRoomScreen() {
   // Inside the venue: if somebody present already had my nickname, ask for another (once per visit).
   const clashAskedRef = useRef(false);
   useEffect(() => {
-    if (entryVisible) return;
+    if (sheetOpen) return;
     void reloadVenueIdentity().then((identity) => {
       if (!identity) return;
       void refreshMyName();
       if (identity.clash && !clashAskedRef.current) { clashAskedRef.current = true; setNameSheetOpen(true); }
     });
-  }, [entryVisible, reloadVenueIdentity, refreshMyName]);
+  }, [sheetOpen, reloadVenueIdentity, refreshMyName]);
+  // The sheet came up again: the name it shows is asked again.
+  useEffect(() => {
+    if (entryRevision) void reloadVenueIdentity();
+  }, [entryRevision, reloadVenueIdentity]);
 
   // My public name, only for the "My name" option of the sheet.
   const [profileName, setProfileName] = useState<string | null>(null);
@@ -1140,13 +1162,29 @@ export default function ChatRoomScreen() {
       });
       if (!started) return; // declined to switch: stay at the gate
     }
-    setEntryVisible(false);
+    setSheet('closed');
   }, [incognitoState, t, geoGate, initialLoading, matchBusinessId, matchAvailable, todAvailable, gamesEnabled, isOwner, venue, business?.name, rootRoomId, route.params.tableLabel, acknowledgeTable, hidingTable, tableSaveFailed]);
 
   // "Not now" / back: never return into the order flow (it would loop with the order screens).
   const handleBack = useCallback(() => {
     goBackOrHome(navigation);
   }, [navigation]);
+
+  // Cancel / back on the sheet. With the session open nothing of it is changed; the one exception is "Take part in games"
+  // switched off, which was already saved on the account: leave the venue's Match as Enter would.
+  const resetTableSwitch = tableVisibility.reset;
+  const { resetGate } = geoGate;
+  const handleSheetCancel = useCallback(() => {
+    if (sheet !== 'first' && matchBusinessId && matchAvailable && !gamesEnabled) {
+      setMatchActive(false);
+      void matchLeaveVenue(matchBusinessId).catch(() => undefined);
+    }
+    if (!cancelClosesSheetOnly(sheet)) { handleBack(); return; }
+    resetTableSwitch();
+    resetGate();
+    navigation.setParams({ tableLabel: undefined }); // the table of the link that was not accepted
+    setSheet('closed');
+  }, [sheet, matchBusinessId, matchAvailable, gamesEnabled, setMatchActive, handleBack, resetTableSwitch, resetGate, navigation]);
 
   // Golden rule: when the entry gate refuses (outside / no location), the person still gets the menu
   // and — only if the owner enabled it — pick-up orders. The server tells us whether pick-up exists.
@@ -1809,14 +1847,14 @@ export default function ChatRoomScreen() {
 
   // ── Pre-entry incognito gate modal ─────────────────────────────────────────
 
-  if (entryVisible) {
+  if (sheetOpen) {
     return (
       <SafeAreaView style={[gateStyles.safeArea, { backgroundColor: themeColors.bgBase }]}>
         <AppModal
           visible={screenFocused}
           transparent
           animationType="slide"
-          onRequestClose={handleBack}
+          onRequestClose={handleSheetCancel}
           statusBarTranslucent
         >
           <View style={gateStyles.overlay}>
@@ -1982,7 +2020,7 @@ export default function ChatRoomScreen() {
               {/* Cancel */}
               <Pressable
                 testID="chat-entry-cancel"
-                onPress={handleBack}
+                onPress={handleSheetCancel}
                 hitSlop={8}
                 accessibilityRole="button"
                 style={gateStyles.cancelWrap}

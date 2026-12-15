@@ -109,7 +109,7 @@ test('no venue (not loaded yet) asks nothing', async () => {
 const chat = read('screens/chat/ChatRoomScreen.tsx');
 
 test('TOD is no longer inside the Promise.all of Match: a failure of the other calls cannot switch it off', () => {
-  const all = chat.slice(chat.indexOf('void Promise.all(['), chat.indexOf('      alive = false;\n    };\n  }, [matchBusinessId, user?.id]);'));
+  const all = chat.slice(chat.indexOf('void Promise.all(['), chat.indexOf('      alive = false;\n    };\n  }, [matchBusinessId, user?.id, entryRevision]);'));
   assert.doesNotMatch(all, /isTodEnabledForBusiness/);
   assert.doesNotMatch(all, /setTodAvailable/);
   assert.match(all, /isMatchEnabledForBusiness\(matchBusinessId\)/, 'Match keeps its own calls');
