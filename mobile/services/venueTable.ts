@@ -23,3 +23,32 @@ export function getEntryTableToken(roomId: string | null | undefined): string | 
 export function clearEntryTableToken(): void {
   current = null;
 }
+
+/**
+ * The table of a link / QR that has NOT been confirmed yet (E6). Opening the link writes nothing: the table is claimed only when
+ * the person presses Enter on the entry sheet. It is tied to that entry's nonce, so no later entry can pick it up.
+ */
+export interface ProposedTable {
+  nonce: string;
+  roomId: string;
+  token: string | null;
+}
+
+let proposed: ProposedTable | null = null;
+
+/** Called by the entry flow for every link it opens (token null when the link had no table). */
+export function proposeEntryTable(nonce: string, roomId: string, token: string | null | undefined): void {
+  proposed = { nonce, roomId, token: token ?? null };
+}
+
+/** The table that came with this entry, or null (another way in). The sheet keeps it until Enter or Cancel. */
+export function proposedTableFor(nonce: string | undefined, roomId: string): ProposedTable | null {
+  return proposed && nonce && proposed.nonce === nonce && proposed.roomId === roomId ? proposed : null;
+}
+
+/** Enter was pressed: the menu gets the table, and it is claimed unless the person is the owner or staff. */
+export function confirmEntryTable(table: ProposedTable | null, options: { staff: boolean; claim: (token: string | null) => void }): void {
+  if (!table) return;
+  setEntryTableToken(table.roomId, table.token);
+  if (!options.staff) options.claim(table.token);
+}

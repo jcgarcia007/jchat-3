@@ -151,7 +151,7 @@ test('privacy: the two switches exist with the right defaults and the "así te v
 });
 
 test('the table is saved from the QR entry and forgotten when the venue session ends; the presence channels still carry no identities', () => {
-  assert.match(code('navigation/AppNavigator.tsx'), /claimMyTable\(entry\.tableQrToken\)/);
+  assert.match(code('navigation/AppNavigator.tsx'), /proposeEntryTable\(nonce, entry\.roomId, entry\.tableQrToken\)/); // claimed on Enter (E6)
   assert.match(code('context/VenueSessionContext.tsx'), /releaseMyTable\(current\.businessId\)/);
   assert.match(code('services/venuePresence.ts'), /rpc\('set_my_table' as never, \{ p_token: token \}/);
   assert.match(code('services/venuePresence.ts'), /rpc\('room_present_people' as never/);
@@ -163,7 +163,7 @@ test('i18n: every new string exists in es and en', () => {
   for (const [file, group] of [['chat.json', 'peopleGallery'], ['settings.json', 'privacy']]) {
     const en = JSON.parse(read(`i18n/locales/en/${file}`))[group];
     const es = JSON.parse(read(`i18n/locales/es/${file}`))[group];
-    const keys = group === 'peopleGallery' ? Object.keys(en) : ['sectionVenue', 'venueShowName', 'venueShowNameSub', 'venueShowTable', 'venueShowTableSub', 'venuePreviewTitle', 'venuePreviewNoName', 'venuePreviewTable', 'venuePreviewTableLine'];
+    const keys = group === 'peopleGallery' ? Object.keys(en) : ['sectionVenue', 'venueShowName', 'venueShowNameSub', 'venueShowTable', 'venueShowTableSub', 'venuePreviewTitle', 'venuePreviewNoName', 'venuePreviewTable'];
     for (const key of keys) {
       assert.ok(typeof en[key] === 'string' && en[key].length > 0, `en ${file} ${key}`);
       assert.ok(typeof es[key] === 'string' && es[key].length > 0, `es ${file} ${key}`);
@@ -217,4 +217,10 @@ test('the privacy text says the truth: gallery shows only the photo; name stays 
   assert.match(es, /mensajes y en tu perfil/);
   assert.match(en, /gallery shows only your photo/);
   assert.match(en, /messages and on your profile/);
+});
+
+test('E6: the Privacy preview shows the phrase as it is, never "Table your table"', () => {
+  const screen = code('screens/settings/PrivacyScreen.tsx');
+  assert.match(screen, /tableText=\{\(label\) => label\}/);
+  assert.doesNotMatch(screen, /venuePreviewTableLine/);
 });

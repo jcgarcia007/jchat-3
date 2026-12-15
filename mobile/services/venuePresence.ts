@@ -9,6 +9,7 @@
 
 import { isSupabaseConfigured, supabase } from './supabase';
 import { limitCountIds, parsePeopleCounts } from '../utils/venuePeople';
+import { bestEffortWithin } from '../utils/bestEffort';
 import { isMissingFunctionError, parsePresentRows, type PresentPerson } from '../utils/roomPresence';
 
 const warned = new Set<string>();
@@ -97,6 +98,15 @@ export async function fetchRoomPresentPeople(roomId: string, fallbackName: strin
     warnOnce('room_present_people', err);
     return null;
   }
+}
+
+/**
+ * Migration 303: "Leave the venue" — removes my presence in every room of the venue, the room I was looking at and my table.
+ * Resolves false on any failure or after 3 s (the app leaves anyway; the presence then expires by itself). Never throws.
+ */
+export async function leaveVenueOnServer(businessId: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !businessId) return false;
+  return bestEffortWithin(() => supabase.rpc('leave_venue' as never, { p_business: businessId } as never), 3000);
 }
 
 /**

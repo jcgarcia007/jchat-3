@@ -121,7 +121,7 @@ export function TodRoundCard({ metadata, theme, isOwn, creatorName }: Props) {
                   onPress={() => game.play(meta.round_id, choice, meta.category)}
                   style={[styles.choiceBtn, { backgroundColor: cat.color, opacity: game.busy ? 0.6 : 1 }]}
                 >
-                  <Text style={[styles.choiceText, { color: cat.onColor }]} numberOfLines={1}>
+                  <Text style={[styles.choiceText, { color: cat.onColor }]}>
                     {t(`choice.${choice}`)}
                     {choice === 'random' ? ' 🎲' : ''}
                   </Text>
@@ -155,9 +155,11 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12 },
   timer: { fontSize: 15, fontWeight: '800' },
   ended: { fontSize: 15, fontWeight: '800' },
-  choices: { flexDirection: 'row', gap: 8 },
-  choiceBtn: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  choiceText: { fontSize: 14, fontWeight: '800' },
+  // Each button takes the width of its word and shares what is left; when the three do not fit (long word, large text, narrow
+  // phone) one goes to the next line instead of being cut.
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choiceBtn: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 6 },
+  choiceText: { fontSize: 14, fontWeight: '800', textAlign: 'center' },
   cooldown: { minHeight: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   cooldownText: { fontSize: 15, fontWeight: '700' },
   closeBtn: { minHeight: 44, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

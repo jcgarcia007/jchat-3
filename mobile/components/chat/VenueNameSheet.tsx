@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { IconCircle, IconCircleDot } from '@tabler/icons-react-native';
@@ -30,6 +30,7 @@ interface Props {
 export function VenueNameSheet({ visible, businessId, venueName, identity, profileName, language, onClose }: Props) {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const { i18n } = useTranslation();
   const t = useMemo(() => i18n.getFixedT(language, 'chat'), [i18n, language]);
   const [mode, setMode] = useState<VenueNameMode>(() => initialMode(identity));
@@ -75,7 +76,8 @@ export function VenueNameSheet({ visible, businessId, venueName, identity, profi
     <AppModal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={styles.overlay}>
         <Pressable accessible={false} accessibilityRole="none" style={styles.backdrop} onPress={onClose} />
-        <View testID="venue-name-sheet" style={[styles.sheet, { backgroundColor: c.bgSurface, borderTopColor: c.borderSubtle, paddingBottom: Math.max(20, insets.bottom + 8) }]}>
+        {/* key: see the entry sheet; what was typed lives above this View and stays. */}
+        <View key={`venue-name-${fontScale}`} testID="venue-name-sheet" style={[styles.sheet, { backgroundColor: c.bgSurface, borderTopColor: c.borderSubtle, paddingBottom: Math.max(20, insets.bottom + 8) }]}>
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <Text accessibilityRole="header" style={[styles.title, { color: c.textPrimary }]}>{t('venueName.title', { venue: venueName })}</Text>
             <Text style={[styles.subtitle, { color: c.textSecondary }]}>{t('venueName.subtitle')}</Text>

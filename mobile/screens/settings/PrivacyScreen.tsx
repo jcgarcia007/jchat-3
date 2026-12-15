@@ -56,7 +56,6 @@ import { showAlert } from '../../utils/dialog';
 import { ThemedSwitch } from '../../components/common/ThemedSwitch';
 import { DEFAULT_PLACES_VISIBILITY } from '../../utils/profilePlaces';
 import { galleryPrefsFrom, galleryPreview } from '../../utils/peopleGallery';
-import { tableText } from '../../utils/tableLabel';
 import { fetchTableVisibility, saveTableSettings } from '../../services/tableVisibility';
 import { keepTableState, withTableState, type TableVisibility } from '../../utils/tableVisibility';
 import { getInitials } from '../../utils/initials';
@@ -999,7 +998,7 @@ export default function PrivacyScreen() {
         avatar={me.avatar}
         initials={getInitials(me.name || '?')}
         nameHiddenText={t('privacy.venuePreviewNoName')}
-        tableText={(label) => tableText(label, (n) => t('privacy.venuePreviewTableLine', { label: n }))}
+        tableText={(label) => label} // already a whole phrase: running it through "Table {label}" read "Table your table"
         colors={{ bg: rowBg, border: rowBorder, title: c.textTertiary, text: c.textPrimary, sub: c.textSecondary, avatarBg: c.bgElevated, initials: c.textSecondary }}
       />
 

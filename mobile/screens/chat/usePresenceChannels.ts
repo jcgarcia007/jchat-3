@@ -267,3 +267,19 @@ export function usePresenceChannels({
     return () => sub.remove();
   }, []);
 }
+
+/**
+ * "Something changed" for the others, also when no chat screen is open (leaving from the venue bar): join the room's signal
+ * channel for a moment and leave it, so their lists ask the server again right away. Carries no data. Never throws.
+ */
+export async function signalPresenceChange(roomId: string): Promise<void> {
+  if (!isSupabaseConfigured || !roomId) return;
+  try {
+    const handle = await acquirePresence(roomId, () => undefined);
+    setTimeout(() => void releasePresence(handle).catch(() => undefined), PRESENCE_PULSE_MS);
+  } catch {
+    // Best effort: their list also refreshes by itself every minute.
+  }
+}
+
+const PRESENCE_PULSE_MS = 2000;

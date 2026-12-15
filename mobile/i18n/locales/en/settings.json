@@ -542,8 +542,7 @@
     "venueShowTableSub": "If you scan your table's QR, people in the venue see which table you are at. Only while you are in the venue.",
     "venuePreviewTitle": "How you look in the gallery",
     "venuePreviewNoName": "Photo only",
-    "venuePreviewTable": "your table",
-    "venuePreviewTableLine": "Table {{label}}"
+    "venuePreviewTable": "Your table"
   },
   "blockedUsers": {
     "title": "Blocked users",

@@ -43,11 +43,12 @@ import { showAlert } from '../utils/dialog';
 import { shouldCountUnread } from '../utils/venueUnread';
 import { clearEntryTableToken } from '../services/venueTable';
 import { releaseMyTable, retryMyTableNow } from '../services/tableSeat';
-import { endVenueSessionOnServer, resumeVenueSessionOnServer } from '../services/venuePresence';
+import { endVenueSessionOnServer, leaveVenueOnServer, resumeVenueSessionOnServer } from '../services/venuePresence';
 import { invalidateDmUnread } from '../services/dms';
 import { resetToMapTab } from '../navigation/navigationRef';
 import { nextVerifyDelayMs } from '../utils/exitSchedule';
 import { claimInviteMoment } from '../services/inviteState';
+import { signalPresenceChange } from '../screens/chat/usePresenceChannels';
 
 const HEARTBEAT_MS = 5 * 60 * 1000;
 
@@ -123,6 +124,12 @@ export function useVenueSession(): VenueSessionContextValue {
   return useContext(VenueSessionContext);
 }
 
+/** Voluntary exit: the server takes the person out now, and the others are told to look again (migration 303). */
+async function leaveVenueNow(venue: { businessId: string; roomId: string }): Promise<void> {
+  const left = await leaveVenueOnServer(venue.businessId);
+  if (left) void signalPresenceChange(venue.roomId);
+}
+
 export function VenueSessionProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -189,6 +196,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
     const current = sessionRef.current;
     if (!current) return;
     if (matchActiveRef.current) await matchLeaveVenue(current.businessId).catch(() => undefined);
+    await leaveVenueNow(current);
     endSession('user');
     resetToMapTab(current.businessName); // leaving on purpose also ends on the Map, never on the venue chat
   }, [endSession]);
@@ -212,6 +220,7 @@ export function VenueSessionProvider({ children }: { children: React.ReactNode }
         });
         if (!confirmed) return false;
         if (matchActiveRef.current) await matchLeaveVenue(current.businessId).catch(() => undefined);
+        await leaveVenueNow(current);
         endSession('switch');
       }
       if (sessionRef.current?.businessId === info.businessId) {

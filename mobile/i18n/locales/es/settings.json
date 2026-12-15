@@ -542,8 +542,7 @@
     "venueShowTableSub": "Si escaneas el QR de tu mesa, las personas del local ven en qué mesa estás. Solo mientras estés en el local.",
     "venuePreviewTitle": "Así te ven en la galería",
     "venuePreviewNoName": "Solo tu foto",
-    "venuePreviewTable": "tu mesa",
-    "venuePreviewTableLine": "Mesa {{label}}"
+    "venuePreviewTable": "Tu mesa"
   },
   "blockedUsers": {
     "title": "Usuarios bloqueados",

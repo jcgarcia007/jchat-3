@@ -121,7 +121,8 @@ test('no other screen or component opens the chat without being classified here'
 
 test('links and QR are outside entries; the "Volver al chat" bar and notifications are returns', () => {
   const nav = src('navigation/AppNavigator.tsx');
-  assert.match(nav, /openVenueChat\(entry\.roomId, entry\.tableLabel \?\? undefined, newEntryNonce\(\)\)/);
+  assert.match(nav, /const nonce = newEntryNonce\(\);/);
+  assert.match(nav, /openVenueChat\(entry\.roomId, entry\.tableLabel \?\? undefined, nonce\)/);
   assert.match(nav, /route\.screen === 'ChatRoom'\) openVenueChat\(route\.params\.id\);/);
   assert.match(src('components/venue/VenueDock.tsx'), /onOpenChat\(session\.roomId\)/);
 });
@@ -132,4 +133,23 @@ test('the screen: consumes the param and keeps the session untouched while the s
   assert.match(code, /if \(sheetOpen \|\| sessionRoomId !== rootRoomId\) return;\s*setChatMounted\(true\)/);
   assert.match(code, /if \(!sheetOpen && sessionRoomId === rootRoomId\) setMatchActive\(matchActive\)/);
   assert.match(code, /if \(!sheetOpen && enteredTableLabel && sessionBusinessId/);
+});
+
+test('E6: the three lines are pinned above Enter up to large text; with very large text or a tiny screen they scroll, first', () => {
+  for (const scale of [1, 1.12, 1.3, 1.353]) assert.equal(S.finePrintPinned(scale, 844), true, `scale ${scale}`);
+  assert.equal(S.finePrintPinned(1.15, 640), true); // small Android
+  assert.equal(S.finePrintPinned(1.3, 640), false); // small Android, large text: pinned it left ~150 pt for the rest (seen on screen)
+  assert.equal(S.finePrintPinned(1.5, 844), false);
+  assert.equal(S.finePrintPinned(2, 932), false);
+  assert.equal(S.finePrintPinned(1.3, 568), false); // very short screen
+});
+
+test('E6: terms, the why of the location and the 24 h note live in one block, outside the scroll when pinned', () => {
+  const code = src('screens/chat/ChatRoomScreen.tsx');
+  const block = code.slice(code.indexOf('const finePrint ='), code.indexOf('const finePrint =') + 1200);
+  const order = ['<EntryLegalLine', 'testID="chat-geo-why"', 'testID="chat-retention-24h"'].map((mark) => block.indexOf(mark));
+  assert.ok(order.every((at) => at >= 0) && order[0] < order[1] && order[1] < order[2], String(order));
+  assert.match(code, /\{!finePrintFixed \? finePrint : null\}/);
+  assert.match(code, /\{!gateRefused && finePrintFixed \? finePrint : null\}\s*[\s\S]{0,400}testID="chat-enter"/);
+  assert.doesNotMatch(src('components/match/MatchEntryNotice.tsx').split('export function MatchEntryNotice')[1], /entry\.legalPrefix/);
 });

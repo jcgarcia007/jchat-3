@@ -39,6 +39,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  useWindowDimensions,
   StyleSheet,
   Text,
   View,
@@ -60,7 +61,7 @@ import { locationGateView } from '../../utils/locationGate';
 import { getChatPermissions, EMPTY_PERMISSIONS, getBusinessRoleMap } from '../../services/permissions';
 import type { ChatPermissions, ChatRole } from '../../services/permissions';
 import { uploadImage } from '../../services/storage';
-import { LanguageSelector, MatchEntryNotice } from '../../components/match/MatchEntryNotice';
+import { EntryLegalLine, LanguageSelector, MatchEntryNotice } from '../../components/match/MatchEntryNotice';
 import { MatchQrScanner } from '../../components/match/MatchQrScanner';
 import { joinMatchVenue, joinMatchWithQr } from '../../services/matchPresence';
 import { fetchVenueAccess } from '../../services/venueAccess';
@@ -69,7 +70,7 @@ import { createEnabledChecker, type EnabledChecker } from '../../utils/todEnable
 import { confirmLeaveVenue } from '../../utils/confirmLeaveVenue';
 import { setWebThemeColorOverride } from '../../utils/webThemeColor';
 import { useVenueSession } from '../../context/VenueSessionContext';
-import { cancelClosesSheetOnly, sheetOnMount, sheetOnNonce, type EntrySheet } from '../../utils/entrySheet';
+import { cancelClosesSheetOnly, finePrintPinned, sheetOnMount, sheetOnNonce, type EntrySheet } from '../../utils/entrySheet';
 import { ChatNotificationsSheet } from '../../components/chat/ChatNotificationsSheet';
 import { ChatMoreSheet } from '../../components/chat/ChatMoreSheet';
 import { OwnProfileMenu } from '../../components/chat/OwnProfileMenu';
@@ -122,7 +123,8 @@ import { useThemeColors } from '../../theme/colors';
 
 import { ChatTopBar } from '../../components/chat/ChatTopBar';
 import { PeopleGalleryPanel } from '../../components/chat/PeopleGalleryPanel';
-import { retryMyTableNow } from '../../services/tableSeat';
+import { claimMyTable, retryMyTableNow } from '../../services/tableSeat';
+import { confirmEntryTable, proposedTableFor, type ProposedTable } from '../../services/venueTable';
 import { galleryBottomOffset, nextGalleryOpen } from '../../utils/peopleGallery';
 import { useKeyboardOpen } from '../../hooks/useKeyboardOpen';
 import type { BusinessSummary, UserSummary } from '../../components/chat/ChatTopBar';
@@ -290,6 +292,9 @@ export default function ChatRoomScreen() {
 
   // ── State ──────────────────────────────────────────────────────────────────
 
+  // The system text size and window height decide where the sheet's fine print goes, and re-lay it out when they change.
+  const { height: windowHeight, fontScale } = useWindowDimensions();
+
   // Pre-entry incognito gate
   // The entry sheet comes up every time the venue is entered from outside the chat, not on the way back to it (utils/entrySheet.ts).
   const venue = useVenueSession();
@@ -300,13 +305,16 @@ export default function ChatRoomScreen() {
   const sheetOpen = sheet !== 'closed';
   /** Goes up with each outside entry: the values shown in the sheet are asked again. */
   const [entryRevision, setEntryRevision] = useState(0);
+  /** The table a link proposed for this sheet: claimed on Enter, forgotten on Cancel (and it dies with the screen). */
+  const proposedTableRef = useRef<ProposedTable | null>(null);
   // The nonce counts once: it is taken out of the route as soon as it is read.
   useEffect(() => {
     if (!entryNonce) return;
+    proposedTableRef.current = proposedTableFor(entryNonce, rootRoomId);
     navigation.setParams({ entryNonce: undefined });
     setSheet((current) => sheetOnNonce(current, entryNonce));
     setEntryRevision((value) => value + 1);
-  }, [entryNonce, navigation]);
+  }, [entryNonce, navigation, rootRoomId]);
   // The entry/gate sheet is a native Modal: it floats above any screen pushed on top (e.g. the pick-up menu on iOS).
   const screenFocused = useIsFocused();
   const [incognitoState, setIncognitoState] = useState<IncognitoState>({ enabled: false, nickname: '' });
@@ -673,6 +681,8 @@ export default function ChatRoomScreen() {
   const [giftTarget, setGiftTarget] = useState<{ id: string; name: string } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [nameSheetOpen, setNameSheetOpen] = useState(false);
+  /** Set when the in-chat name sheet continues the entry (nickname clash): it keeps the language picked on the entry sheet. */
+  const [clashSheetLang, setClashSheetLang] = useState<'en' | 'es' | null>(null);
   const [ownMenuOpen, setOwnMenuOpen] = useState(false);
   // First-time hint pointing at ⋯ ("Tu perfil está aquí"): inside the chat only, never over the entry screen.
   const moreButtonRef = useRef<View>(null);
@@ -1021,12 +1031,14 @@ export default function ChatRoomScreen() {
 
   // Inside the venue: if somebody present already had my nickname, ask for another (once per visit).
   const clashAskedRef = useRef(false);
+  const sheetLangRef = useRef(sheetLang);
+  sheetLangRef.current = sheetLang;
   useEffect(() => {
     if (sheetOpen) return;
     void reloadVenueIdentity().then((identity) => {
       if (!identity) return;
       void refreshMyName();
-      if (identity.clash && !clashAskedRef.current) { clashAskedRef.current = true; setNameSheetOpen(true); }
+      if (identity.clash && !clashAskedRef.current) { clashAskedRef.current = true; setClashSheetLang(sheetLangRef.current); setNameSheetOpen(true); }
     });
   }, [sheetOpen, reloadVenueIdentity, refreshMyName]);
   // The sheet came up again: the name it shows is asked again.
@@ -1162,8 +1174,11 @@ export default function ChatRoomScreen() {
       });
       if (!started) return; // declined to switch: stay at the gate
     }
+    // The table of the link is claimed only now: the person is inside. The server also refuses owner and staff.
+    confirmEntryTable(proposedTableRef.current, { staff: isOwner || tableVisibility.staff === true, claim: claimMyTable });
+    proposedTableRef.current = null;
     setSheet('closed');
-  }, [incognitoState, t, geoGate, initialLoading, matchBusinessId, matchAvailable, todAvailable, gamesEnabled, isOwner, venue, business?.name, rootRoomId, route.params.tableLabel, acknowledgeTable, hidingTable, tableSaveFailed]);
+  }, [incognitoState, t, geoGate, initialLoading, matchBusinessId, matchAvailable, todAvailable, gamesEnabled, isOwner, venue, business?.name, rootRoomId, route.params.tableLabel, acknowledgeTable, hidingTable, tableSaveFailed, tableVisibility.staff]);
 
   // "Not now" / back: never return into the order flow (it would loop with the order screens).
   const handleBack = useCallback(() => {
@@ -1175,6 +1190,7 @@ export default function ChatRoomScreen() {
   const resetTableSwitch = tableVisibility.reset;
   const { resetGate } = geoGate;
   const handleSheetCancel = useCallback(() => {
+    proposedTableRef.current = null; // "Not now": the proposed table is never claimed
     if (sheet !== 'first' && matchBusinessId && matchAvailable && !gamesEnabled) {
       setMatchActive(false);
       void matchLeaveVenue(matchBusinessId).catch(() => undefined);
@@ -1848,6 +1864,19 @@ export default function ChatRoomScreen() {
   // ── Pre-entry incognito gate modal ─────────────────────────────────────────
 
   if (sheetOpen) {
+    const finePrintFixed = finePrintPinned(fontScale, windowHeight);
+    const finePrint = (
+      <View style={gateStyles.finePrint}>
+        <EntryLegalLine language={sheetLang} />
+        {/* Why the location is asked (read BEFORE tapping Enter, which triggers the permission prompt). */}
+        <Text testID="chat-geo-why" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
+          {gt('chatRoom.geoWhy', { business: business?.name ?? gt('chatRoom.chatRoomFallback') })}
+        </Text>
+        <Text testID="chat-retention-24h" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
+          {gt('chatRoom.retention24h')}
+        </Text>
+      </View>
+    );
     return (
       <SafeAreaView style={[gateStyles.safeArea, { backgroundColor: themeColors.bgBase }]}>
         <AppModal
@@ -1858,7 +1887,8 @@ export default function ChatRoomScreen() {
           statusBarTranslucent
         >
           <View style={gateStyles.overlay}>
-            <View style={[gateStyles.sheet, { backgroundColor: themeColors.bgSurface, borderTopColor: themeColors.borderSubtle, paddingBottom: Math.max(24, gateInsets.bottom + 12) }]}>
+            {/* key: a text size changed with the sheet open has to measure every line again, or they stay cut. */}
+            <View key={`entry-sheet-${fontScale}`} style={[gateStyles.sheet, { backgroundColor: themeColors.bgSurface, borderTopColor: themeColors.borderSubtle, paddingBottom: Math.max(24, gateInsets.bottom + 12) }]}>
               {/* Drag handle */}
               <View style={[gateStyles.handle, { backgroundColor: themeColors.borderSubtle }]} />
 
@@ -1888,6 +1918,7 @@ export default function ChatRoomScreen() {
                   <Text style={[gateStyles.roomSub, { color: themeColors.textSecondary }]}>
                     {gt('chatRoom.gateSubtitle')}
                   </Text>
+                  {!finePrintFixed ? finePrint : null}
                   {venueIdentity ? (
                     <VenueNameRow
                       name={rowName(venueIdentity)}
@@ -1908,17 +1939,6 @@ export default function ChatRoomScreen() {
                     language={sheetLang}
                   />
 
-                  {/* Small print */}
-                  <View>
-                    <Text testID="chat-retention-24h" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
-                      {gt('chatRoom.retention24h')}
-                    </Text>
-                    {/* Why the location is asked (read BEFORE tapping Enter, which triggers the permission prompt). */}
-                    <Text testID="chat-geo-why" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
-                      {gt('chatRoom.geoWhy', { business: business?.name ?? gt('chatRoom.chatRoomFallback') })}
-                    </Text>
-                  </View>
-
                   {/* IncognitoToggle */}
                   {INCOGNITO_ENABLED && (
                     <IncognitoToggle
@@ -1930,6 +1950,9 @@ export default function ChatRoomScreen() {
                   )}
                 </ScrollView>
               )}
+
+              {/* Terms, the why of the location and the 24 h note: fixed here, always readable without scrolling. */}
+              {!gateRefused && finePrintFixed ? finePrint : null}
 
               {/* Enter button — or the geofence gate status/retry (épica geocerca Fase 3.2).
                   Disabled while initialLoading: owner detection needs business.owner_id
@@ -2411,8 +2434,8 @@ export default function ChatRoomScreen() {
           venueName={business?.name ?? ''}
           identity={venueIdentity}
           profileName={profileName}
-          language={matchLanguage}
-          onClose={() => setNameSheetOpen(false)}
+          language={clashSheetLang ?? matchLanguage}
+          onClose={() => { setNameSheetOpen(false); setClashSheetLang(null); }}
         />
       ) : null}
       {showTableNotice && tableChoice ? (
@@ -2445,7 +2468,8 @@ export default function ChatRoomScreen() {
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
 const gateStyles = StyleSheet.create({
-  geoWhy: { fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 6 },
+  geoWhy: { fontSize: 12, lineHeight: 17, textAlign: 'center' },
+  finePrint: { gap: 4 },
   outsideWrap: { alignItems: 'center', gap: 12, paddingTop: 8 },
   outsideIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   outsideTitle: { fontSize: 20, fontWeight: '700', textAlign: 'center' },

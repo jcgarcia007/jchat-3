@@ -4,7 +4,7 @@
  *  1. ONE card with switch rows: "Show my table" (only when the person came in through a table) and "Take part in games" (only where
  *     the venue has a game). Without rows there is no card.
  *  2. The safety points, in full: they are about the chat, so they are always there; the "erased" one is about Match only.
- *  3. Where there are games: the safety guide (open the first time at a venue) and the legal links.
+ *  3. The safety guide (open the first time at a venue with games). The legal links are EntryLegalLine, placed by the screen next to Enter.
  * ONE switch for games (users.settings.gamesEnabled), for Match and Truth or Dare at every venue; it can also be changed in Settings.
  * The ES / EN selector (top-right of the venue-name row, in ChatRoomScreen) changes ONLY the texts of the sheet; this block receives its language.
  * Presentational: state and persistence live in ChatRoomScreen. It does not scroll by itself: the sheet's scroll view does.
@@ -159,6 +159,33 @@ export function LanguageSelector({ value, onChange, label }: { value: SheetLangu
   );
 }
 
+/** "By entering you accept our Terms and Privacy", in the sheet's language. It sits with the fine print next to Enter (E6). */
+export function EntryLegalLine({ language }: { language: SheetLanguage }) {
+  const c = useThemeColors();
+  const { i18n } = useTranslation();
+  const t = useMemo(() => i18n.getFixedT(language, 'match'), [i18n, language]);
+  return (
+    <Text testID="entry-legal" style={[styles.legal, { color: c.textSecondary }]}>
+      {t('entry.legalPrefix')}{' '}
+      <Text
+        style={{ color: c.brandText, textDecorationLine: 'underline' }}
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL(legalUrl('terms', language))}
+      >
+        {t('entry.terms')}
+      </Text>{' '}
+      {t('entry.legalAnd')}{' '}
+      <Text
+        style={{ color: c.brandText, textDecorationLine: 'underline' }}
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL(legalUrl('privacy', language))}
+      >
+        {t('entry.privacy')}
+      </Text>
+    </Text>
+  );
+}
+
 export function MatchEntryNotice({ full, matchAvailable, todAvailable, gamesEnabled, onGamesEnabledChange, table, language }: MatchEntryNoticeProps) {
   const c = useThemeColors();
   const { i18n } = useTranslation();
@@ -244,24 +271,6 @@ export function MatchEntryNotice({ full, matchAvailable, todAvailable, gamesEnab
         </View>
       )}
 
-      <Text style={[styles.legal, { color: c.textSecondary }]}>
-        {t('entry.legalPrefix')}{' '}
-        <Text
-          style={{ color: c.brandText, textDecorationLine: 'underline' }}
-          accessibilityRole="link"
-          onPress={() => void Linking.openURL(legalUrl('terms', language))}
-        >
-          {t('entry.terms')}
-        </Text>{' '}
-        {t('entry.legalAnd')}{' '}
-        <Text
-          style={{ color: c.brandText, textDecorationLine: 'underline' }}
-          accessibilityRole="link"
-          onPress={() => void Linking.openURL(legalUrl('privacy', language))}
-        >
-          {t('entry.privacy')}
-        </Text>
-      </Text>
     </View>
   );
 }

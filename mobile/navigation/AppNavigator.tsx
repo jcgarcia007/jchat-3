@@ -8,10 +8,8 @@
  * Auth comes from AuthContext (useAuth); screens consume it directly.
  */
 
-import { claimMyTable } from '../services/tableSeat';
 import { supabase } from '../services/supabase';
-import { fetchIsVenueStaff } from '../services/tableVisibility';
-import { setEntryTableToken } from '../services/venueTable';
+import { proposeEntryTable } from '../services/venueTable';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
@@ -313,16 +311,11 @@ function EntryBridge({ active }: { active: boolean }) {
           showAlert(t('entry.invalidTitle'), t('entry.invalidBody'));
           return;
         }
-        // The table QR token stays in memory (never a route param: those can reach the browser URL); the web menu
-        // sheet hands it to the framed menu by postMessage.
-        setEntryTableToken(entry.roomId, entry.tableQrToken);
-        // R-2: tell the server which table this person is at (only shown to others if they turned it on); quiet retries if no presence yet.
-        // Owner and employees are never anchored to a table (when it cannot be checked, the server refuses them anyway).
-        void supabase.auth.getSession().then(async ({ data }) => {
-          const staff = await fetchIsVenueStaff(entry.businessId, data.session?.user.id ?? '');
-          if (staff !== true) claimMyTable(entry.tableQrToken);
-        });
-        openVenueChat(entry.roomId, entry.tableLabel ?? undefined, newEntryNonce());
+        // A table link only PROPOSES the table (E6): nothing is written until Enter on the entry sheet. The token stays in
+        // memory, tied to this entry's nonce (never a route param: those can reach the browser URL).
+        const nonce = newEntryNonce();
+        proposeEntryTable(nonce, entry.roomId, entry.tableQrToken);
+        openVenueChat(entry.roomId, entry.tableLabel ?? undefined, nonce);
       } catch {
         const again = await confirm(t('entry.networkTitle'), t('entry.networkBody'), {
           confirmText: t('entry.retry'),

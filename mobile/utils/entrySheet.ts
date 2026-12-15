@@ -37,3 +37,17 @@ export function sheetOnNonce(current: EntrySheet, entryNonce: string | undefined
 export function cancelClosesSheetOnly(sheet: EntrySheet): boolean {
   return sheet === 'over';
 }
+
+/** Largest system text size at which the fine print stays pinned above Enter (iOS "xxxLarge" is 1.35, Android "largest" 1.3). */
+export const FINE_PRINT_MAX_PINNED_SCALE = 1.4;
+/** Below this height per text-size unit a pinned block would eat the sheet. */
+export const FINE_PRINT_MIN_HEIGHT_PER_SCALE = 540;
+
+/**
+ * Whether the terms, the why of the location and the 24 h note are fixed above Enter (always visible) or go first inside the
+ * scrolling part (very large text or a very short screen, where a fixed block would leave no room for the rest).
+ */
+export function finePrintPinned(fontScale: number, windowHeight: number): boolean {
+  const scale = fontScale > 0 ? fontScale : 1;
+  return scale <= FINE_PRINT_MAX_PINNED_SCALE && windowHeight / scale >= FINE_PRINT_MIN_HEIGHT_PER_SCALE;
+}
