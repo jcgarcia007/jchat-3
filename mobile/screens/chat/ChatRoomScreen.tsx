@@ -70,7 +70,7 @@ import { createEnabledChecker, type EnabledChecker } from '../../utils/todEnable
 import { confirmLeaveVenue } from '../../utils/confirmLeaveVenue';
 import { setWebThemeColorOverride } from '../../utils/webThemeColor';
 import { useVenueSession } from '../../context/VenueSessionContext';
-import { cancelClosesSheetOnly, finePrintPinned, sheetOnMount, sheetOnNonce, type EntrySheet } from '../../utils/entrySheet';
+import { cancelClosesSheetOnly, finePrintPinned, sheetGap, sheetOnMount, sheetOnNonce, type EntrySheet } from '../../utils/entrySheet';
 import { ChatNotificationsSheet } from '../../components/chat/ChatNotificationsSheet';
 import { ChatMoreSheet } from '../../components/chat/ChatMoreSheet';
 import { OwnProfileMenu } from '../../components/chat/OwnProfileMenu';
@@ -1870,7 +1870,7 @@ export default function ChatRoomScreen() {
         <EntryLegalLine language={sheetLang} />
         {/* Why the location is asked (read BEFORE tapping Enter, which triggers the permission prompt). */}
         <Text testID="chat-geo-why" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
-          {gt('chatRoom.geoWhy', { business: business?.name ?? gt('chatRoom.chatRoomFallback') })}
+          {gt('chatRoom.geoWhyShort', { business: business?.name ?? gt('chatRoom.chatRoomFallback') })}
         </Text>
         <Text testID="chat-retention-24h" style={[gateStyles.geoWhy, { color: themeColors.textSecondary }]}>
           {gt('chatRoom.retention24h')}
@@ -1888,7 +1888,7 @@ export default function ChatRoomScreen() {
         >
           <View style={gateStyles.overlay}>
             {/* key: a text size changed with the sheet open has to measure every line again, or they stay cut. */}
-            <View key={`entry-sheet-${fontScale}`} style={[gateStyles.sheet, { backgroundColor: themeColors.bgSurface, borderTopColor: themeColors.borderSubtle, paddingBottom: Math.max(24, gateInsets.bottom + 12) }]}>
+            <View key={`entry-sheet-${fontScale}`} style={[gateStyles.sheet, { backgroundColor: themeColors.bgSurface, borderTopColor: themeColors.borderSubtle, paddingBottom: Math.max(24, gateInsets.bottom + 12), gap: sheetGap(windowHeight) }]}>
               {/* Drag handle */}
               <View style={[gateStyles.handle, { backgroundColor: themeColors.borderSubtle }]} />
 

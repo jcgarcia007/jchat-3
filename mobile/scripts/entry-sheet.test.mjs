@@ -138,7 +138,9 @@ test('the screen: consumes the param and keeps the session untouched while the s
 test('E6: the three lines are pinned above Enter up to large text; with very large text or a tiny screen they scroll, first', () => {
   for (const scale of [1, 1.12, 1.3, 1.353]) assert.equal(S.finePrintPinned(scale, 844), true, `scale ${scale}`);
   assert.equal(S.finePrintPinned(1.15, 640), true); // small Android
-  assert.equal(S.finePrintPinned(1.3, 640), false); // small Android, large text: pinned it left ~150 pt for the rest (seen on screen)
+  assert.equal(S.finePrintPinned(1.3, 640), false); // small Android, large text: pinned, the games card is off screen (seen)
+  assert.equal(S.finePrintPinned(1.3, 667), true); // E6b: shorter lines fit on a 667 pt phone with large text
+  assert.equal(S.finePrintPinned(1.25, 640), true); // E6b
   assert.equal(S.finePrintPinned(1.5, 844), false);
   assert.equal(S.finePrintPinned(2, 932), false);
   assert.equal(S.finePrintPinned(1.3, 568), false); // very short screen
@@ -152,4 +154,11 @@ test('E6: terms, the why of the location and the 24 h note live in one block, ou
   assert.match(code, /\{!finePrintFixed \? finePrint : null\}/);
   assert.match(code, /\{!gateRefused && finePrintFixed \? finePrint : null\}\s*[\s\S]{0,400}testID="chat-enter"/);
   assert.doesNotMatch(src('components/match/MatchEntryNotice.tsx').split('export function MatchEntryNotice')[1], /entry\.legalPrefix/);
+});
+
+test('E6b: on a short screen the sheet closes its spacing, so the games card is whole above the fixed lines', () => {
+  assert.equal(S.sheetGap(640), 12);
+  assert.equal(S.sheetGap(699), 12);
+  assert.equal(S.sheetGap(844), 16); // iPhone: unchanged
+  assert.match(src('screens/chat/ChatRoomScreen.tsx'), /gap: sheetGap\(windowHeight\)/);
 });

@@ -41,7 +41,7 @@ export function cancelClosesSheetOnly(sheet: EntrySheet): boolean {
 /** Largest system text size at which the fine print stays pinned above Enter (iOS "xxxLarge" is 1.35, Android "largest" 1.3). */
 export const FINE_PRINT_MAX_PINNED_SCALE = 1.4;
 /** Below this height per text-size unit a pinned block would eat the sheet. */
-export const FINE_PRINT_MIN_HEIGHT_PER_SCALE = 540;
+export const FINE_PRINT_MIN_HEIGHT_PER_SCALE = 500;
 
 /**
  * Whether the terms, the why of the location and the 24 h note are fixed above Enter (always visible) or go first inside the
@@ -50,4 +50,12 @@ export const FINE_PRINT_MIN_HEIGHT_PER_SCALE = 540;
 export function finePrintPinned(fontScale: number, windowHeight: number): boolean {
   const scale = fontScale > 0 ? fontScale : 1;
   return scale <= FINE_PRINT_MAX_PINNED_SCALE && windowHeight / scale >= FINE_PRINT_MIN_HEIGHT_PER_SCALE;
+}
+
+/**
+ * Space between the blocks of the sheet. On a short screen (a 320 × 640 Android) 16 pt left the games card cut behind the fixed
+ * lines in Spanish.
+ */
+export function sheetGap(windowHeight: number): number {
+  return windowHeight < 700 ? 12 : 16;
 }
