@@ -21,6 +21,8 @@ echo 'begin;'
 cat <<'SQL'
 -- el resultado sale como NOTICE: un «rollback to savepoint» no lo borra
 create function pg_temp.chk(c boolean, n text) returns void language plpgsql as $$ begin raise notice 'RESULT|%|%', case when coalesce(c, false) then 'ok' else 'FAIL' end, n; end $$;
+-- filas que hayan dejado otras pruebas en la base local: fuera solo dentro de esta transacción (se deshace)
+delete from public.security_logs where action = 'evidence_orphan_check_unfinished';
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('e3090000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.c(n int) returns uuid language sql as $$ select ('c3090000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.entry(r uuid, b text, p text) returns jsonb language sql as $$ select jsonb_build_object('bucket', 'report-evidence', 'path', r || '/' || b || '/' || p, 'src_bucket', b, 'src_path', p) $$;

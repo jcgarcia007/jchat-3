@@ -86,8 +86,8 @@ try {
   const photos = [];
   for (let i = 0; i < 4; i++) photos.push(`${PROD}/post-media/${await upload(a, 'post-media', `${a.id}/${file('jpg')}`)}`);
   await ok('publicar con 4 fotos (máximo de la app y la web)', insert(a, 'posts', { user_id: a.id, caption: 'e308', media_urls: photos, geotag: null }));
-  const story = await upload(a, 'story-media', `${a.id}/${file('jpg')}`);
-  await ok('historia', insert(a, 'stories', { user_id: a.id, media_url: `${PROD}/story-media/${story}` }));
+  const story = await upload(a, 'profile-media', `${a.id}/${file('jpg')}`);
+  await ok('historia', insert(a, 'stories', { user_id: a.id, media_url: `${PROD}/profile-media/${story}` }));
   const avatar = await upload(a, 'avatars', `${a.id}/${file('jpg')}`);
   await ok('avatar', update(a, 'users', `id=eq.${a.id}`, { avatar_url: `${PROD}/avatars/${avatar}` }));
   const cover = await upload(a, 'covers', `${a.id}/${file('jpg')}`);

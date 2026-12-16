@@ -29,7 +29,7 @@ begin
     when 'posts' then format('insert into public.posts (user_id, caption) values (%L, ''x'')', pg_temp.u(p))
     when 'posts_old' then format('insert into public.posts (user_id, caption, created_at) values (%L, ''x'', now() - interval ''2 days'')', pg_temp.u(p))
     when 'business' then format('insert into public.posts (user_id, business_id, caption) values (%L, %L, ''x'')', pg_temp.u(p), pg_temp.u(900))
-    when 'stories' then format('insert into public.stories (user_id, media_url, expires_at) values (%L, ''https://h/s.jpg'', now() + interval ''1 day'')', pg_temp.u(p))
+    when 'stories' then format('insert into public.stories (user_id, media_url, expires_at) values (%L, %L, now() + interval ''1 day'')', pg_temp.u(p), 'https://klfsgcfoahdtkojyqspd.supabase.co/storage/v1/object/public/profile-media/' || pg_temp.u(p) || '/s.jpg')
     when 'messages' then format('insert into public.messages (room_id, user_id, type, body) values (%L, %L, ''text'', ''x'')', pg_temp.u(901), pg_temp.u(p))
     when 'dm' then format('insert into public.dm_messages (conversation_id, sender_id, body) values (%L, %L, ''x'')', pg_temp.u(902), pg_temp.u(p))
   end;

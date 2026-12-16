@@ -23,6 +23,12 @@ cat "$M" 2>/dev/null; cat "$M" 2>/dev/null
 cat <<'SQL'
 create temp table t_out (ok boolean, name text) on commit drop; grant all on t_out to public;
 create function pg_temp.chk(c boolean, n text) returns void language sql as $$ insert into t_out values (coalesce(c, false), n) $$;
+-- esta prueba mide longitudes con un servidor inventado y muchas publicaciones de la misma persona: la regla de origen (312) y el límite de ritmo
+-- (311) se apagan solo dentro de esta transacción (se deshace)
+do $d$ declare r record; begin
+  for r in select tgrelid::regclass::text t, tgname from pg_trigger where tgname in ('trg_publish_media_source_guard', 'trg_publish_rate_limit') loop
+    execute format('alter table %s disable trigger %I', r.t, r.tgname); end loop;
+end $d$;
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('e3080000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.c(n int) returns uuid language sql as $$ select ('c3080000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.pad(prefix text, len int) returns text language sql as $$ select prefix || repeat('a', len - char_length(prefix)) $$;
