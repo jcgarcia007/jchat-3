@@ -1,5 +1,20 @@
 -- Rollback de la 310: quita el cron, la función del barrido y su tabla (solo estado de comprobaciones, se reconstruye sola) y deja
--- evidence_copy_done como la 309 (md5 1da68124331e5da1178578108b00efa3). Repetible.
+-- evidence_copy_done como la 309 (md5 1da68124331e5da1178578108b00efa3) y la liberación como la 307. Antes hay que revertir la 312. Repetible.
+do $guard$
+begin
+  -- quitar esta migración deja evidence_copy_done y la liberación SIN la protección de los archivos ajenos: no se hace mientras pueda importar
+  if exists (select 1 from pg_trigger where tgname = 'trg_publish_media_source_guard') then
+    raise exception 'revierte antes la 312';
+  end if;
+  if to_regprocedure('private.may_delete_original(uuid,text,text)') is null then return; end if;  -- ya revertida
+  if (
+       exists (select 1 from public.evidence_copy_queue q join public.reports r on r.id = q.report_id where not private.may_delete_original(r.reported_user_id, q.bucket, q.path))
+    or exists (select 1 from public.reports r cross join lateral jsonb_array_elements(r.evidence) e
+                where coalesce(r.resolution, 'adult_nudity') = 'adult_nudity' and not private.may_delete_original(r.reported_user_id, e ->> 'src_bucket', e ->> 'src_path'))) then
+    raise exception 'hay reportes con archivos de otra cuenta: revertir permitiría borrarlos';
+  end if;
+end
+$guard$;
 select cron.unschedule(jobid) from cron.job where jobname = 'evidence-orphan-sweep';
 create or replace function public.evidence_copy_done(p_queue_id uuid, p_entry jsonb default null) returns boolean
 language plpgsql security definer set search_path = ''
@@ -98,3 +113,48 @@ revoke all on function public.evidence_copy_done(uuid, jsonb) from public, anon,
 grant execute on function public.evidence_copy_done(uuid, jsonb) to service_role;
 drop function if exists public.evidence_orphan_sweep();
 drop table if exists private.orphan_file_checks;
+
+CREATE OR REPLACE FUNCTION public.evidence_release_adult_nudity()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_ids uuid[]; v_files jsonb;
+begin
+  select coalesce(array_agg(s.id), '{}') into v_ids from (
+    select r.id from public.reports r
+     where r.resolution = 'adult_nudity' and r.status = 'resolved' and r.resolved_at <= now() - interval '7 days'
+       and (r.evidence <> '[]'::jsonb or exists (select 1 from public.evidence_copy_queue q where q.report_id = r.id))
+     order by r.resolved_at limit 500
+     for update of r
+  ) s;
+  if cardinality(v_ids) = 0 then return 0; end if;
+
+  select coalesce(jsonb_agg(f), '[]'::jsonb) into v_files from (
+    select e ->> 'bucket' as copy_bucket, e ->> 'path' as copy_path, e ->> 'src_bucket' as b, e ->> 'src_path' as p
+      from public.reports r, jsonb_array_elements(r.evidence) e where r.id = any (v_ids)
+    union all
+    select 'report-evidence', q.report_id || '/' || q.bucket || '/' || q.path, q.bucket, q.path   -- copia aún pendiente: se cancela
+      from public.evidence_copy_queue q where q.report_id = any (v_ids)
+  ) f;
+
+  insert into public.evidence_purge_queue (bucket, path)
+    select distinct x.copy_bucket, x.copy_path from jsonb_to_recordset(v_files) as x(copy_bucket text, copy_path text)
+     where x.copy_bucket is not null and x.copy_path is not null
+    on conflict (bucket, path) do nothing;
+  delete from public.evidence_copy_queue where report_id = any (v_ids);
+  update public.reports set evidence = '[]'::jsonb, evidence_copied_at = null where id = any (v_ids);
+  -- originales: chat-media-purge comprueba antes que nadie los use (mensaje o DM vivo, foto de Match no rechazada, otro reporte)
+  insert into public.chat_media_purge_queue (bucket, path)
+    select distinct o.bucket_id, o.name from jsonb_to_recordset(v_files) as x(b text, p text)
+      join storage.objects o on o.bucket_id = x.b and o.name = x.p
+     where x.b in ('post-media', 'voice-notes', 'dm-media', 'match-photos')
+    on conflict (bucket, path) do nothing;
+  insert into public.security_logs (actor_id, action, target_type, target_id, detail)
+    select null, 'report_evidence_released', 'report', i, 'adult_nudity' from unnest(v_ids) i;
+  return cardinality(v_ids);
+end;
+$function$;
+
+drop function if exists private.may_delete_original(uuid, text, text);

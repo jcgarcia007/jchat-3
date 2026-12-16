@@ -5,6 +5,7 @@ set -u
 source "$(dirname "$0")/_sqltest.sh"
 M="$ROOT/supabase/migrations/312_foreign_media_evidence.sql"
 R="$ROOT/supabase/rollbacks/312_foreign_media_evidence_rollback.sql"
+M310="$ROOT/supabase/migrations/310_evidence_orphan_sweep.sql"
 TMP=$(mktemp)
 {
 sql_prelude
@@ -14,6 +15,7 @@ select set_config('t.rel', md5(prosrc), true) from pg_proc where proname = 'evid
 select set_config('t.done', md5(prosrc), true) from pg_proc where proname = 'evidence_copy_done';
 SQL
 cat "$M" 2>/dev/null; cat "$M" 2>/dev/null
+cat "$M310"   # reaplicar la 310 después no quita la protección (revisión independiente)
 cat <<'SQL'
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('e3120000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.url(b text, p text) returns text language sql as $$ select 'https://klfsgcfoahdtkojyqspd.supabase.co/storage/v1/object/public/' || b || '/' || p $$;

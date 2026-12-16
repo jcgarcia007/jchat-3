@@ -5,9 +5,11 @@ set -u
 source "$(dirname "$0")/_sqltest.sh"
 M="$ROOT/supabase/migrations/310_evidence_orphan_sweep.sql"
 R="$ROOT/supabase/rollbacks/310_evidence_orphan_sweep_rollback.sql"
+R312="$ROOT/supabase/rollbacks/312_foreign_media_evidence_rollback.sql"
 TMP=$(mktemp)
 {
 sql_prelude
+cat "$R312" 2>/dev/null
 cat "$R" 2>/dev/null
 cat "$M" 2>/dev/null; cat "$M" 2>/dev/null
 cat <<'SQL'
@@ -140,13 +142,57 @@ begin
   end loop;
 end $$;
 
+-- ───── revisión independiente ─────
+create function pg_temp.boom() returns trigger language plpgsql as $$ begin raise exception 'boom' using errcode = '57014'; end $$;
+-- 1) un reporte ya liberado («desnudo adulto»: sin copia) no vuelve a copiarse
+set local session_replication_role = replica;
+select pg_temp.mk('liberado');
+insert into public.stories (id, user_id, media_url) values (pg_temp.u(801), pg_temp.u(2), pg_temp.url('profile-media', pg_temp.f('liberado')));
+set local session_replication_role = origin;
+do $$ begin perform pg_temp.sweep(); end $$;
+set local session_replication_role = replica;
+update public.reports set evidence = '[]'::jsonb where id = md5('liberadoprofile-media')::uuid;
+delete from public.stories where id = pg_temp.u(801);
+set local session_replication_role = origin;
+do $$ begin update private.orphan_file_checks set next_check_at = now() - interval '1 second'; exception when undefined_table then null; end $$;
+do $$ begin perform pg_temp.sweep(); end $$;
+select pg_temp.chk(pg_temp.queued('liberado') = 0 and pg_temp.state('liberado') = 'sin fila', 'copia ya liberada: el barrido no la vuelve a encolar');
+-- 2) un reporte sobre una persona no borra el archivo de otra (protección que la 312 necesita; vive en la 310)
+set local session_replication_role = replica;
+select pg_temp.mk('foraneo');
+update public.reports set reported_user_id = pg_temp.u(2) where id = md5('foraneoprofile-media')::uuid;
+insert into public.evidence_copy_queue (report_id, bucket, path) values (md5('foraneoprofile-media')::uuid, 'profile-media', pg_temp.f('foraneo'));
+set local session_replication_role = origin;
+select pg_temp.chk(pg_temp.done('foraneo') = 'false', 'archivo de otra cuenta: evidence_copy_done no lo borra');
+-- 3) foto de Match: si falla la escritura en la cola de purga, la anotación se conserva
+set local session_replication_role = replica;
+select pg_temp.mk('match', 'match-photos', 'match_photo');
+update public.reports set evidence = '[]'::jsonb where id = md5('matchmatch-photos')::uuid;
+insert into public.evidence_copy_queue (report_id, bucket, path) values (md5('matchmatch-photos')::uuid, 'match-photos', pg_temp.f('match'));
+set local session_replication_role = origin;
+create trigger t310_boom before insert on public.chat_media_purge_queue for each row execute function pg_temp.boom();
+do $$
+declare v_q uuid; v text;
+begin
+  select id into v_q from public.evidence_copy_queue where bucket = 'match-photos' and path = pg_temp.f('match');
+  begin
+    v := public.evidence_copy_done(v_q, jsonb_build_object('bucket', 'report-evidence', 'path', 'm/1', 'src_bucket', 'match-photos', 'src_path', pg_temp.f('match')))::text;
+  exception when query_canceled then v := 'error';
+  end;
+  perform pg_temp.chk(v = 'true' and (select jsonb_array_length(evidence) from public.reports where id = md5('matchmatch-photos')::uuid) = 1, 'foto de Match: la cola de purga falla y la anotación se conserva [' || v || ']');
+end $$;
+drop trigger t310_boom on public.chat_media_purge_queue;
+
 -- ───── permisos y programación ─────
 select pg_temp.chk(to_regprocedure('public.evidence_orphan_sweep()') is not null and not has_function_privilege('authenticated', 'public.evidence_orphan_sweep()', 'execute') and not has_function_privilege('anon', 'public.evidence_orphan_sweep()', 'execute') and not has_function_privilege('service_role', 'public.evidence_orphan_sweep()', 'execute'), 'solo el cron ejecuta el barrido');
 select pg_temp.expect('set local role authenticated; select * from private.orphan_file_checks', '42501', 'un cliente no lee la tabla');
 select pg_temp.chk((select count(*) from cron.job where jobname = 'evidence-orphan-sweep' and schedule = '*/10 * * * *' and command like '%evidence_orphan_sweep()%') = 1, 'un solo cron, cada 10 minutos');
 select 'MD5|' || p.oid::regprocedure || ' ' || md5(p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('evidence_orphan_sweep', 'evidence_copy_done') order by 1;
 SQL
+echo "select pg_temp.expect(\$q\$"; sed -n '/^do \$guard\$/,/^\$guard\$;/p' "$R"; echo "\$q\$, 'P0001 hay reportes con archivos de otra cuenta: revertir permitiría borrarlos', 'con archivos ajenos en reportes, el rollback se niega');"
+echo "set local session_replication_role = replica; delete from public.evidence_copy_queue where report_id in (md5('ajenoprofile-media')::uuid, md5('foraneoprofile-media')::uuid); delete from public.reports where id in (md5('ajenoprofile-media')::uuid, md5('foraneoprofile-media')::uuid); set local session_replication_role = origin;"
 cat "$R" 2>/dev/null; cat "$R" 2>/dev/null
+echo "select pg_temp.chk(md5(prosrc) = 'bfd7affddf42cb5966512b255cef8bfb', 'el rollback deja la liberación como la 307') from pg_proc where proname = 'evidence_release_adult_nudity';"
 echo "select pg_temp.chk(md5(prosrc) = '1da68124331e5da1178578108b00efa3', 'el rollback deja el md5 de la 309') from pg_proc where proname = 'evidence_copy_done';"
 echo "select pg_temp.chk(to_regclass('private.orphan_file_checks') is null and not exists (select 1 from cron.job where jobname = 'evidence-orphan-sweep'), 'el rollback quita tabla y cron');"
 cat "$M" 2>/dev/null

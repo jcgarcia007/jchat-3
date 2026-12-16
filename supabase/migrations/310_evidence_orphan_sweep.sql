@@ -16,6 +16,16 @@ create table if not exists private.orphan_file_checks (
 alter table private.orphan_file_checks enable row level security;  -- sin políticas: solo las funciones security definer
 revoke all on table private.orphan_file_checks from public, anon, authenticated, service_role;
 
+-- ¿Puede un reporte sobre p_reported llevarse por delante este original? Sí si es suyo, o si la cuenta dueña de la carpeta ya no existe.
+create or replace function private.may_delete_original(p_reported uuid, p_bucket text, p_path text) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select o.owner = p_reported::text
+      or not exists (select 1 from public.users u where u.id::text = o.owner and u.id is distinct from p_reported)
+    from (select split_part(p_path, '/', case p_bucket when 'dm-media' then 2 when 'voice-notes' then 3 else 1 end) as owner) o
+$$;
+revoke all on function private.may_delete_original(uuid, text, text) from public, anon, authenticated, service_role;
+
 create or replace function public.evidence_orphan_sweep() returns integer
 language plpgsql security definer set search_path = ''
 as $$
@@ -23,7 +33,9 @@ declare v_paths text[]; v_used text[]; v_ids uuid[]; v_secret text; i integer;
 begin
   delete from private.orphan_file_checks c
    where not exists (select 1 from storage.objects o where o.bucket_id = c.bucket and o.name = c.path)
-      or not exists (select 1 from public.reports r where r.id = c.report_id);
+      -- el reporte desapareció o ya no tiene copia de este archivo (liberación de los 7 días): no hay nada que comprobar ni que volver a copiar
+      or not exists (select 1 from public.reports r cross join lateral jsonb_array_elements(r.evidence) e
+                      where r.id = c.report_id and e ->> 'src_bucket' = c.bucket and e ->> 'src_path' = c.path);
   -- candidatos: copia ya anotada, archivo de la persona reportada, contenido que ya no existe y el original aún en Storage
   insert into private.orphan_file_checks (bucket, path, report_id)
     select distinct on (o.bucket_id, o.name) o.bucket_id, o.name, r.id
@@ -137,9 +149,15 @@ begin
   select content_type, content_id, evidence into r from public.reports where id = q.report_id;
   if not found or not exists (select 1 from jsonb_array_elements(r.evidence) e where e ->> 'src_bucket' = q.bucket and e ->> 'src_path' = q.path) then return false; end if;
   if exists (select 1 from public.evidence_copy_queue o where o.bucket = q.bucket and o.path = q.path) then return false; end if;
+  -- un reporte sobre una persona nunca borra el archivo de otra (hace falta desde la 312; está aquí para que reaplicar la 310 no lo quite)
+  if not private.may_delete_original((select x.reported_user_id from public.reports x where x.id = q.report_id), q.bucket, q.path) then return false; end if;
   if q.bucket = 'match-photos' then
     if r.content_type not in ('match_photo', 'match') or exists (select 1 from public.match_photos p where p.path = q.path and p.status <> 'rejected') then return false; end if;
-    insert into public.chat_media_purge_queue (bucket, path) values (q.bucket, q.path) on conflict (bucket, path) do nothing;  -- por si el borrado directo falla
+    begin  -- como en 309: esta fila es solo una red; si falla no debe deshacer la anotación
+      insert into public.chat_media_purge_queue (bucket, path) values (q.bucket, q.path) on conflict (bucket, path) do nothing;  -- por si el borrado directo falla
+    exception when query_canceled or others then
+      raise warning 'evidence_copy_done: could not queue the original (sqlstate %)', sqlstate;
+    end;
     return true;
   end if;
   if q.bucket not in ('post-media', 'profile-media', 'voice-notes', 'dm-media') or r.content_id is null then return false; end if;
@@ -211,3 +229,48 @@ end;
 $$;
 revoke all on function public.evidence_copy_done(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.evidence_copy_done(uuid, jsonb) to service_role;
+
+-- la liberación de los 7 días tampoco encola el original de otra persona (resto igual que la 307)
+CREATE OR REPLACE FUNCTION public.evidence_release_adult_nudity()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_ids uuid[]; v_files jsonb;
+begin
+  select coalesce(array_agg(s.id), '{}') into v_ids from (
+    select r.id from public.reports r
+     where r.resolution = 'adult_nudity' and r.status = 'resolved' and r.resolved_at <= now() - interval '7 days'
+       and (r.evidence <> '[]'::jsonb or exists (select 1 from public.evidence_copy_queue q where q.report_id = r.id))
+     order by r.resolved_at limit 500
+     for update of r
+  ) s;
+  if cardinality(v_ids) = 0 then return 0; end if;
+
+  select coalesce(jsonb_agg(f), '[]'::jsonb) into v_files from (
+    select e ->> 'bucket' as copy_bucket, e ->> 'path' as copy_path, e ->> 'src_bucket' as b, e ->> 'src_path' as p, r.reported_user_id as who
+      from public.reports r, jsonb_array_elements(r.evidence) e where r.id = any (v_ids)
+    union all
+    select 'report-evidence', q.report_id || '/' || q.bucket || '/' || q.path, q.bucket, q.path, (select y.reported_user_id from public.reports y where y.id = q.report_id)   -- copia aún pendiente: se cancela
+      from public.evidence_copy_queue q where q.report_id = any (v_ids)
+  ) f;
+
+  insert into public.evidence_purge_queue (bucket, path)
+    select distinct x.copy_bucket, x.copy_path from jsonb_to_recordset(v_files) as x(copy_bucket text, copy_path text)
+     where x.copy_bucket is not null and x.copy_path is not null
+    on conflict (bucket, path) do nothing;
+  delete from public.evidence_copy_queue where report_id = any (v_ids);
+  update public.reports set evidence = '[]'::jsonb, evidence_copied_at = null where id = any (v_ids);
+  -- originales: chat-media-purge comprueba antes que nadie los use (mensaje o DM vivo, foto de Match no rechazada, otro reporte)
+  insert into public.chat_media_purge_queue (bucket, path)
+    select distinct o.bucket_id, o.name from jsonb_to_recordset(v_files) as x(b text, p text, who uuid)
+      join storage.objects o on o.bucket_id = x.b and o.name = x.p
+     where x.b in ('post-media', 'voice-notes', 'dm-media', 'match-photos')
+       and private.may_delete_original(x.who, x.b, x.p)  -- 312: nunca el archivo de otra persona
+    on conflict (bucket, path) do nothing;
+  insert into public.security_logs (actor_id, action, target_type, target_id, detail)
+    select null, 'report_evidence_released', 'report', i, 'adult_nudity' from unnest(v_ids) i;
+  return cardinality(v_ids);
+end;
+$function$;
