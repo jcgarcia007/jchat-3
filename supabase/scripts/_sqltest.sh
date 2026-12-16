@@ -17,6 +17,7 @@ create function pg_temp.try(q text) returns text language plpgsql as $$ begin ex
 create function pg_temp.expect(q text, want text, n text) returns void language plpgsql as $$
 declare got text := pg_temp.try(q);
 begin perform pg_temp.chk(got = want or (want <> 'ok' and got like want || '%'), n || case when got = want or (want <> 'ok' and got like want || '%') then '' else ' [' || got || ']' end); end $$;
+grant execute on function pg_temp.chk(boolean, text), pg_temp.try(text), pg_temp.expect(text, text, text) to anon, authenticated, service_role;
 SQL
 }
 
