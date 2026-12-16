@@ -16,7 +16,7 @@ test('306: nothing destructive, idempotent forms, no unicode escapes', () => {
 
 test('306: creating a report never fails because of the evidence queue', () => {
   const fn = code.slice(code.indexOf('function public.reports_enqueue_evidence'), code.indexOf('create or replace trigger trg_reports_enqueue_evidence'));
-  assert.equal((fn.match(/exception when others then/g) ?? []).length, 2);
+  assert.equal((fn.match(/exception when (query_canceled or )?others then/g) ?? []).length, 2);
 });
 
 test('306: the queue is service_role only and the delete block is restrictive, outside the exposed schema', () => {

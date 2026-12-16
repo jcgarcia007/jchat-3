@@ -424,6 +424,8 @@ async function cleanup() {
     const names = sql(`select name from storage.objects where bucket_id = '${bucket}' and (split_part(name,'/',1) = any(array[${users}]) or split_part(name,'/',2) = any(array[${users}]))`).split('\n').filter(Boolean);
     await del(bucket, names);
   }
+  // los originales huérfanos quedan además en la cola de purga (red de seguridad): se quitan las filas de estas cuentas
+  for (const u of created.users) sql(`delete from public.chat_media_purge_queue where path like '%${u}%'`);
   for (const c of created.convs) { sql(`delete from public.chat_media_purge_queue where path like '${c}/%'`); sqlFixture(`delete from public.dm_conversations where id = '${c}'`); }
   for (const b of created.businesses) { sqlFixture(`delete from public.messages where room_id in (select id from public.rooms where business_id = '${b}')`); sqlFixture(`delete from public.rooms where business_id = '${b}'`); sqlFixture(`delete from public.businesses where id = '${b}'`); }
   for (const p of created.posts) sqlFixture(`delete from public.posts where id = '${p}'`);
