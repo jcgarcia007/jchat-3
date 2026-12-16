@@ -116,12 +116,24 @@ begin
       set local session_replication_role = replica;
       perform pg_temp.mk('atk_libre' || n), pg_temp.mk('atk_usado' || n);
       insert into public.posts (user_id, media_urls) values (pg_temp.u(2), array[pg_temp.url('profile-media', pg_temp.f('atk_usado' || n))]);
+      set local session_replication_role = replica;
+      perform pg_temp.mk('atk_msg' || n), pg_temp.mk('atk_story' || n), pg_temp.mk('atk_avatar' || n);
+      perform pg_temp.mk('atk_dm' || n, 'dm-media', 'dm_message', null, 'conv/' || pg_temp.u(1) || '/atk' || n || '.jpg');
+      insert into public.messages (room_id, user_id, type, body, media_url) values (gen_random_uuid(), pg_temp.u(2), 'photo', 'x', pg_temp.url('profile-media', pg_temp.f('atk_msg' || n)));
+      insert into public.dm_messages (conversation_id, sender_id, body, media_url) values (gen_random_uuid(), pg_temp.u(2), 'x', 'conv/' || pg_temp.u(1) || '/atk' || n || '.jpg');
+      insert into public.stories (user_id, media_url) values (pg_temp.u(2), pg_temp.url('profile-media', pg_temp.enc(pg_temp.f('atk_story' || n))));
+      update public.users set avatar_url = pg_temp.url('profile-media', pg_temp.f('atk_avatar' || n)) where id = pg_temp.u(2);
       set local session_replication_role = origin;
       t0 := clock_timestamp(); perform pg_temp.sweep(); ms := extract(epoch from clock_timestamp() - t0) * 1000;
       t0 := clock_timestamp(); v := pg_temp.done('atk_libre' || n); ms2 := extract(epoch from clock_timestamp() - t0) * 1000;
       raise notice 'MEDIDA|% publicaciones: barrido % ms, evidence_copy_done después % ms', n, ms, ms2;
       perform pg_temp.chk(v = 'true' and ms2 < 500, n || ' publicaciones: el original sin usos se borra (done sin recorrido)');
-      perform pg_temp.chk(pg_temp.queued('atk_usado' || n) = 0, n || ' publicaciones: el usado no se toca');
+      perform pg_temp.chk(pg_temp.queued('atk_usado' || n) = 0 and pg_temp.state('atk_usado' || n) = 'retenido', n || ' publicaciones: usado por una publicación, no se toca');
+      perform pg_temp.chk(pg_temp.queued('atk_msg' || n) = 0 and pg_temp.state('atk_msg' || n) = 'retenido', n || ' publicaciones: usado por un mensaje, no se toca');
+      perform pg_temp.chk(pg_temp.queued('atk_story' || n) = 0 and pg_temp.state('atk_story' || n) = 'retenido', n || ' publicaciones: usado por una historia, no se toca');
+      perform pg_temp.chk(pg_temp.queued('atk_avatar' || n) = 0 and pg_temp.state('atk_avatar' || n) = 'retenido', n || ' publicaciones: usado por un avatar, no se toca');
+      perform pg_temp.chk((select count(*) from public.evidence_copy_queue where path = 'conv/' || pg_temp.u(1) || '/atk' || n || '.jpg') = 0
+        and exists (select 1 from private.orphan_file_checks where path = 'conv/' || pg_temp.u(1) || '/atk' || n || '.jpg' and unused_at is null), n || ' publicaciones: usado por un DM, no se toca');
       raise exception 'deshacer';
     exception when raise_exception then null;
     end;
