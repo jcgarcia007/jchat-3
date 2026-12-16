@@ -20,6 +20,8 @@ TMP=$(mktemp)
 echo '\set ON_ERROR_STOP on'
 echo 'begin;'
 cat "$M6"; cat "$M" 2>/dev/null; cat "$M6"; cat "$M" 2>/dev/null
+# AFTER_SQL=<archivo>: migración posterior que se carga encima (p. ej. la 309) para correr estos mismos casos con ella
+[ -n "${AFTER_SQL:-}" ] && cat "$AFTER_SQL"
 cat <<'SQL'
 create temp table t_out (ok boolean, name text) on commit drop;
 grant all on t_out to public;
