@@ -30,12 +30,10 @@ test('the reviewer picks a coded reason before rejecting', () => {
   for (const l of ['es', 'en']) assert.ok(msg[l].superAdmin.alerts.matchPhotoRejectedEvidenceToast, l);
 });
 
-test('Privacy Policy: retention wording agreed for E6h', () => {
+test('Privacy Policy: copies of reported content', () => {
   const es = flat('web/content/legal/privacy.es.tsx');
   const en = flat('web/content/legal/privacy.en.tsx');
-  assert.ok(es.includes('Reportes de seguridad infantil, de contenido sexual confirmado como infracción o enviados a las autoridades (NCMEC): 2 años desde que se resuelven.'));
-  assert.ok(en.includes('Reports about child safety, sexual content confirmed as a violation, or sent to the authorities (NCMEC): 2 years after they are resolved.'));
-  assert.ok(es.includes('Cuando alguien reporta un contenido, guardamos en ese momento una copia privada del archivo reportado, aunque luego se borre el original. Si nuestro filtro automático o nuestro equipo rechazan una foto por contenido sexual explícito, no se muestra a nadie, se crea un reporte para nuestro equipo y guardamos una copia privada con él. Si al revisarla resulta ser un desnudo de una persona adulta sin otra infracción, borramos esa copia en 7 días. Las demás copias duran lo mismo que su reporte.'));
-  assert.ok(en.includes('When someone reports content, we keep a private copy of the reported file at that moment, even if the original is later deleted. If our automatic filter or our team rejects a photo for explicit sexual content, it is shown to no one, a report is created for our team and we keep a private copy with it. If on review it turns out to be nudity of an adult with no other violation, we delete that copy within 7 days. All other copies are kept as long as their report.'));
+  assert.ok(es.includes('Cuando alguien reporta un contenido, guardamos en ese momento una copia privada del archivo reportado, aunque luego se borre el original. Si nuestro filtro automático o nuestro equipo rechazan una foto por contenido sexual explícito, no se muestra a otras personas, se crea un reporte para nuestro equipo y guardamos una copia privada con él. Si al revisarla resulta ser un desnudo de una persona adulta sin otra infracción, borramos esa copia 7 días después. Las demás copias duran lo mismo que su reporte.'));
+  assert.ok(en.includes('When someone reports content, we keep a private copy of the reported file at that moment, even if the original is later deleted. If our automatic filter or our team rejects a photo for explicit sexual content, it is not shown to other people, a report is created for our team and we keep a private copy with it. If on review it turns out to be nudity of an adult with no other violation, we delete that copy 7 days later. All other copies are kept as long as their report.'));
   assert.ok(es.includes('15 de diciembre de 2026') && en.includes('December 15, 2026'));
 });

@@ -74,8 +74,8 @@ const chapter: HelpChapter = {
           items: [
             `Orders and payments: 7 years, without your personal data, for tax and accounting obligations.`,
             `Security logs: 90 days.`,
-            `Moderation reports: 1 year after they are resolved (2 years for child safety).`,
-            `Gifts and reports you sent or received are kept without your identity.`,
+            `Moderation reports: 1 year after they are resolved. 2 years for child safety or sexual content (except nudity of an adult with no other violation) and for those sent to the authorities.`,
+            `Gifts are kept without your identity. Reports you sent or received are unlinked from your account, with their evidence as it was.`,
           ],
         },
         { type: 'p', text: `The full detail is in the [Privacy Policy](/privacy) and at [jchat.cloud/account/delete](/account/delete).` },

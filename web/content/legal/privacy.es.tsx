@@ -176,7 +176,9 @@ export function PrivacyES() {
       <p style={P}>
         <strong>Match y sus chats.</strong> Lo que haces en Match dentro de un local (likes, matches y sus chats) se borra poco
         después de que sales del local o dejas Match. Se conserva el chat con una persona solo si ustedes dos se siguen mutuamente,
-        mientras haya una solicitud de seguimiento pendiente entre ambos o si un mensaje está en revisión por un reporte.
+        mientras haya una solicitud de seguimiento pendiente entre ambos o si, al momento de borrarlo, un mensaje está retenido por un
+        reporte (en revisión o, si es de seguridad infantil o de contenido sexual o se envió a las autoridades, hasta un año después de
+        resolverse). En ese último caso el chat puede quedar guardado hasta que una de las dos personas elimine su cuenta.
       </p>
       <p style={P}>
         <strong>Perfil y fotos de Match.</strong> Tu perfil de Match y sus fotos se conservan mientras tu cuenta esté activa, para
@@ -191,14 +193,14 @@ export function PrivacyES() {
       <p style={P}>
         <strong>Copias del contenido reportado.</strong> Cuando alguien reporta un contenido, guardamos en ese momento una copia
         privada del archivo reportado, aunque luego se borre el original. Si nuestro filtro automático o nuestro equipo rechazan
-        una foto por contenido sexual explícito, no se muestra a nadie, se crea un reporte para nuestro equipo y guardamos una
-        copia privada con él. Si al revisarla resulta ser un desnudo de una persona adulta sin otra infracción, borramos esa copia
-        en 7 días. Las demás copias duran lo mismo que su reporte.
+        una foto por contenido sexual explícito, no se muestra a otras personas, se crea un reporte para nuestro equipo y guardamos una
+        copia privada con él. Si al revisarla resulta ser un desnudo de una persona adulta sin otra infracción, borramos esa copia 7 días
+        después. Las demás copias duran lo mismo que su reporte.
       </p>
       <ul style={UL}>
         <li><strong>Pedidos y pagos:</strong> 7 años, sin tus datos personales, por obligaciones fiscales y contables.</li>
         <li><strong>Registros de seguridad:</strong> 90 días. El registro de acciones de moderación y de suspensiones de cuentas: 1 año.</li>
-        <li><strong>Reportes cerrados</strong> (con la evidencia que llevan, incluidas copias del contenido reportado): 1 año desde que se resuelven. Reportes de seguridad infantil, de contenido sexual confirmado como infracción o enviados a las autoridades (NCMEC): 2 años desde que se resuelven. Los reportes abiertos se conservan hasta que se resuelven.</li>
+        <li><strong>Reportes cerrados</strong> (con la evidencia que llevan, incluidas copias del contenido reportado): 1 año desde que se resuelven. Reportes de seguridad infantil o de contenido sexual, o enviados a las autoridades (NCMEC): 2 años desde que se resuelven, salvo los que se resuelvan como desnudo de una persona adulta sin otra infracción. Los reportes abiertos se conservan hasta que se resuelven.</li>
         <li><strong>Registros de moderación</strong> de chats y juegos de los locales, y <strong>registros de reservas de mesa</strong>: 1 año.</li>
         <li><strong>Registros del escaneo de fotos</strong> y <strong>registros de entrega de correos</strong>: 90 días (30 días los correos entregados).</li>
         <li><strong>Regalos</strong> que enviaste o recibiste: se conservan sin tu identidad.</li>
@@ -207,8 +209,9 @@ export function PrivacyES() {
         Los identificadores de pedidos de invitados se conservan un tiempo limitado por seguridad.
       </p>
       <p style={P}>
-        Cuando eliminas tu cuenta, los reportes que hiciste o recibiste se conservan <strong>sin tu identidad</strong> hasta que termine
-        su plazo de arriba. Si tu cuenta estaba suspendida por una infracción confirmada, guardamos una huella cifrada de tu correo
+        Cuando eliminas tu cuenta, los reportes que hiciste o recibiste se conservan <strong>desvinculados de tu cuenta</strong> hasta que termine
+        su plazo de arriba. La evidencia que contienen (por ejemplo el texto o la foto reportados, o el nombre que tenía el perfil) se
+        conserva tal como era. Si tu cuenta estaba suspendida por una infracción confirmada, guardamos una huella cifrada de tu correo
         (no el correo) hasta 2 años para impedir que se abran cuentas nuevas. Para apelar, escribe a{" "}
         <a href="mailto:soporte@jchat.cloud" style={LINK}>soporte@jchat.cloud</a>.
       </p>

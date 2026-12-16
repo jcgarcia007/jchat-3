@@ -508,6 +508,15 @@ begin
   return new;
 end;
 $$;
+
+create or replace function public.report_platform_only(p_reason text, p_reported uuid, p_reporter uuid, p_owner uuid) returns boolean
+language sql immutable set search_path = ''
+as $$
+  select lower(split_part(coalesce(p_reason, ''), ':', 1)) in ('child_safety', 'minor', 'sexual_content', 'explicit')  -- como report_in_hold
+      or coalesce(p_reported = p_owner, false) or coalesce(p_reporter = p_owner, false);
+$$;
+revoke all on function public.report_platform_only(text, uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.report_platform_only(text, uuid, uuid, uuid) to service_role;
 CREATE OR REPLACE FUNCTION "public"."match_resolve_report"("p_report_id" "uuid", "p_status" "text") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -516,6 +525,12 @@ declare v_uid uuid := auth.uid();
 begin
   if v_uid is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
   if p_status not in ('resolved','dismissed') then raise exception 'invalid_status' using errcode = '22023'; end if;
+  if not exists (select 1 from public.reports r join public.businesses b on b.id = r.business_id and b.owner_id = v_uid
+                  where r.id = p_report_id and r.content_type = 'match') then raise exception 'not_owner_or_not_found' using errcode = '42501'; end if;
+  -- E6i: graves, contra el dueño o creados por él, solo el equipo de JChat (admin_resolve_report)
+  if exists (select 1 from public.reports r where r.id = p_report_id and public.report_platform_only(r.reason, r.reported_user_id, r.reporter_id, v_uid)) then
+    raise exception 'platform_review_only' using errcode = '42501';
+  end if;
   update public.reports r set
       status = case when r.status = 'pending' then p_status else r.status end,
       -- 307: con fecha (sin ella retention_purge no lo borraba nunca); un reporte ya cerrado no se toca
@@ -542,6 +557,10 @@ begin
    where r.id = p_report_id and r.content_type = 'message' and m.type in ('tod_round','tod_draw')
      and exists (select 1 from public.businesses b where b.id = r.business_id and b.owner_id = v_uid);
   if v_biz is null then raise exception 'not_owner_or_not_found' using errcode = '42501'; end if;
+  -- E6i: graves, contra el dueño o creados por él, solo el equipo de JChat (admin_resolve_report)
+  if exists (select 1 from public.reports r where r.id = p_report_id and public.report_platform_only(r.reason, r.reported_user_id, r.reporter_id, v_uid)) then
+    raise exception 'platform_review_only' using errcode = '42501';
+  end if;
   update public.reports
      set status = p_status, resolved_by = v_uid, resolved_at = now(),
          resolution = coalesce(resolution, case when p_status = 'resolved' then 'venue_owner_resolved' else 'venue_owner_dismissed' end)
@@ -550,6 +569,34 @@ begin
   insert into public.tod_moderation_log (business_id, actor_id, action, target_type, target_id, detail)
   values (v_biz, v_uid, 'report_' || p_status, 'report', p_report_id, '{}'::jsonb);
 end $$;
+
+CREATE OR REPLACE FUNCTION "public"."match_kick"("p_business_id" "uuid", "p_user_id" "uuid", "p_reason" "text" DEFAULT NULL::"text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
+  if not exists (select 1 from public.businesses b where b.id = p_business_id and b.owner_id = v_uid) then raise exception 'not_owner' using errcode = '42501'; end if;
+  insert into public.match_kicks (business_id, user_id, kicked_by, reason) values (p_business_id, p_user_id, v_uid, p_reason)
+  on conflict (business_id, user_id) do update set kicked_by = excluded.kicked_by, reason = excluded.reason, created_at = now();
+  update public.reports r set status = 'resolved', resolved_at = now(), resolved_by = v_uid, resolution = coalesce(r.resolution, 'venue_owner_resolved')
+  where r.business_id = p_business_id and r.reported_user_id = p_user_id and r.content_type = 'match' and r.status in ('pending','reviewing')
+    and not public.report_platform_only(r.reason, r.reported_user_id, r.reporter_id, v_uid);  -- E6i: lo grave sigue en la cola del equipo
+  perform public.match_wipe_user_venue(p_user_id, p_business_id);
+end;
+$$;
+
+-- Para el panel: qué reportes de SU local no puede cerrar el dueño. Solo ids: ningún dato nuevo.
+create or replace function public.owner_platform_reports(p_business uuid) returns setof uuid
+language sql stable security definer set search_path = ''
+as $$
+  select r.id from public.reports r
+    join public.businesses b on b.id = r.business_id and b.owner_id = (select auth.uid())
+   where r.business_id = p_business and public.report_platform_only(r.reason, r.reported_user_id, r.reporter_id, b.owner_id);
+$$;
+revoke all on function public.owner_platform_reports(uuid) from public, anon;
+grant execute on function public.owner_platform_reports(uuid) to authenticated, service_role;
 
 -- reportes que el local cerró sin fecha: el plazo empieza ahora
 update public.reports set resolved_at = now() where status in ('resolved', 'dismissed') and resolved_at is null;

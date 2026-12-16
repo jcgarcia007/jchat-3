@@ -175,7 +175,9 @@ export function PrivacyEN() {
       <p style={P}>
         <strong>Match and its chats.</strong> What you do in Match inside a venue (likes, matches and their chats) is deleted
         shortly after you leave the venue or leave Match. The chat with a person is kept only if the two of you follow each other,
-        while a follow request between you is pending, or if a message is under review because of a report.
+        while a follow request between you is pending, or if, when it would be deleted, a message is being held because of a report (under
+        review or, for reports about child safety or sexual content or sent to the authorities, up to one year after they are resolved).
+        In that last case the chat may stay stored until either of the two deletes their account.
       </p>
       <p style={P}>
         <strong>Match profile and photos.</strong> Your Match profile and its photos are kept while your account is active, so you
@@ -190,14 +192,14 @@ export function PrivacyEN() {
       <p style={P}>
         <strong>Copies of reported content.</strong> When someone reports content, we keep a private copy of the reported file
         at that moment, even if the original is later deleted. If our automatic filter or our team rejects a photo for explicit
-        sexual content, it is shown to no one, a report is created for our team and we keep a private copy with it. If on review
-        it turns out to be nudity of an adult with no other violation, we delete that copy within 7 days. All other copies are
+        sexual content, it is not shown to other people, a report is created for our team and we keep a private copy with it. If on review
+        it turns out to be nudity of an adult with no other violation, we delete that copy 7 days later. All other copies are
         kept as long as their report.
       </p>
       <ul style={UL}>
         <li><strong>Orders and payments:</strong> 7 years, without your personal data, for tax and accounting obligations.</li>
         <li><strong>Security logs:</strong> 90 days. The record of moderation actions and account suspensions: 1 year.</li>
-        <li><strong>Closed reports</strong> (with the evidence attached to them, including copies of the reported content): 1 year after they are resolved. Reports about child safety, sexual content confirmed as a violation, or sent to the authorities (NCMEC): 2 years after they are resolved. Open reports are kept until they are resolved.</li>
+        <li><strong>Closed reports</strong> (with the evidence attached to them, including copies of the reported content): 1 year after they are resolved. Reports about child safety or sexual content, or sent to the authorities (NCMEC): 2 years after they are resolved, except those resolved as nudity of an adult with no other violation. Open reports are kept until they are resolved.</li>
         <li><strong>Moderation records</strong> of venue chats and games, and <strong>table reservation records</strong>: 1 year.</li>
         <li><strong>Photo-scan records</strong> and <strong>e-mail delivery records</strong>: 90 days (30 days for e-mails that were delivered).</li>
         <li><strong>Gifts</strong> you sent or received: kept without your identity.</li>
@@ -206,8 +208,8 @@ export function PrivacyEN() {
         Guest ordering identifiers are kept for a limited period for security.
       </p>
       <p style={P}>
-        When you delete your account, the reports you made or received stay <strong>without your identity</strong> until their
-        term above ends. If your account was suspended for a confirmed violation, we keep an encrypted fingerprint of your e-mail
+        When you delete your account, the reports you made or received are kept <strong>unlinked from your account</strong> until their term above
+        ends. The evidence in them (for example the reported text or photo, or the name the profile had) is kept as it was. If your account was suspended for a confirmed violation, we keep an encrypted fingerprint of your e-mail
         address (not the address itself) for up to 2 years to prevent new accounts from being opened. To appeal, write to{" "}
         <a href="mailto:soporte@jchat.cloud" style={LINK}>soporte@jchat.cloud</a>.
       </p>

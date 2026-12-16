@@ -186,7 +186,7 @@ exception when query_canceled then insert into t_out values (false, '8b: una URL
 end $$;
 set local statement_timeout = 0;
 
-select pg_temp.rep(31, 6, 'match', 'explicit', null, null), pg_temp.rep(32, 6, 'match', 'explicit', null, null);
+select pg_temp.rep(31, 6, 'match', 'harassment', null, null), pg_temp.rep(32, 6, 'match', 'explicit', null, null);
 update public.reports set business_id = pg_temp.c(20) where id in (pg_temp.c(31), pg_temp.c(32));
 select pg_temp.resolve(pg_temp.c(32), 'adult_nudity');
 update public.reports set resolved_at = now() - interval '6 days' where id = pg_temp.c(32);
@@ -199,7 +199,13 @@ update public.reports set business_id = pg_temp.c(20) where id = pg_temp.c(33);
 select pg_temp.resolve(pg_temp.c(33), 'adult_nudity');
 update public.reports set resolved_at = now() - interval '6 days' where id = pg_temp.c(33);
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(8), 'role', 'authenticated')::text, true);
-select public.match_resolve_report(pg_temp.c(31), 'resolved'), public.match_resolve_report(pg_temp.c(32), 'dismissed'), public.tod_resolve_report(pg_temp.c(33), 'dismissed');
+-- intento de cierre del dueño (u8); devuelve 'ok' o el error
+create function pg_temp.own(f text, r uuid) returns text language plpgsql as $$
+begin
+  if f = 'tod' then perform public.tod_resolve_report(r, 'dismissed'); else perform public.match_resolve_report(r, 'resolved'); end if;
+  return 'ok';
+exception when others then return sqlerrm; end $$;
+select pg_temp.chk(pg_temp.own('match', pg_temp.c(31)) = 'ok' and pg_temp.own('match', pg_temp.c(32)) = 'platform_review_only' and pg_temp.own('tod', pg_temp.c(33)) = 'platform_review_only', '8c: el dueño cierra harassment, no los graves');
 select pg_temp.chk((select resolved_at is not null and resolution = 'venue_owner_resolved' and resolved_by = pg_temp.u(8) from public.reports where id = pg_temp.c(31)), '8c: cerrar desde el local pone fecha (si no, nunca se purgaba)');
 select pg_temp.chk((select status = 'resolved' and resolved_at < now() - interval '5 days' from public.reports where id = pg_temp.c(32)), '8c: el dueño no toca un Match ya resuelto' || (select ' [' || status || ' ' || resolution || ' ' || (now() - resolved_at) || ']' from public.reports where id = pg_temp.c(32)));
 select pg_temp.chk((select status = 'resolved' and resolved_at < now() - interval '5 days' and resolved_by = pg_temp.u(9) from public.reports where id = pg_temp.c(33)), '8d: ni alarga los 7 días de uno de Verdad o Reto' || (select ' [' || status || ' ' || resolution || ' ' || (now() - resolved_at) || ' ' || (resolved_by = pg_temp.u(9)) || ']' from public.reports where id = pg_temp.c(33)));
@@ -230,6 +236,42 @@ end $$;
 set local statement_timeout = 0;
 select pg_temp.chk(exists (select 1 from public.evidence_copy_queue where report_id = pg_temp.c(36) and path = pg_temp.u(6) || '/real.jpg'), '9b: y la dirección normal (codificada) se copia igual');
 select pg_temp.chk(pg_get_functiondef('public.reports_enqueue_evidence'::regproc) ~ 'when query_canceled or others', '9c: un tiempo agotado al apuntar la evidencia no tumba el reporte');
+-- ───────── 10. E6i: el dueño del local no cierra reportes graves ni los que son contra él o suyos ─────────
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(9), 'role', 'authenticated')::text, true);
+select pg_temp.rep(50, 6, 'match', 'minor', null, null), pg_temp.rep(51, 6, 'match', 'explicit: foto', null, null),
+       pg_temp.rep(52, 8, 'match', 'harassment', null, null), pg_temp.rep(53, 6, 'match', 'harassment', null, null),
+       pg_temp.rep(54, 6, 'match', 'spam', null, null), pg_temp.rep(55, 6, 'match', 'Child_Safety', null, null), pg_temp.rep(56, 6, 'match', 'sexual_content', null, null);
+update public.reports set reporter_id = pg_temp.u(8) where id = pg_temp.c(53);
+set local session_replication_role = replica;
+insert into public.messages (id, room_id, user_id, type, body) select pg_temp.c(n + 100), pg_temp.c(40), pg_temp.u(6), 'tod_draw', 'x' from generate_series(60, 63) n;
+set local session_replication_role = origin;
+select pg_temp.rep(60, 6, 'message', 'child_safety', pg_temp.c(160), '{}'), pg_temp.rep(61, 6, 'message', 'sexual_content', pg_temp.c(161), '{}'),
+       pg_temp.rep(62, 8, 'message', 'harassment', pg_temp.c(162), '{}'), pg_temp.rep(63, 6, 'message', 'harassment', pg_temp.c(163), '{}');
+update public.reports set business_id = pg_temp.c(20) where id in (select pg_temp.c(n) from generate_series(50, 63) n);
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(8), 'role', 'authenticated')::text, true);
+select pg_temp.chk((select pg_temp.own('match', pg_temp.c(50)) = 'platform_review_only' and pg_temp.own('match', pg_temp.c(51)) = 'platform_review_only'
+  and pg_temp.own('match', pg_temp.c(55)) = 'platform_review_only' and pg_temp.own('match', pg_temp.c(56)) = 'platform_review_only'), '10: Match minor, explicit, child_safety y sexual_content, rechazados');
+select pg_temp.chk(pg_temp.own('match', pg_temp.c(52)) = 'platform_review_only', '10: contra el propio dueño, rechazado');
+select pg_temp.chk(pg_temp.own('match', pg_temp.c(53)) = 'platform_review_only', '10: creado por el propio dueño, rechazado');
+select pg_temp.chk((select pg_temp.own('tod', pg_temp.c(60)) = 'platform_review_only' and pg_temp.own('tod', pg_temp.c(61)) = 'platform_review_only' and pg_temp.own('tod', pg_temp.c(62)) = 'platform_review_only'), '10: Verdad o Reto child_safety, sexual_content y contra el dueño, rechazados');
+create temp table t_own63 on commit drop as select pg_temp.own('tod', pg_temp.c(63)) as r;  -- aparte: la subconsulta se evaluaría antes que la llamada
+select pg_temp.chk((select r = 'ok' from t_own63) and (select resolution = 'venue_owner_dismissed' and resolved_at is not null and resolved_by = pg_temp.u(8) from public.reports where id = pg_temp.c(63)), '10: Verdad o Reto harassment, permitido con fecha y resolución');
+select pg_temp.chk(to_regprocedure('public.owner_platform_reports(uuid)') is not null, '10: el panel puede saber cuáles son');
+create temp table t_locked (id uuid) on commit drop; grant all on t_locked to public;
+do $$ begin insert into t_locked select * from public.owner_platform_reports(pg_temp.c(20)); exception when undefined_function then null; end $$;
+select pg_temp.chk((select count(*) = 9 from t_locked where id in (select pg_temp.c(n) from unnest(array[50,51,52,53,55,56,60,61,62]) n)) and not exists (select 1 from t_locked where id in (pg_temp.c(54), pg_temp.c(63))), '10: la lista coincide con lo que se rechaza');
+-- expulsar también cerraba reportes: los graves y los suyos siguen pendientes, el resto queda cerrado con fecha
+select public.match_kick(pg_temp.c(20), pg_temp.u(6), null);
+select pg_temp.chk((select bool_and(status = 'pending') from public.reports where id in (pg_temp.c(50), pg_temp.c(51), pg_temp.c(53), pg_temp.c(55), pg_temp.c(56))), '10: expulsar no cierra los graves ni los suyos');
+select pg_temp.chk((select status = 'resolved' and resolution = 'venue_owner_resolved' and resolved_at is not null and resolved_by = pg_temp.u(8) from public.reports where id = pg_temp.c(54)), '10: expulsar cierra el ordinario con fecha y resolución');
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(7), 'role', 'authenticated')::text, true);
+do $$ begin
+  perform * from public.owner_platform_reports(pg_temp.c(20));
+  insert into t_out select not exists (select 1 from public.owner_platform_reports(pg_temp.c(20))), '10: quien no es el dueño no recibe nada';
+exception when undefined_function then insert into t_out values (false, '10: quien no es el dueño no recibe nada');
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(9), 'role', 'authenticated')::text, true);
+select pg_temp.chk((select bool_and(pg_temp.resolve(pg_temp.c(n), 'no_action') = 'ok') from unnest(array[50,51,52,53,55,56,60,61,62]) n), '10: el equipo de JChat sí puede cerrarlos todos');
 SQL
 echo 'create temp table t_keep on commit drop as select 1;'
 cat "$R" 2>/dev/null
@@ -246,7 +288,7 @@ SQL
 cat "$M6"; cat "$M" 2>/dev/null; cat "$M6"; cat "$M" 2>/dev/null   # partiendo de 305 (sin 306 ni 307): en orden, dos veces
 cat <<'SQL'
 select pg_temp.chk(to_regprocedure('public.evidence_release_adult_nudity()') is not null and to_regclass('public.evidence_copy_queue') is not null, '7: 306 y 307 se aplican otra vez');
-select 'MD5|' || p.oid::regprocedure || '|' || md5(p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','private') and p.proname in ('report_in_hold','admin_resolve_report','reports_adult_nudity_guard','retention_purge','evidence_release_adult_nudity','match_report','report_evidence_files','evidence_copy_done','match_photo_auto_report','chat_media_paths_in_use','reports_client_sanitize','match_resolve_report','tod_resolve_report','storage_url_text') order by 1;
+select 'MD5|' || p.oid::regprocedure || '|' || md5(p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','private') and p.proname in ('report_in_hold','admin_resolve_report','reports_adult_nudity_guard','retention_purge','evidence_release_adult_nudity','match_report','report_evidence_files','evidence_copy_done','match_photo_auto_report','chat_media_paths_in_use','reports_client_sanitize','match_resolve_report','tod_resolve_report','match_kick','report_platform_only','owner_platform_reports','storage_url_text') order by 1;
 select 'RESULT|' || (case when ok then 'ok' else 'FAIL' end) || '|' || name from t_out order by 1;
 rollback;
 SQL

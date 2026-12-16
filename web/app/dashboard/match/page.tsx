@@ -60,6 +60,8 @@ export default function DashboardMatchPage() {
   const [checking, setChecking] = useState(true);
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [reports, setReports] = useState<MatchReport[]>([]);
+  // Reports only the JChat team may close (E6i). The server enforces it; this only hides the buttons.
+  const [platformOnly, setPlatformOnly] = useState<Set<string>>(new Set());
   const [kicks, setKicks] = useState<KickRow[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +98,8 @@ export default function DashboardMatchPage() {
       }
       const reportList = ((reportRows ?? []) as MatchReport[]).slice(0, 100);
       const kickList = (kickRows ?? []) as KickRow[];
+      const { data: lockedIds } = await untypedDb.rpc("owner_platform_reports", { p_business: bizId });
+      setPlatformOnly(new Set((lockedIds ?? []) as string[]));
       setReports(reportList);
       setKicks(kickList);
 
@@ -349,7 +353,10 @@ export default function DashboardMatchPage() {
                       </button>
                     )
                   )}
-                  {isOpen(r) && (
+                  {isOpen(r) && platformOnly.has(r.id) && (
+                    <span style={{ fontSize: "12px", color: "var(--db-text-secondary)" }}>{t("matchPlatformReview")}</span>
+                  )}
+                  {isOpen(r) && !platformOnly.has(r.id) && (
                     <>
                       <button disabled={busy} onClick={() => void resolveReport(r.id, "resolved")} style={smallButton}>
                         <IconCheck size={14} />

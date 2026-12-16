@@ -201,6 +201,8 @@ export default function DashboardTruthOrDarePage() {
   const [names, setNames] = useState<Record<string, string>>({});
   const [rooms, setRooms] = useState<RoomRow[]>([]);
   const [reports, setReports] = useState<ReportRow[]>([]);
+  // Reports only the JChat team may close (E6i). The server enforces it; this only hides the buttons.
+  const [platformOnly, setPlatformOnly] = useState<Set<string>>(new Set());
   const [kicks, setKicks] = useState<KickRow[]>([]);
   const [log, setLog] = useState<LogRow[]>([]);
   const [reportFilter, setReportFilter] = useState<"pending" | "all">("pending");
@@ -288,6 +290,8 @@ export default function DashboardTruthOrDarePage() {
         setError(t("todLoadError"));
         return;
       }
+      const { data: lockedIds } = await untypedDb.rpc("owner_platform_reports", { p_business: bizId });
+      setPlatformOnly(new Set((lockedIds ?? []) as string[]));
       const roundList = (roundsRes.data ?? []) as RoundRow[];
       const drawList = (drawsRes.data ?? []) as DrawRow[];
       const reportList = ((reportsRes.data ?? []) as ReportRow[])
@@ -874,7 +878,8 @@ export default function DashboardTruthOrDarePage() {
                             {t("todKickButton")}
                           </button>
                         ))}
-                      {open && (
+                      {open && platformOnly.has(r.id) && <span style={rowMeta}>{t("todPlatformReview")}</span>}
+                      {open && !platformOnly.has(r.id) && (
                         <>
                           <button disabled={busy} onClick={() => void resolveReport(r.id, "resolved")} style={smallButton}>
                             <IconCheck size={14} />

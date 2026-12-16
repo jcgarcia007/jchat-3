@@ -74,8 +74,8 @@ const chapter: HelpChapter = {
           items: [
             `Pedidos y pagos: 7 años, sin tus datos personales, por obligaciones fiscales y contables.`,
             `Registros de seguridad: 90 días.`,
-            `Reportes de moderación: 1 año desde que se resuelven (2 años los de seguridad infantil).`,
-            `Los regalos y los reportes que enviaste o recibiste se conservan sin tu identidad.`,
+            `Reportes de moderación: 1 año desde que se resuelven. 2 años los de seguridad infantil o contenido sexual (salvo el desnudo de una persona adulta sin otra infracción) y los enviados a las autoridades.`,
+            `Los regalos se conservan sin tu identidad. Los reportes que enviaste o recibiste quedan desvinculados de tu cuenta, con la evidencia tal como era.`,
           ],
         },
         { type: 'p', text: `El detalle completo está en [Política de privacidad](/privacy) y en [jchat.cloud/account/delete](/account/delete).` },
