@@ -214,6 +214,22 @@ select public.evidence_copy_done(gen_random_uuid(), pg_temp.entry(pg_temp.c(34),
 select pg_temp.chk(exists (select 1 from public.evidence_purge_queue where path = pg_temp.c(34) || '/dm-media/conv9/' || pg_temp.u(6) || '/late.jpg'), '8f: una copia que llega después de cancelada se borra');
 select public.evidence_copy_done(gen_random_uuid(), pg_temp.entry(pg_temp.c(34), 'dm-media', 'conv9/' || pg_temp.u(6) || '/z.jpg'));
 select pg_temp.chk(not exists (select 1 from public.evidence_purge_queue where path = pg_temp.c(34) || '/dm-media/conv9/' || pg_temp.u(6) || '/z.jpg'), '8f: pero nunca una copia anotada en el reporte');
+-- ───────── 9. segunda pasada de la revisión: relleno de la dirección ─────────
+select pg_temp.obj('profile-media', pg_temp.u(6) || '/tab.jpg'), pg_temp.obj('profile-media', pg_temp.u(6) || '/real.jpg');
+select pg_temp.rep(35, 6, 'post', 'child_safety', pg_temp.c(135), jsonb_build_object('media_urls', jsonb_build_array('https://h/storage/v1/object/public/profile-media/' || pg_temp.u(6) || '/' || repeat(E'\t', 200000) || 'tab.jpg')));
+select pg_temp.chk(exists (select 1 from public.evidence_copy_queue where report_id = pg_temp.c(35) and path = pg_temp.u(6) || '/tab.jpg'), '9a: rellenar con tabuladores no evita la copia');
+create temp table t_big on commit drop as select jsonb_build_object('media_urls',
+  (select jsonb_agg(repeat('%41/', 49000) || g) from generate_series(1, 60) g)
+  || jsonb_build_array('https://h/storage/v1/object/public/profile-media/' || pg_temp.u(6) || '/r%65al.jpg')) as j;
+set local statement_timeout = '8s';
+do $$ begin
+  perform pg_temp.rep(36, 6, 'post', 'child_safety', pg_temp.c(136), (select j from t_big));
+  insert into t_out values (true, '9b: 60 direcciones enormes no tumban el reporte');
+exception when query_canceled then insert into t_out values (false, '9b: 60 direcciones enormes no tumban el reporte');
+end $$;
+set local statement_timeout = 0;
+select pg_temp.chk(exists (select 1 from public.evidence_copy_queue where report_id = pg_temp.c(36) and path = pg_temp.u(6) || '/real.jpg'), '9b: y la dirección normal (codificada) se copia igual');
+select pg_temp.chk(pg_get_functiondef('public.reports_enqueue_evidence'::regproc) ~ 'when query_canceled or others', '9c: un tiempo agotado al apuntar la evidencia no tumba el reporte');
 SQL
 echo 'create temp table t_keep on commit drop as select 1;'
 cat "$R" 2>/dev/null

@@ -249,10 +249,13 @@ as $$
         case when jsonb_typeof(r.snapshot -> 'media_urls') = 'array' then r.snapshot -> 'media_urls' else '[]'::jsonb end) e
     ) f
     where f.val is not null and f.val <> ''
-  ), parsed as (
-    select refs.*,
-           regexp_match(private.storage_url_text(refs.val), 'storage/v1/(?:object|render/image)/(?:public|sign|authenticated)/([^/]+)/(.+)$', 'i') as m
+  ), sized as (
+    select refs.*, sum(length(refs.val)) over (order by length(refs.val), refs.val rows unbounded preceding) as used
     from refs
+  ), parsed as (
+    select sized.content_type, sized.evidence, sized.uid, sized.val,
+           regexp_match(case when sized.used <= 1000000 then private.storage_url_text(sized.val) else sized.val end, 'storage/v1/(?:object|render/image)/(?:public|sign|authenticated)/([^/]+)/(.+)$', 'i') as m
+    from sized
   ), resolved as (
     select p.content_type, p.evidence, p.uid,
            case when p.m is not null then p.m[1]

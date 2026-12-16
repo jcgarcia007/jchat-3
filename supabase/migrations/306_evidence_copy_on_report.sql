@@ -35,10 +35,10 @@ declare v text; seg text; dec text; part text; acc text[] := '{}'; top integer :
 begin
   if p_raw is null then return null; end if;
   -- la escribe el cliente y esto corre dentro del alta del reporte: tamaño acotado y coste lineal (sin concatenar en bucle)
-  if length(p_raw) > 200000 then return p_raw; end if;
   -- como el navegador: recorta espacios y controles de los extremos, quita TAB/CR/LF, «\» vale «/», fuera consulta y fragmento
   v := btrim(p_raw, E'\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f ');
   v := translate(v, E'\t\n\r', '');
+  if length(v) > 200000 then return p_raw; end if;  -- después de quitar el relleno que el navegador ignora
   v := replace(v, chr(92), '/');
   v := split_part(split_part(v, '?', 1), '#', 1);
   foreach seg in array string_to_array(v, '/') loop
@@ -82,10 +82,13 @@ as $$
         case when jsonb_typeof(r.snapshot -> 'media_urls') = 'array' then r.snapshot -> 'media_urls' else '[]'::jsonb end) e
     ) f
     where f.val is not null and f.val <> ''
-  ), parsed as (
-    select refs.*,
-           regexp_match(private.storage_url_text(refs.val), 'storage/v1/(?:object|render/image)/(?:public|sign|authenticated)/([^/]+)/(.+)$', 'i') as m
+  ), sized as (
+    select refs.*, sum(length(refs.val)) over (order by length(refs.val), refs.val rows unbounded preceding) as used
     from refs
+  ), parsed as (
+    select sized.content_type, sized.evidence, sized.uid, sized.val,
+           regexp_match(case when sized.used <= 1000000 then private.storage_url_text(sized.val) else sized.val end, 'storage/v1/(?:object|render/image)/(?:public|sign|authenticated)/([^/]+)/(.+)$', 'i') as m
+    from sized
   ), resolved as (
     select p.content_type, p.evidence, p.uid,
            case when p.m is not null then p.m[1]
@@ -176,7 +179,7 @@ begin
       on conflict (report_id, bucket, path) do nothing
       returning id
     ) select array_agg(id) into v_ids from ins;
-  exception when others then
+  exception when query_canceled or others then  -- «others» no atrapa un tiempo agotado y el reporte se perdería
     raise warning 'reports_enqueue_evidence: could not queue (sqlstate %)', sqlstate;
     return null;
   end;
