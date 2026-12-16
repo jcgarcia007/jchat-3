@@ -143,8 +143,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (updateError) throw updateError;
     if (!updated || updated.length === 0) return jsonResponse({ skipped: true });
 
-    // Explicit content: remove the object (after the row is rejected, so a retry never hits a missing file).
-    if (decision.status === "rejected") {
+    // Rejected: remove the object (after the row is rejected, so a retry never hits a missing file). NOT for explicit sexual content: the database
+    // creates an automatic report for it (migration 306) and the original must survive until evidence-copy has copied it to report-evidence,
+    // which then removes it. The photo is shown to nobody either way (the row is 'rejected').
+    if (decision.status === "rejected" && decision.reason !== "auto_explicit") {
       const { error: removeError } = await admin.storage.from(BUCKET).remove([photo.path]);
       if (removeError) {
         console.error(`[moderate-match-photo] object removal failed for photo ${photoId}`);

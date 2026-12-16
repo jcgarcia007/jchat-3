@@ -59,6 +59,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "not_rejected" }, { status: 409 });
   }
 
+  // Evidence (E6g, migration 306): while the copy to report-evidence is pending the file is NOT removed; evidence-copy removes it afterwards.
+  // Before the migration the table does not exist (42P01 / PGRST205): nothing is pending then. Any other error: do not delete.
+  const { data: pending, error: pendingError } = await admin
+    .from("evidence_copy_queue")
+    .select("id")
+    .eq("bucket", BUCKET)
+    .eq("path", photo.path as string)
+    .limit(1);
+  if (pendingError && !["42P01", "PGRST205"].includes(pendingError.code ?? "")) {
+    return NextResponse.json({ error: "lookup_failed" }, { status: 500 });
+  }
+  if (pending && pending.length > 0) return NextResponse.json({ ok: true, removed: false, retained: true });
+
   const { error: removeError } = await admin.storage.from(BUCKET).remove([photo.path as string]);
   if (removeError) return NextResponse.json({ error: "remove_failed" }, { status: 500 });
 

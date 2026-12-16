@@ -4,7 +4,7 @@
  *
  * Which files are in hold comes from the DATABASE (RPC user_held_evidence, migration 272: reports of this person that are pending or inside
  * the NCMEC term, their snapshot files that really exist in storage.objects and are the person's own). This module copies each one to
- *   report-evidence/<report_id>/<src_bucket>/<basename>
+ *   report-evidence/<report_id>/<src_bucket>/<src_path>   (the FULL path: two files with the same name never share a copy)
  * and records the copy in reports.evidence ({bucket, path, src_bucket, src_path, copied_at}) and reports.evidence_copied_at.
  * Idempotent: a file already listed in reports.evidence is skipped; a copy that exists in Storage but was never recorded (a previous
  * attempt died in between) is recorded without failing. Any other failure throws: delete-account then answers 500 evidence_copy_failed and
@@ -22,6 +22,7 @@ export const EVIDENCE_SOURCE_BUCKETS = [
   "story-media",
   "dm-media",
   "voice-notes",
+  "match-photos", // E6g (migration 306): only the rows of an automatic match_photo report reach here
 ] as const;
 
 export interface HeldEvidenceRow {
@@ -67,7 +68,7 @@ export function basename(path: string): string {
 
 /** Destination path of a copy inside report-evidence. */
 export function evidencePath(row: HeldEvidenceRow): string {
-  return `${row.report_id}/${row.src_bucket}/${basename(row.src_path)}`;
+  return `${row.report_id}/${row.src_bucket}/${row.src_path}`;
 }
 
 /** The RPC rows → the ones this module accepts: known report id, source bucket in the list, no traversal, non-empty names. */
@@ -88,7 +89,7 @@ export function planRows(rows: HeldEvidenceRow[] | null | undefined): HeldEviden
 }
 
 /** A copy whose destination already exists in the bucket is fine: the earlier attempt only failed to write the record. */
-function isAlreadyThere(message: string): boolean {
+export function isAlreadyThere(message: string): boolean {
   return /already exists|duplicate|resource already/i.test(message);
 }
 
@@ -108,18 +109,19 @@ export async function copyHeldEvidence(deps: EvidenceDeps, userId: string): Prom
   const now = deps.now ?? (() => new Date());
   for (const [reportId, items] of byReport) {
     const existing = await deps.getEvidence(reportId);
-    const known = new Set(existing.map((e) => e.path));
+    const known = new Set(existing.map((e) => `${e.src_bucket}\u0000${e.src_path}`));
     const added: EvidenceEntry[] = [];
     for (const row of items) {
       const dest = evidencePath(row);
-      if (known.has(dest)) {
+      const source = `${row.src_bucket}\u0000${row.src_path}`;
+      if (known.has(source)) {
         report.skipped += 1;
         continue;
       }
       const { error } = await deps.storage.from(row.src_bucket).copy(row.src_path, dest, { destinationBucket: EVIDENCE_BUCKET });
       if (error && !isAlreadyThere(error.message)) throw new Error(`copy ${row.src_bucket}: ${error.message}`);
       added.push({ bucket: EVIDENCE_BUCKET, path: dest, src_bucket: row.src_bucket, src_path: row.src_path, copied_at: now().toISOString() });
-      known.add(dest);
+      known.add(source);
       report.copied += 1;
     }
     if (added.length > 0) await deps.saveEvidence(reportId, [...existing, ...added]);

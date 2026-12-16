@@ -144,7 +144,7 @@ export default function ReportsQueue({ onPendingCount }: { onPendingCount?: (n: 
 
   const visible = useMemo(() => {
     const list = reports.filter((r) =>
-      tab === "urgent" ? r.priority === "urgent" : tab === "match" ? r.content_type === "match" : true,
+      tab === "urgent" ? r.priority === "urgent" : tab === "match" ? r.content_type === "match" || r.content_type === "match_photo" : true,
     );
     return [...list].sort((a, b) => {
       const pa = PRIORITY_RANK[a.priority] ?? 2;

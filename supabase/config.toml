@@ -108,3 +108,7 @@ verify_jwt = false
 # Lote G: invoked by pg_net (chat_media_purge_retry, migration 278) with x-push-secret, not a user JWT. Removes the files of expired chat messages (post-media, voice-notes).
 [functions.chat-media-purge]
 verify_jwt = false
+
+# E6g: called only by the database (pg_net) with x-push-secret.
+[functions.evidence-copy]
+verify_jwt = false

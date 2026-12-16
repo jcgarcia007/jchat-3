@@ -1,0 +1,10 @@
+-- E6g · 306: comprobación posterior a aplicar la migración (solo lectura). Cada fila debe ser «t»; los md5 se comparan con los del informe.
+select 'cola con RLS y solo service_role' as comprobacion, (select relrowsecurity from pg_class where oid = 'public.evidence_copy_queue'::regclass) and not has_table_privilege('authenticated', 'public.evidence_copy_queue', 'select') as ok
+union all select 'dos políticas restrictivas en storage.objects', (select count(*) = 2 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname in ('evidence pending delete', 'evidence pending update') and permissive = 'RESTRICTIVE')
+union all select 'trigger en reports y en match_photos', (select count(*) = 2 from pg_trigger where tgname in ('trg_reports_enqueue_evidence', 'trg_match_photo_auto_report') and tgenabled = 'O')
+union all select 'cron evidence-copy-retry', (select count(*) = 1 from cron.job where jobname = 'evidence-copy-retry')
+union all select 'solo service_role ejecuta las funciones', (select bool_and(has_function_privilege('service_role', f, 'execute') and not has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.user_held_evidence(uuid)','public.report_evidence_files(uuid)','public.evidence_copy_done(uuid,jsonb)','public.evidence_copy_retry()','public.chat_media_paths_in_use(text,text[])']) f)
+union all select 'report-evidence sigue privado', (select public = false from storage.buckets where id = 'report-evidence');
+select p.oid::regprocedure as funcion, md5(p.prosrc) as md5_prosrc from pg_proc p where p.proname in ('user_held_evidence','report_evidence_files','reports_enqueue_evidence','evidence_pending','evidence_copy_done','evidence_copy_retry','match_photo_auto_report','chat_media_paths_in_use') order by 1;
+-- Cola pendiente (debe vaciarse sola en minutos; lo que quede con attempts altos hay que mirarlo)
+select bucket, count(*) as pendientes, max(attempts) as intentos, min(created_at) as mas_antiguo from public.evidence_copy_queue group by bucket;

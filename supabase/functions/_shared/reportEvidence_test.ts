@@ -40,17 +40,23 @@ function fake(rows: HeldEvidenceRow[], opts: { evidence?: Record<string, Evidenc
   return { deps, evidence, copies, saves };
 }
 
-Deno.test("copy ok: each file goes to report-evidence/<report>/<bucket>/<basename> and is recorded", async () => {
+Deno.test("two files with the same name in different folders get their own copies", async () => {
+  const f = fake([row(R1, "profile-media", `${UID}/a/x.jpg`), row(R1, "profile-media", `${UID}/b/x.jpg`)]);
+  assertEquals(await copyHeldEvidence(f.deps, UID), { copied: 2, skipped: 0 });
+  assertEquals(new Set(f.evidence.get(R1)!.map((e) => e.path)).size, 2);
+});
+
+Deno.test("copy ok: each file goes to report-evidence/<report>/<bucket>/<full path> and is recorded", async () => {
   const f = fake([row(R1, "profile-media", `${UID}/p1.jpg`), row(R1, "post-media", `${UID}/business/b/x.png`), row(R2, "dm-media", `c1/${UID}/v.m4a`, "dm_message")]);
   const out = await copyHeldEvidence(f.deps, UID);
   assertEquals(out, { copied: 3, skipped: 0 });
   assertEquals(f.copies.map((c) => [c.bucket, c.from, c.to, c.destinationBucket]), [
-    ["profile-media", `${UID}/p1.jpg`, `${R1}/profile-media/p1.jpg`, "report-evidence"],
-    ["post-media", `${UID}/business/b/x.png`, `${R1}/post-media/x.png`, "report-evidence"],
-    ["dm-media", `c1/${UID}/v.m4a`, `${R2}/dm-media/v.m4a`, "report-evidence"],
+    ["profile-media", `${UID}/p1.jpg`, `${R1}/profile-media/${UID}/p1.jpg`, "report-evidence"],
+    ["post-media", `${UID}/business/b/x.png`, `${R1}/post-media/${UID}/business/b/x.png`, "report-evidence"],
+    ["dm-media", `c1/${UID}/v.m4a`, `${R2}/dm-media/c1/${UID}/v.m4a`, "report-evidence"],
   ]);
   assertEquals(f.evidence.get(R1)!.length, 2);
-  assertEquals(f.evidence.get(R1)![0], { bucket: "report-evidence", path: `${R1}/profile-media/p1.jpg`, src_bucket: "profile-media", src_path: `${UID}/p1.jpg`, copied_at: "2026-11-08T12:00:00.000Z" });
+  assertEquals(f.evidence.get(R1)![0], { bucket: "report-evidence", path: `${R1}/profile-media/${UID}/p1.jpg`, src_bucket: "profile-media", src_path: `${UID}/p1.jpg`, copied_at: "2026-11-08T12:00:00.000Z" });
   assertEquals(f.saves, [R1, R2]);
 });
 
@@ -66,7 +72,7 @@ Deno.test("a new file next to an existing record: the old entry is kept and the 
   const done: EvidenceEntry = { bucket: "report-evidence", path: `${R1}/profile-media/p1.jpg`, src_bucket: "profile-media", src_path: `${UID}/p1.jpg`, copied_at: "2026-11-01T00:00:00.000Z" };
   const f = fake([row(R1, "profile-media", `${UID}/p1.jpg`), row(R1, "profile-media", `${UID}/p2.jpg`)], { evidence: { [R1]: [done] } });
   assertEquals(await copyHeldEvidence(f.deps, UID), { copied: 1, skipped: 1 });
-  assertEquals(f.evidence.get(R1)!.map((e) => e.path), [`${R1}/profile-media/p1.jpg`, `${R1}/profile-media/p2.jpg`]);
+  assertEquals(f.evidence.get(R1)!.map((e) => e.path), [`${R1}/profile-media/p1.jpg`, `${R1}/profile-media/${UID}/p2.jpg`]); // a record made before E6g keeps its old path
   assertEquals(f.evidence.get(R1)![0].copied_at, "2026-11-01T00:00:00.000Z");
 });
 
@@ -100,11 +106,10 @@ Deno.test("an RPC failure throws", async () => {
   await assertRejects(() => copyHeldEvidence(f.deps, UID), Error, "rpc down");
 });
 
-Deno.test("planRows drops bad buckets (match-photos, the evidence bucket itself), traversal, bad ids, empty names and duplicates", () => {
+Deno.test("planRows drops bad buckets (verification selfies, the evidence bucket itself), traversal, bad ids, empty names and duplicates", () => {
   const out = planRows([
     row(R1, "profile-media", `${UID}/ok.jpg`),
     row(R1, "profile-media", `${UID}/ok.jpg`),
-    row(R1, "match-photos", `${UID}/m.jpg`),
     row(R1, "verification-selfies", `${UID}/s.jpg`),
     row(R1, "report-evidence", `${R1}/x/y.jpg`),
     row(R1, "profile-media", `${UID}/../other/x.jpg`),
@@ -115,6 +120,8 @@ Deno.test("planRows drops bad buckets (match-photos, the evidence bucket itself)
   ]);
   assertEquals(out.map((r) => r.src_path), [`${UID}/ok.jpg`]);
   assertEquals(planRows(null), []);
+  // E6g (migration 306): the rows of an automatic match_photo report are copied too
+  assertEquals(planRows([row(R1, "match-photos", `${UID}/m.jpg`)]).length, 1);
 });
 
 Deno.test("runEvidenceStep: ok returns the report and logs nothing", async () => {
