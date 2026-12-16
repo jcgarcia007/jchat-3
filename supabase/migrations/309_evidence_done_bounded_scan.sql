@@ -70,19 +70,27 @@ begin
       insert into public.security_logs (actor_id, action, target_type, target_id, detail)
         select null, 'evidence_orphan_check_unfinished', 'evidence_original', v_file, q.bucket || ' ' || v_failed
          where not exists (select 1 from public.security_logs l where l.action = 'evidence_orphan_check_unfinished' and l.target_id = v_file);
-    exception when others then
+    exception when query_canceled or others then
       raise warning 'evidence_copy_done: could not log the unfinished check (sqlstate %)', sqlstate;
     end;
     -- dm-media es privado y chat-media-purge comprueba sus usos exactos (mensajes, reportes en hold, copias pendientes): que lo decida él.
     -- En los demás buckets su comprobación no mira historias ni avatares: el original se queda.
     if q.bucket = 'dm-media' then
-      insert into public.chat_media_purge_queue (bucket, path) values (q.bucket, q.path) on conflict (bucket, path) do nothing;
+      begin
+        insert into public.chat_media_purge_queue (bucket, path) values (q.bucket, q.path) on conflict (bucket, path) do nothing;
+      exception when query_canceled or others then
+        raise warning 'evidence_copy_done: could not queue the original (sqlstate %)', sqlstate;
+      end;
     end if;
     return false;
   end if;
   if v_used then return false; end if;
   if q.bucket in ('dm-media', 'voice-notes') or (q.bucket = 'post-media' and q.path ~ '^[^/]+/[^/]+$') then
-    insert into public.chat_media_purge_queue (bucket, path) values (q.bucket, q.path) on conflict (bucket, path) do nothing;  -- por si el borrado directo falla
+    begin  -- 309: esta fila es solo una red; si falla no debe deshacer la anotación
+      insert into public.chat_media_purge_queue (bucket, path) values (q.bucket, q.path) on conflict (bucket, path) do nothing;  -- por si el borrado directo falla
+    exception when query_canceled or others then
+      raise warning 'evidence_copy_done: could not queue the original (sqlstate %)', sqlstate;
+    end;
   end if;
   return true;
 end;

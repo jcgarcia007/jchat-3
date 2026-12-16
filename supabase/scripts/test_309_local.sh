@@ -208,6 +208,26 @@ do $$ begin perform pg_temp.chk(pg_temp.run(605, 'profile-media', pg_temp.u(1) |
 exception when others then perform pg_temp.chk(false, 'un error cualquiera en el recorrido no deshace la anotación'); end $$;
 select pg_temp.chk((select detail = 'profile-media XX000' from public.security_logs where action = 'evidence_orphan_check_unfinished' and target_id = md5('profile-media/' || pg_temp.u(1) || '/err.jpg')::uuid), 'y queda registrado con su código');
 rollback to savepoint boom;
+-- ───────── fallan las escrituras de después (cola de purga, registro): la anotación se queda igual ─────────
+savepoint wr;
+create function pg_temp.boom() returns trigger language plpgsql as $$ begin raise exception 'boom' using errcode = tg_argv[0]; end $$;
+create trigger t309_purge before insert on public.chat_media_purge_queue for each row execute function pg_temp.boom('XX000');
+select pg_temp.mk(606, 'dm_message', 'dm-media', 'conv/' || pg_temp.u(1) || '/w1.jpg');
+do $$ begin perform pg_temp.chk(pg_temp.run(606, 'dm-media', 'conv/' || pg_temp.u(1) || '/w1.jpg') = 'ret=t evidencia=1 cola=0 purga=0 purgaev=0', 'falla la cola de purga (camino normal): anotada y devuelve true');
+exception when others then perform pg_temp.chk(false, 'falla la cola de purga (camino normal): anotada y devuelve true'); end $$;
+create or replace function private.storage_url_text(p_raw text) returns text language plpgsql immutable set search_path to '' as $$ begin raise exception 'x' using errcode = 'XX000'; end $$;
+set local session_replication_role = replica;
+insert into public.stories (user_id, media_url) values (pg_temp.u(2), 'https://h/s.jpg');
+set local session_replication_role = origin;
+select pg_temp.mk(607, 'dm_message', 'dm-media', 'conv/' || pg_temp.u(1) || '/w2.jpg');
+do $$ begin perform pg_temp.chk(pg_temp.run(607, 'dm-media', 'conv/' || pg_temp.u(1) || '/w2.jpg') = 'ret=f evidencia=1 cola=0 purga=0 purgaev=0', 'falla la cola de purga (recorrido cortado): anotada y devuelve false');
+exception when others then perform pg_temp.chk(false, 'falla la cola de purga (recorrido cortado): anotada y devuelve false'); end $$;
+drop trigger t309_purge on public.chat_media_purge_queue;
+create trigger t309_log before insert on public.security_logs for each row execute function pg_temp.boom('57014');
+select pg_temp.mk(608, 'post', 'profile-media', pg_temp.u(1) || '/w3.jpg');
+do $$ begin perform pg_temp.chk(pg_temp.run(608, 'profile-media', pg_temp.u(1) || '/w3.jpg') = 'ret=f evidencia=1 cola=0 purga=0 purgaev=0', 'se agota el tiempo al registrar: anotada igual');
+exception when query_canceled or others then perform pg_temp.chk(false, 'se agota el tiempo al registrar: anotada igual'); end $$;
+rollback to savepoint wr;
 select pg_temp.chk(not has_function_privilege('authenticated', 'public.evidence_copy_done(uuid,jsonb)', 'execute') and has_function_privilege('service_role', 'public.evidence_copy_done(uuid,jsonb)', 'execute'), 'permisos como antes: solo service_role');
 select 'MD5|309|' || md5(prosrc) from pg_proc where oid = 'public.evidence_copy_done(uuid,jsonb)'::regprocedure;
 SQL
