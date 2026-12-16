@@ -107,7 +107,7 @@ insert into public.reports (id, reporter_id, reported_user_id, content_type, con
   (pg_temp.u(703), pg_temp.u(7), pg_temp.u(8), 'message', pg_temp.u(302),  'spam: nope',              null,             'pending', pg_temp.u(500), '{"type":"tod_draw","card_text":{"es":"hola","en":"hi"},"body":"draw body"}', null),
   (pg_temp.u(704), pg_temp.u(7), pg_temp.u(8), 'message', pg_temp.u(303),  'other',                   null,             'pending', pg_temp.u(500), '{"type":"text","body":"plain body"}', null),
   (pg_temp.u(705), pg_temp.u(7), pg_temp.u(8), 'match',   null,            'scam',                    null,             'pending', pg_temp.u(501), null, null),
-  (pg_temp.u(706), pg_temp.u(7), pg_temp.u(8), 'match',   null,            'minor',                   null,             'pending', pg_temp.u(500), null, null);
+  (pg_temp.u(706), pg_temp.u(7), pg_temp.u(8), 'match',   null,            'impersonation',           null,             'pending', pg_temp.u(500), null, null);
 set local session_replication_role = origin;
 
 -- ═══════════════ (a) base actual + web ANTIGUA ═══════════════
