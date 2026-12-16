@@ -22,6 +22,8 @@ const BUCKET = "match-photos";
 const SIGNED_URL_TTL_S = 3600;
 const SCORE_KEYS = ["adult", "racy", "violence", "medical", "spoof"] as const;
 type ScoreKey = typeof SCORE_KEYS[number];
+/** Stored in match_photos.rejection_reason. Migration 307 creates a report (and keeps a copy) for the first two. */
+const REJECT_REASONS = ["admin_explicit", "admin_minor", "admin_blurry", "admin_not_person", "admin_other"] as const;
 
 interface ReviewPhoto {
   id: string;
@@ -85,7 +87,8 @@ export default function MatchPhotosReview({
   async function review(photo: ReviewPhoto, approve: boolean) {
     setBusyId(photo.id);
     setError(null);
-    const reason = approve ? null : (reasons[photo.id]?.trim() || null);
+    const reason = approve ? null : (reasons[photo.id] || null);
+    let retained = false;
     const { error: reviewError } = await db.rpc("admin_review_match_photo", {
       p_photo_id: photo.id,
       p_approve: approve,
@@ -104,9 +107,11 @@ export default function MatchPhotosReview({
         body: JSON.stringify({ photo_id: photo.id }),
       }).catch(() => null);
       if (!res || !res.ok) setError(ta("matchPhotosRemoveError"));
+      // retained: the file waits for its evidence copy and is removed afterwards (E6g/E6h).
+      else retained = ((await res.json().catch(() => null)) as { retained?: boolean } | null)?.retained === true;
     }
     setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
-    onToast?.(approve ? ta("matchPhotoApprovedToast") : ta("matchPhotoRejectedToast"));
+    onToast?.(approve ? ta("matchPhotoApprovedToast") : retained ? ta("matchPhotoRejectedEvidenceToast") : ta("matchPhotoRejectedToast"));
     setBusyId(null);
   }
 
@@ -189,12 +194,9 @@ export default function MatchPhotosReview({
                 <div style={{ fontSize: "11px", color: "var(--text-tertiary)", marginBottom: "8px" }}>
                   {formatRelativeTime(photo.created_at, t, { granularity: "time" })}
                 </div>
-                <input
-                  type="text"
+                <select
                   value={reasons[photo.id] ?? ""}
                   onChange={(e) => setReasons((prev) => ({ ...prev, [photo.id]: e.target.value }))}
-                  placeholder={ta("matchPhotoReasonPlaceholder")}
-                  maxLength={200}
                   aria-label={ta("matchPhotoReasonPlaceholder")}
                   style={{
                     width: "100%",
@@ -206,7 +208,10 @@ export default function MatchPhotosReview({
                     color: "var(--text-primary)",
                     fontSize: "12px",
                   }}
-                />
+                >
+                  <option value="">{ta("matchPhotoReasonPlaceholder")}</option>
+                  {REJECT_REASONS.map((code) => <option key={code} value={code}>{ta(`matchPhotoReason_${code}`)}</option>)}
+                </select>
                 <div style={{ display: "flex", gap: "8px" }}>
                   <button
                     onClick={() => void review(photo, true)}
@@ -233,7 +238,7 @@ export default function MatchPhotosReview({
                   </button>
                   <button
                     onClick={() => void review(photo, false)}
-                    disabled={busyId === photo.id}
+                    disabled={busyId === photo.id || !reasons[photo.id]}
                     style={{
                       flex: 1,
                       display: "inline-flex",
@@ -247,8 +252,8 @@ export default function MatchPhotosReview({
                       color: "var(--on-brand)",
                       fontSize: "12px",
                       fontWeight: 600,
-                      cursor: busyId === photo.id ? "default" : "pointer",
-                      opacity: busyId === photo.id ? 0.6 : 1,
+                      cursor: busyId === photo.id || !reasons[photo.id] ? "default" : "pointer",
+                      opacity: busyId === photo.id || !reasons[photo.id] ? 0.6 : 1,
                     }}
                   >
                     <IconX size={14} stroke={2} />

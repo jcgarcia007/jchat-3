@@ -1,6 +1,6 @@
 /**
  * JChat 3.0 — Lote G: deletion of the files of expired chat messages (buckets post-media and voice-notes) and, since E6e (migration 304), of the files of
- * the DM conversations that were deleted (bucket dm-media). Import-free apart from safeEqual, so a Deno test can drive it with fakes.
+ * the DM conversations that were deleted (bucket dm-media) and, since E6h (migration 307), of orphaned Match photos (match-photos). Import-free apart from safeEqual, so a Deno test can drive it with fakes.
  *
  * Called only by the database (chat_media_purge_retry(), migration 278) through pg_net with { ids: [...] } (rows of public.chat_media_purge_queue) and the
  * x-push-secret header. The retry function already counted the attempt before calling. For each row that still exists:
@@ -16,7 +16,7 @@
 import { safeEqual } from "../_shared/safeEqual.ts";
 
 export const MAX_IDS = 50;
-export const CHAT_MEDIA_BUCKETS = ["post-media", "voice-notes", "dm-media"] as const;
+export const CHAT_MEDIA_BUCKETS = ["post-media", "voice-notes", "dm-media", "match-photos"] as const;
 export type ChatMediaBucket = (typeof CHAT_MEDIA_BUCKETS)[number];
 
 export interface QueueRow {
@@ -59,6 +59,8 @@ export function isChatMediaPath(bucket: string, path: string): bucket is ChatMed
   if (bucket === "post-media") return PHOTO_PATH_RE.test(path);
   if (bucket === "voice-notes") return VOICE_PATH_RE.test(path);
   if (bucket === "dm-media") return DM_PATH_RE.test(path);
+  // match-photos (private): {uid}/{file}. Only reaches the queue as an orphan released by migration 307; a photo that is not rejected is "in use".
+  if (bucket === "match-photos") return PHOTO_PATH_RE.test(path);
   return false;
 }
 

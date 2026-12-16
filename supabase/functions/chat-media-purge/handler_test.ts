@@ -171,3 +171,11 @@ Deno.test("dm-media: if the in-use check fails, nothing of dm-media is removed",
   assertEquals(t.removed.length, 0);
   assertEquals(t.queue.size, 1);
 });
+
+// E6h: orphaned Match photos (released after «adult_nudity»). Same shape as the app uploads: {uid}/{file}.
+Deno.test("match-photos: {uid}/{file} is a purgeable shape, nothing else is", () => {
+  const U = "33333333-3333-4333-8333-333333333333";
+  assertEquals(isChatMediaPath("match-photos", `${U}/a.webp`), true, "shape");
+  assertEquals(isChatMediaPath("match-photos", `${U}/x/a.webp`), false, "nested");
+  assertEquals(isChatMediaPath("match-photos", `a.webp`), false, "no uid");
+});

@@ -43,7 +43,9 @@ type EvidenceView = { report: Report; status: "loading" | "ok" | "error" | "forb
 type Tab = "all" | "urgent" | "match";
 const PRIORITY_RANK: Record<string, number> = { urgent: 0, high: 1, normal: 2 };
 const HIDEABLE = ["post", "comment", "message", "dm_message", "review"];
-const SENSITIVE_REASONS = ["child_safety", "sexual_content"];
+const SENSITIVE_REASONS = ["child_safety", "sexual_content", "explicit", "minor"];
+/** «Adult nudity, no violation» (migration 307): the server only accepts it for these reasons, never for child safety. */
+const ADULT_NUDITY_REASONS = ["sexual_content", "explicit"];
 const RESOLUTIONS = ["no_action", "content_removed", "user_suspended", "escalated_ncmec"] as const;
 const KNOWN_REASONS = ["spam", "harassment", "hate", "threat_violence", "sexual_content", "child_safety", "impersonation", "copyright", "other"];
 /** Snapshot keys that point to media; everything else is shown as text. */
@@ -366,7 +368,9 @@ export default function ReportsQueue({ onPendingCount }: { onPendingCount?: (n: 
                   <select aria-label={t("resolution")} value={resolution[r.id] ?? ""} onChange={(e) => setResolution((p) => ({ ...p, [r.id]: e.target.value }))} style={field}>
                     <option value="">{t("resolution")}</option>
                     {RESOLUTIONS.map((v) => <option key={v} value={v}>{t(`resolutions.${v}`)}</option>)}
+                    {ADULT_NUDITY_REASONS.includes((r.reason ?? "").split(":")[0]) && <option value="adult_nudity">{t("resolutions.adult_nudity")}</option>}
                   </select>
+                  {resolution[r.id] === "adult_nudity" && <div style={{ flexBasis: "100%", order: 1, fontSize: 12, color: "var(--text-secondary)" }}>{t("adultNudityHint")}</div>}
                   <input aria-label={t("note")} placeholder={t("note")} value={note[r.id] ?? ""} onChange={(e) => setNote((p) => ({ ...p, [r.id]: e.target.value }))} style={{ ...field, flex: "1 1 180px" }} />
                   <button type="button" disabled={busy || !resolution[r.id]} onClick={() => requestResolve(r, resolution[r.id])} style={{ ...smallBtn, background: "var(--color-brand-fill)", color: "var(--on-brand)", opacity: resolution[r.id] ? 1 : 0.5 }}>{t("resolve")}</button>
                 </div>

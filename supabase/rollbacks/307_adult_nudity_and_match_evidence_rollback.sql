@@ -1,0 +1,361 @@
+-- Reversión de la 307 (volver a la 306). No borra reportes, copias ni archivos. Las copias ya liberadas no vuelven. Ejecútala como una sola transacción.
+-- Los reportes ya resueltos como adult_nudity conservan esa resolución; con la regla anterior vuelven a contar como sexual_content.
+do $$ begin
+  if exists (select 1 from cron.job where jobname = 'evidence-release-adult-nudity') then perform cron.unschedule('evidence-release-adult-nudity'); end if;
+end $$;
+drop trigger if exists trg_reports_resolution_guard on public.reports;
+drop function if exists public.reports_adult_nudity_guard();
+drop function if exists public.evidence_release_adult_nudity();
+create or replace function public.report_in_hold(p_status text, p_reason text, p_resolution text, p_resolved_at timestamptz, p_created_at timestamptz)
+returns boolean
+language sql stable set search_path to 'public'
+as $$
+  select p_status = 'pending'
+      or ((lower(split_part(coalesce(p_reason, ''), ':', 1)) in ('child_safety', 'minor', 'sexual_content') or p_resolution = 'escalated_ncmec')
+          and coalesce(p_resolved_at, p_created_at) > now() - interval '365 days');
+$$;
+CREATE OR REPLACE FUNCTION "public"."admin_resolve_report"("p_report_id" "uuid", "p_resolution" "text", "p_note" "text" DEFAULT NULL::"text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare v_uid uuid := auth.uid();
+begin
+  if not public.is_platform_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if p_resolution not in ('dismissed','no_action','content_removed','user_suspended','escalated_ncmec') then
+    raise exception 'invalid_resolution' using errcode = '22023';
+  end if;
+  update public.reports
+     set status = case when p_resolution = 'dismissed' then 'dismissed' else 'resolved' end,
+         resolution = p_resolution, admin_note = nullif(left(trim(coalesce(p_note, '')), 2000), ''),
+         resolved_at = now(), resolved_by = v_uid
+   where id = p_report_id;
+  if not found then raise exception 'not_found' using errcode = 'P0002'; end if;
+  insert into public.security_logs (actor_id, action, target_type, target_id, detail)
+  values (v_uid, 'report_resolved', 'report', p_report_id, p_resolution);
+end;
+$$;
+
+create or replace function public.retention_purge() returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v jsonb := '{}'::jsonb;
+  n integer;
+  v_report_ids uuid[];
+begin
+  -- cola de correos: enviados 30 días; fallidos u omitidos 90 días (pending nunca)
+  with d as (
+    delete from public.outbound_emails where id in (
+      select id from public.outbound_emails
+       where (status = 'sent' and sent_at < now() - interval '30 days')
+          or (status in ('failed', 'skipped') and created_at < now() - interval '90 days')
+       limit 5000) returning 1
+  ) select count(*) into n from d;
+  if n > 0 then v := v || jsonb_build_object('outbound_emails', n); end if;
+
+  -- moderación de fotos: 90 días desde la última fecha que tenga la fila (sin ninguna fecha, no se toca)
+  with d as (
+    delete from public.photo_moderation_log where (kind, ref_id) in (
+      select kind, ref_id from public.photo_moderation_log
+       where greatest(last_attempt_at, alerted_at, notified_at) < now() - interval '90 days'
+       limit 5000) returning 1
+  ) select count(*) into n from d;
+  if n > 0 then v := v || jsonb_build_object('photo_moderation_log', n); end if;
+
+  with d as (
+    delete from public.review_bypass_log where id in (
+      select id from public.review_bypass_log where at < now() - interval '90 days' limit 5000) returning 1
+  ) select count(*) into n from d;
+  if n > 0 then v := v || jsonb_build_object('review_bypass_log', n); end if;
+
+  -- registros de seguridad: 90 días; 365 días el historial de moderación y del propio borrado
+  with d as (
+    delete from public.security_logs where id in (
+      select id from public.security_logs
+       where created_at < now() - case
+         when action like 'report\_%' or action in ('user_suspended', 'user_unsuspended', 'retention_purge', 'email_unbanned') then interval '365 days'
+         else interval '90 days' end
+       limit 5000) returning 1
+  ) select count(*) into n from d;
+  if n > 0 then v := v || jsonb_build_object('security_logs', n); end if;
+
+  with d as (
+    delete from public.moderation_logs where id in (
+      select id from public.moderation_logs where created_at < now() - interval '365 days' limit 5000) returning 1
+  ) select count(*) into n from d;
+  if n > 0 then v := v || jsonb_build_object('moderation_logs', n); end if;
+
+  with d as (
+    delete from public.tod_moderation_log where id in (
+      select id from public.tod_moderation_log where created_at < now() - interval '365 days' limit 5000) returning 1
+  ) select count(*) into n from d;
+  if n > 0 then v := v || jsonb_build_object('tod_moderation_log', n); end if;
+
+  with d as (
+    delete from public.table_reservation_log where id in (
+      select id from public.table_reservation_log where created_at < now() - interval '365 days' limit 5000) returning 1
+  ) select count(*) into n from d;
+  if n > 0 then v := v || jsonb_build_object('table_reservation_log', n); end if;
+
+  -- reportes cerrados: 1 año desde la resolución; seguridad infantil o escalados a NCMEC: 2 años; los pendientes no se borran nunca.
+  -- Sus copias de evidencia (bucket report-evidence) se encolan antes: la edge function evidence-purge las borra de Storage.
+  select coalesce(array_agg(id), '{}') into v_report_ids from (
+    select id from public.reports
+     where status in ('dismissed', 'resolved')
+       and resolved_at is not null
+       and resolved_at < now() - case
+         when lower(split_part(coalesce(reason, ''), ':', 1)) in ('child_safety', 'minor', 'sexual_content') or resolution = 'escalated_ncmec'
+           then interval '730 days'
+         else interval '365 days' end
+     limit 5000
+  ) s;
+  -- Originales en dm-media (305): si la foto del reporte que caduca sigue en el bucket (p. ej. la otra persona eliminó la cuenta y la 304 la dejó retenida),
+  -- se encola para borrarse; chat-media-purge comprueba antes que ningún mensaje vivo ni otro reporte en hold la use.
+  if cardinality(v_report_ids) > 0 then
+    begin
+    insert into public.chat_media_purge_queue (bucket, path)
+      select 'dm-media', o.name from public.reports r join storage.objects o on o.bucket_id = 'dm-media' and o.name = r.snapshot ->> 'media_url'
+       where r.id = any (v_report_ids) and r.content_type = 'dm_message'
+      union
+      select 'dm-media', o.name from public.reports r join storage.objects o on o.bucket_id = 'dm-media' and o.name = r.snapshot ->> 'voice_url'
+       where r.id = any (v_report_ids) and r.content_type = 'dm_message'
+      union
+      select 'dm-media', o.name from public.reports r
+        join storage.objects o on o.bucket_id = 'dm-media'
+         and o.name collate "C" >= (r.snapshot ->> 'conversation_id') || '/' and o.name collate "C" < (r.snapshot ->> 'conversation_id') || '0'
+       where r.id = any (v_report_ids) and r.content_type = 'dm_message'
+         and (r.snapshot -> 'media') is not null
+         and coalesce(r.snapshot ->> 'media_url', r.snapshot ->> 'voice_url', '') = ''
+         and (r.snapshot ->> 'conversation_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+         and not exists (select 1 from public.dm_conversations c where c.id::text = lower(r.snapshot ->> 'conversation_id'))
+      on conflict (bucket, path) do nothing;
+    exception when others then
+      raise warning 'retention_purge: could not queue dm-media originals (sqlstate %)', sqlstate;
+    end;
+  end if;
+  insert into public.evidence_purge_queue (bucket, path)
+    select distinct e ->> 'bucket', e ->> 'path'
+      from public.reports r, jsonb_array_elements(r.evidence) e
+     where r.id = any (v_report_ids) and e ->> 'bucket' is not null and e ->> 'path' is not null
+    on conflict (bucket, path) do nothing;
+  with d as (
+    delete from public.reports where id = any (v_report_ids) returning 1
+  ) select count(*) into n from d;
+  if n > 0 then v := v || jsonb_build_object('reports', n); end if;
+
+  with d as (
+    delete from public.banned_emails where fingerprint in (
+      select fingerprint from public.banned_emails where expires_at < now() limit 5000) returning 1
+  ) select count(*) into n from d;
+  if n > 0 then v := v || jsonb_build_object('banned_emails', n); end if;
+
+  if v <> '{}'::jsonb then
+    insert into public.security_logs (actor_id, action, target_type, target_id, detail)
+    values (null, 'retention_purge', 'retention', null, v::text);
+  end if;
+  return v;
+end;
+$$;
+create or replace function public.match_photo_auto_report() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  -- Sin «exception»: si el reporte no se puede crear, el rechazo se revierte, la foto sigue pendiente (no la ve nadie) y el cron de moderación reintenta.
+    insert into public.reports (reporter_id, reported_user_id, content_type, content_id, reason, details, snapshot, priority, status)
+    select null, new.user_id, 'match_photo', new.id, 'sexual_content', 'Automatic report: explicit photo rejected from a Match profile.',
+           jsonb_build_object('media_url', new.path, 'created_at', new.created_at, 'cause', new.rejection_reason, 'scores', new.moderation),
+           'urgent', 'pending'
+     where not exists (select 1 from public.reports r where r.content_type = 'match_photo' and r.content_id = new.id);
+  return null;
+end;
+$$;
+create or replace trigger trg_match_photo_auto_report after update of status on public.match_photos
+  for each row when (new.status = 'rejected' and new.rejection_reason = 'auto_explicit' and old.status is distinct from new.status)
+  execute function public.match_photo_auto_report();
+create or replace function public.match_report(p_business_id uuid, p_reported_user_id uuid, p_reason text, p_details text default null)
+returns uuid
+language plpgsql security definer set search_path to 'public'
+as $$
+declare v_uid uuid := auth.uid(); v_id uuid; v_owner uuid;
+begin
+  if v_uid is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
+  if p_reason is null or p_reason not in ('harassment','explicit','minor','scam','other') then raise exception 'invalid_reason' using errcode = '22023'; end if;
+  if p_reported_user_id is null or p_reported_user_id = v_uid then raise exception 'invalid_target' using errcode = '22023'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('reports:' || v_uid::text, 0));
+
+  -- One open report per reporter -> reported and reason; 'minor' (urgent) also at most once per 24 h, whatever its status.
+  -- A repeat answers with the existing id: no new row, no alert, no notification.
+  select r.id into v_id from public.reports r
+   where r.reporter_id = v_uid and r.reported_user_id = p_reported_user_id and r.content_type = 'match'
+     and split_part(r.reason, ':', 1) = p_reason
+     and (r.status = 'pending' or (p_reason = 'minor' and r.created_at > now() - interval '24 hours'))
+   order by r.created_at desc limit 1;
+  if v_id is not null then return v_id; end if;
+
+  -- A real Match relation at THIS venue (what match_get_profile / match_get_activity let the person see), or an ephemeral Match chat,
+  -- or both having been in this venue's Match in the last 24 h (so a report right after leaving is not lost).
+  if not (
+       public.match_common_business(v_uid, p_reported_user_id) is not distinct from p_business_id and p_business_id is not null
+    or exists (select 1 from public.matches m where m.business_id = p_business_id
+                and m.user_a = least(v_uid, p_reported_user_id) and m.user_b = greatest(v_uid, p_reported_user_id))
+    or exists (select 1 from public.match_swipes s where s.business_id = p_business_id
+                and ((s.swiper_id = v_uid and s.target_id = p_reported_user_id)
+                  or (s.swiper_id = p_reported_user_id and s.target_id = v_uid and s.action in ('like','super') and s.undone_at is null)))
+    or exists (select 1 from public.dm_conversations c where c.ephemeral_business_id = p_business_id
+                and c.user_a = least(v_uid, p_reported_user_id) and c.user_b = greatest(v_uid, p_reported_user_id))
+    or exists (select 1 from public.match_presence v
+                 join public.match_presence t on t.business_id = v.business_id and t.user_id = p_reported_user_id
+                where v.user_id = v_uid and v.business_id = p_business_id
+                  and v.active_since is not null and v.last_seen_at > now() - interval '24 hours'
+                  and t.active_since is not null and t.last_seen_at > now() - interval '24 hours')
+  ) then
+    raise exception 'invalid_target' using errcode = '22023';
+  end if;
+
+  if (select count(*) from public.reports r where r.reporter_id = v_uid and r.created_at > now() - interval '24 hours') >= 20 then
+    raise exception 'report_limit' using errcode = '42501';
+  end if;
+
+  insert into public.reports (reporter_id, reported_user_id, content_type, content_id, reason, status, business_id)
+  values (v_uid, p_reported_user_id, 'match', null, p_reason || coalesce(': ' || left(p_details, 500), ''), 'pending', p_business_id)
+  returning id into v_id;
+  -- doble destino: cola del superadmin (ya lee reports) + aviso al dueño del local
+  select owner_id into v_owner from public.businesses where id = p_business_id;
+  if v_owner is not null and v_owner <> v_uid then
+    insert into public.notifications (user_id, type, payload)
+    values (v_owner, 'work_alert', jsonb_build_object('kind','match_report','business_id', p_business_id, 'report_id', v_id, 'reason', p_reason, 'reported_user_id', p_reported_user_id));
+  end if;
+  return v_id;
+end;
+$$;
+
+create or replace function public.report_evidence_files(p_report uuid)
+returns table (bucket text, path text)
+language sql stable security definer set search_path = public, storage
+as $$
+  with r as (
+    select * from public.reports x
+    where x.id = p_report and x.reported_user_id is not null and x.snapshot is not null
+      and public.report_in_hold(x.status, x.reason, x.resolution, x.resolved_at, x.created_at)
+  ), refs as (
+    select r.content_type, r.evidence, r.reported_user_id::text as uid, f.val
+    from r
+    cross join lateral (
+      select r.snapshot ->> 'media_url' as val
+      union all select r.snapshot ->> 'voice_url'
+      union all select r.snapshot ->> 'avatar_url'
+      union all select e from jsonb_array_elements_text(
+        case when jsonb_typeof(r.snapshot -> 'media_urls') = 'array' then r.snapshot -> 'media_urls' else '[]'::jsonb end) e
+    ) f
+    where f.val is not null and f.val <> ''
+  ), parsed as (
+    select refs.*,
+           regexp_match(private.storage_url_text(refs.val), 'storage/v1/(?:object|render/image)/(?:public|sign|authenticated)/([^/]+)/(.+)$', 'i') as m
+    from refs
+  ), resolved as (
+    select p.content_type, p.evidence, p.uid,
+           case when p.m is not null then p.m[1]
+                when p.content_type = 'user' then 'avatars'
+                when p.content_type = 'post' then 'profile-media'
+                when p.content_type = 'story' then 'story-media'
+                when p.content_type = 'dm_message' then 'dm-media'
+                when p.content_type = 'match_photo' then 'match-photos'
+                when p.content_type = 'message' then case when p.val like 'room/%' then 'voice-notes' else 'post-media' end
+           end as b,
+           case when p.m is not null then p.m[2] else p.val end as pth
+    from parsed p
+    union all
+    select p.content_type, p.evidence, p.uid, lit.m[1], lit.m[2]
+    from parsed p
+    cross join lateral (select regexp_match(p.val, '^https?://[^/]+/storage/v1/object/(?:public|sign|authenticated)/([^/?#]+)/([^?#]+)') as m) lit
+    where lit.m is not null
+  )
+  select distinct x.b, x.pth
+  from resolved x
+  where (x.b in ('avatars', 'covers', 'profile-media', 'post-media', 'story-media', 'dm-media', 'voice-notes')
+         or (x.b = 'match-photos' and x.content_type = 'match_photo'))
+    and exists (select 1 from storage.objects o where o.bucket_id = x.b and o.name = x.pth)
+    and case x.b  -- el archivo es de la persona reportada (mismas formas de ruta que storage_user_object_paths)
+          when 'dm-media' then split_part(x.pth, '/', 2) = x.uid
+          when 'voice-notes' then split_part(x.pth, '/', 1) = 'room' and split_part(x.pth, '/', 3) = x.uid
+          else split_part(x.pth, '/', 1) = x.uid
+        end
+    and not exists (select 1 from jsonb_array_elements(x.evidence) ev where ev ->> 'src_bucket' = x.b and ev ->> 'src_path' = x.pth);
+$$;
+create or replace function public.evidence_copy_done(p_queue_id uuid, p_entry jsonb default null) returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare q record; r record; v_gone boolean;
+begin
+  delete from public.evidence_copy_queue where id = p_queue_id returning report_id, bucket, path into q;
+  if not found then return false; end if;
+  if p_entry is not null then
+    update public.reports
+       set evidence = evidence || jsonb_build_array(p_entry), evidence_copied_at = now()
+     where id = q.report_id and not exists (select 1 from jsonb_array_elements(evidence) e where e ->> 'src_bucket' = p_entry ->> 'src_bucket' and e ->> 'src_path' = p_entry ->> 'src_path');
+  end if;
+  -- solo si de verdad quedó anotada una copia de este archivo
+  select content_type, content_id, evidence into r from public.reports where id = q.report_id;
+  if not found or not exists (select 1 from jsonb_array_elements(r.evidence) e where e ->> 'src_bucket' = q.bucket and e ->> 'src_path' = q.path) then return false; end if;
+  if exists (select 1 from public.evidence_copy_queue o where o.bucket = q.bucket and o.path = q.path) then return false; end if;
+  if q.bucket = 'match-photos' then
+    return r.content_type = 'match_photo' and not exists (select 1 from public.match_photos p where p.path = q.path and p.status <> 'rejected');
+  end if;
+  if q.bucket not in ('post-media', 'profile-media', 'voice-notes', 'dm-media') or r.content_id is null then return false; end if;
+  v_gone := case r.content_type
+    when 'post' then not exists (select 1 from public.posts x where x.id = r.content_id)
+    when 'message' then not exists (select 1 from public.messages x where x.id = r.content_id)
+    when 'dm_message' then not exists (select 1 from public.dm_messages x where x.id = r.content_id)
+    when 'story' then not exists (select 1 from public.stories x where x.id = r.content_id)
+    else false end;
+  if not v_gone then return false; end if;
+  return not exists (select 1 from public.messages m where strpos(coalesce(m.media_url, '') || ' ' || coalesce(private.storage_url_text(m.media_url), ''), q.path) > 0)
+     and not exists (select 1 from public.dm_messages m where m.media_url = q.path or m.voice_url = q.path)
+     and not exists (select 1 from public.posts p, unnest(p.media_urls) u where strpos(u || ' ' || private.storage_url_text(u), q.path) > 0)
+     and not exists (select 1 from public.stories s where strpos(coalesce(s.media_url, '') || ' ' || coalesce(private.storage_url_text(s.media_url), ''), q.path) > 0)
+     and not exists (select 1 from public.users u where strpos(coalesce(u.avatar_url, '') || ' ' || coalesce(private.storage_url_text(u.avatar_url), ''), q.path) > 0);
+end;
+$$;
+create or replace function public.chat_media_paths_in_use(p_bucket text, p_paths text[])
+returns setof text
+language sql stable security definer set search_path = public
+as $$
+  select distinct u.p
+  from (
+    select substring(m.media_url from '/post-media/(.+)$') as p
+      from public.messages m where p_bucket = 'post-media' and m.media_url like '%/post-media/%'
+    union all
+    select substring(x from '/post-media/(.+)$')
+      from public.posts po cross join lateral unnest(po.media_urls) x where p_bucket = 'post-media' and x like '%/post-media/%'
+    union all
+    select m.media_url from public.messages m where p_bucket = 'voice-notes' and m.media_url = any (p_paths)
+    union all
+    select m.media_url from public.dm_messages m where p_bucket = 'dm-media' and m.media_url = any (p_paths)
+    union all
+    select m.voice_url from public.dm_messages m where p_bucket = 'dm-media' and m.voice_url = any (p_paths)
+    union all
+    select p from unnest(p_paths) p
+     where exists (select 1 from public.reports r
+                    where r.snapshot is not null
+                      and public.report_in_hold(r.status, r.reason, r.resolution, r.resolved_at, r.created_at)
+                      and strpos(r.snapshot::text, p) > 0
+                      and not exists (select 1 from jsonb_array_elements(r.evidence) e where e ->> 'src_path' = p))  -- 306: ya copiado, el original se libera
+    union all
+    -- 306: pendiente de copiar a report-evidence: no se borra hasta que la copia esté hecha
+    select q.path from public.evidence_copy_queue q where q.bucket = p_bucket and q.path = any (p_paths)
+    union all
+    -- Reporte automático de la moderación de fotos de DM (dm_photo_set_verdict): su snapshot lleva conversation_id pero NO la ruta. Mientras esté en hold
+    -- se conserva toda la carpeta de esa conversación en dm-media (conservador; revisión independiente E6e, hallazgo 1).
+    select p from unnest(p_paths) p
+     where p_bucket = 'dm-media'
+       and exists (select 1 from public.reports r
+                    where r.content_type = 'dm_message'
+                      and r.snapshot is not null
+                      and r.snapshot ->> 'conversation_id' = split_part(p, '/', 1)
+                      and (r.snapshot -> 'media') is not null  -- reporte automático anterior a la 305 (solo conversation_id)
+                      and coalesce(r.snapshot ->> 'media_url', r.snapshot ->> 'voice_url') is null  -- con ruta (usuario o 305) retiene solo su archivo
+                      and public.report_in_hold(r.status, r.reason, r.resolution, r.resolved_at, r.created_at))
+  ) u
+  where u.p = any (p_paths);
+$$;

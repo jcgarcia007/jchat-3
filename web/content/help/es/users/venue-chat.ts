@@ -177,7 +177,7 @@ const chapter: HelpChapter = {
             'El borrado se hace cada pocos minutos, así que un mensaje puede verse un rato más de lo esperado.',
             'Un mensaje fijado por el local se conserva mientras siga fijado.',
             'Las fotos y las notas de voz que enviaste a la sala se borran junto con su mensaje.',
-            'Un mensaje que esté en revisión por un reporte se conserva hasta que se resuelve el reporte, con su foto si la tiene. Si el reporte es de seguridad infantil o de contenido sexual, o se envió a las autoridades, se conserva hasta un año después.',
+            'Un mensaje que esté en revisión por un reporte se conserva hasta que se resuelve el reporte, con su foto si la tiene. Si el reporte es de seguridad infantil o de contenido sexual, o se envió a las autoridades, se conserva hasta un año después (salvo que al revisarlo resulte ser un desnudo de una persona adulta sin otra infracción).',
           ],
         },
         {

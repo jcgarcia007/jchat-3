@@ -82,7 +82,7 @@ test('B: the rollback restores chat_media_paths_in_use to the 278 body and drops
 
 test('B: chat-media-purge accepts dm-media {conversation}/{uploader}/{file} and still checks "in use" before removing', () => {
   const h = read('supabase/functions/chat-media-purge/handler.ts');
-  assert.match(h, /CHAT_MEDIA_BUCKETS = \["post-media", "voice-notes", "dm-media"\]/);
+  assert.match(h, /CHAT_MEDIA_BUCKETS = \["post-media", "voice-notes", "dm-media", "match-photos"\]/); // match-photos: E6h (307)
   assert.match(h, /DM_PATH_RE = new RegExp\(`\^\$\{UID\}\/\$\{UID\}\/\.\+\$`, "i"\)/);
   assert.match(h, /if \(bucket === "dm-media"\) return DM_PATH_RE\.test\(path\)/);
   // the order that matters: ask what is in use, only then remove

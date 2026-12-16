@@ -2809,7 +2809,7 @@
       "matchPhotosRemoveError": "The photo was rejected but the file could not be deleted from storage.",
       "matchPhotoApprove": "Approve",
       "matchPhotoReject": "Reject",
-      "matchPhotoReasonPlaceholder": "Rejection reason (optional)",
+      "matchPhotoReasonPlaceholder": "Choose the rejection reason",
       "matchPhotoAlt": "Match photo pending review",
       "matchPhotoApprovedToast": "Photo approved.",
       "matchPhotoRejectedToast": "Photo rejected and removed.",
@@ -2821,7 +2821,13 @@
       "reportsFilterAll": "All",
       "reportsFilterMatch": "Match",
       "matchReportLabel": "Match",
-      "matchReportBusiness": "Venue: {name}"
+      "matchReportBusiness": "Venue: {name}",
+      "matchPhotoReason_admin_explicit": "Explicit sexual content (creates a report)",
+      "matchPhotoReason_admin_minor": "Possible minor (urgent report)",
+      "matchPhotoReason_admin_blurry": "Blurry or low quality",
+      "matchPhotoReason_admin_not_person": "Not a person",
+      "matchPhotoReason_admin_other": "Other reason",
+      "matchPhotoRejectedEvidenceToast": "Photo rejected. A report was created and the file will be deleted once it is copied as evidence."
     },
     "revenue": {
       "demoBanner": "Demo mode — showing sample revenue data.",
@@ -4300,7 +4306,8 @@
       "no_action": "No action needed",
       "content_removed": "Content removed",
       "user_suspended": "User suspended",
-      "escalated_ncmec": "Escalated to NCMEC"
+      "escalated_ncmec": "Escalated to NCMEC",
+      "adult_nudity": "Adult nudity, no violation"
     },
     "viewEvidence": "View evidence ({n})",
     "evidenceTitle": "Saved evidence",
@@ -4311,7 +4318,8 @@
     "evidenceEmpty": "No evidence files for this report.",
     "evidenceImageAlt": "Evidence image {n}",
     "evidenceAudioLabel": "Evidence audio {n}",
-    "evidenceFile": "Evidence file {n}"
+    "evidenceFile": "Evidence file {n}",
+    "adultNudityHint": "The content stays removed. The copy is deleted in 7 days; the report, without the photo, is kept for 1 year. Do not use it if there is any doubt about age."
   },
   "accountDelete": {
     "title": "Delete your account",

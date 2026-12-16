@@ -2809,7 +2809,7 @@
       "matchPhotosRemoveError": "La foto se rechazó pero no se pudo borrar el archivo del almacenamiento.",
       "matchPhotoApprove": "Aprobar",
       "matchPhotoReject": "Rechazar",
-      "matchPhotoReasonPlaceholder": "Motivo del rechazo (opcional)",
+      "matchPhotoReasonPlaceholder": "Elige el motivo del rechazo",
       "matchPhotoAlt": "Foto de Match pendiente de revisión",
       "matchPhotoApprovedToast": "Foto aprobada.",
       "matchPhotoRejectedToast": "Foto rechazada y eliminada.",
@@ -2821,7 +2821,13 @@
       "reportsFilterAll": "Todos",
       "reportsFilterMatch": "Match",
       "matchReportLabel": "Match",
-      "matchReportBusiness": "Local: {name}"
+      "matchReportBusiness": "Local: {name}",
+      "matchPhotoReason_admin_explicit": "Contenido sexual explícito (crea un reporte)",
+      "matchPhotoReason_admin_minor": "Posible menor de edad (reporte urgente)",
+      "matchPhotoReason_admin_blurry": "Borrosa o de mala calidad",
+      "matchPhotoReason_admin_not_person": "No es una persona",
+      "matchPhotoReason_admin_other": "Otro motivo",
+      "matchPhotoRejectedEvidenceToast": "Foto rechazada. Se creó un reporte y el archivo se borrará cuando quede copiado como evidencia."
     },
     "revenue": {
       "demoBanner": "Modo demo — mostrando datos de ingresos de ejemplo.",
@@ -4300,7 +4306,8 @@
       "no_action": "Sin acción necesaria",
       "content_removed": "Contenido retirado",
       "user_suspended": "Usuario suspendido",
-      "escalated_ncmec": "Escalado al NCMEC"
+      "escalated_ncmec": "Escalado al NCMEC",
+      "adult_nudity": "Desnudo de una persona adulta, sin infracción"
     },
     "viewEvidence": "Ver evidencia ({n})",
     "evidenceTitle": "Evidencia guardada",
@@ -4311,7 +4318,8 @@
     "evidenceEmpty": "Este reporte no tiene archivos de evidencia.",
     "evidenceImageAlt": "Imagen de evidencia {n}",
     "evidenceAudioLabel": "Audio de evidencia {n}",
-    "evidenceFile": "Archivo de evidencia {n}"
+    "evidenceFile": "Archivo de evidencia {n}",
+    "adultNudityHint": "El contenido sigue retirado. La copia se borra en 7 días; el reporte, sin la foto, se guarda 1 año. No la uses si hay cualquier duda sobre la edad."
   },
   "accountDelete": {
     "title": "Eliminar tu cuenta",

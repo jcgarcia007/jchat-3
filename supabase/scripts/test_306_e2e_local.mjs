@@ -23,6 +23,7 @@ const API = 'http://127.0.0.1:54321';
 const DOCKER = '/Applications/Docker.app/Contents/Resources/bin/docker';
 const DEL_PORT = 8491;
 const COPY_PORT = 8493;
+const EVP_PORT = 8496;
 const MOD_PORT = 8494;
 if (!DB.includes('local')) throw new Error('REFUSING: not a local container');
 const env = { ...process.env, PATH: `/Applications/Docker.app/Contents/Resources/bin:${process.env.PATH}`, DOCKER_HOST: `unix://${process.env.HOME}/.docker/run/docker.sock` };
@@ -333,6 +334,80 @@ async function e10() {
   check(S, 'con %79, %20, ../ codificado y render/image la copia se hace igual', missing.length === 0, `faltan: ${missing.join(', ') || 'ninguna'}`);
 }
 
+// ───────────────────────────── E6h (migración 307) ─────────────────────────────
+const has307 = () => sql(`select to_regprocedure('public.evidence_release_adult_nudity()') is not null`) === 't';
+async function newAdmin() {
+  const P = await newPerson(`adm${created.users?.length ?? Math.floor(Math.random() * 1e6)}x${Math.floor(Math.random() * 1e6)}`);
+  sqlFixture(`insert into public.admin_roles (user_id, role) values ('${P.id}', 'super_admin')`);
+  return P;
+}
+const rpc = (person, fn, args) => api('POST', `/rest/v1/rpc/${fn}`, { token: person.token, body: JSON.stringify(args), headers: JSONH });
+/** Llama a una función de purga como lo haría su cron: con los ids de su cola. */
+async function runPurge(port, table) {
+  const ids = sql(`select id from public.${table} order by created_at limit 50`).split('\n').filter(Boolean);
+  if (!ids.length) return { status: 0 };
+  const r = await fetch(`http://127.0.0.1:${port}/`, { method: 'POST', headers: { 'x-push-secret': PUSH_SECRET, ...JSONH }, body: JSON.stringify({ ids }) });
+  return { status: r.status, body: await r.text() };
+}
+
+async function e11() {
+  const S = 'E11 rechazo manual con evidencia';
+  const admin = await newAdmin(); const A = await newPerson('a11');
+  for (const [code, reason] of [['admin_explicit', 'sexual_content'], ['admin_minor', 'child_safety']]) {
+    const file = await put(A, 'match-photos', `${A.id}/${code}.webp`, 'image/webp');
+    const id = crypto.randomUUID();
+    sqlFixture(`insert into public.match_photos (id, user_id, path, status, needs_review) values ('${id}', '${A.id}', '${file}', 'pending', true)`);
+    const r = await rpc(admin, 'admin_review_match_photo', { p_photo_id: id, p_approve: false, p_reason: code });
+    const rep = sql(`select id from public.reports where content_type = 'match_photo' and content_id = '${id}' and reason = '${reason}'`);
+    check(S, `${code}: reporte ${reason} y original retenido hasta la copia`, r.status < 300 && !!rep && pending(rep) === 1 && exists('match-photos', file), `${r.status}`);
+    await runCopy();
+    check(S, `${code}: copiada y después borrada de match-photos`, !!rep && copied(rep, file) && !exists('match-photos', file));
+  }
+  const file = await put(A, 'match-photos', `${A.id}/blur.webp`, 'image/webp');
+  const id = crypto.randomUUID();
+  sqlFixture(`insert into public.match_photos (id, user_id, path, status, needs_review) values ('${id}', '${A.id}', '${file}', 'pending', true)`);
+  await rpc(admin, 'admin_review_match_photo', { p_photo_id: id, p_approve: false, p_reason: 'borrosa' });
+  check(S, 'otro motivo: sin reporte ni copia pendiente', count(`select count(*) from public.reports where content_id = '${id}'`) === 0 && count(`select count(*) from public.evidence_copy_queue where path = '${file}'`) === 0);
+}
+
+async function e12() {
+  const S = 'E12 reporte de persona en Match';
+  const A = await newPerson('a12'); const B = await newPerson('b12'); const owner = await newPerson('o12');
+  const biz = crypto.randomUUID();
+  sqlFixture(`insert into public.businesses (id, owner_id, name, slug) values ('${biz}', '${owner.id}', 'e306', 'e306-${RUN}-12')`);
+  created.businesses.push(biz);
+  sqlFixture(`insert into public.matches (business_id, user_a, user_b) values ('${biz}', least('${A.id}'::uuid, '${B.id}'::uuid), greatest('${A.id}'::uuid, '${B.id}'::uuid))`);
+  const file = await put(A, 'match-photos', `${A.id}/p.webp`, 'image/webp');
+  const id = crypto.randomUUID();
+  sqlFixture(`insert into public.match_photos (id, user_id, path, status) values ('${id}', '${A.id}', '${file}', 'approved')`);
+  const r = await rpc(B, 'match_report', { p_business_id: biz, p_reported_user_id: A.id, p_reason: 'explicit', p_details: null });
+  const rep = r.body;
+  await runCopy();
+  check(S, 'la foto aprobada se copia', r.status === 200 && copied(rep, file), `${r.status} ${JSON.stringify(r.body)}`);
+  check(S, 'y el original sigue en su sitio', exists('match-photos', file));
+}
+
+async function e13() {
+  const S = 'E13 desnudo adulto, 7 días';
+  const admin = await newAdmin(); const A = await newPerson('a13');
+  const file = await put(A, 'match-photos', `${A.id}/m.webp`, 'image/webp');
+  const id = crypto.randomUUID();
+  sqlFixture(`insert into public.match_photos (id, user_id, path, status) values ('${id}', '${A.id}', '${file}', 'pending')`);
+  await fetch(`http://127.0.0.1:${MOD_PORT}/`, { method: 'POST', headers: { 'x-push-secret': PUSH_SECRET, ...JSONH }, body: JSON.stringify({ photo_id: id }) });
+  const rep = sql(`select id from public.reports where content_type = 'match_photo' and content_id = '${id}'`);
+  await runCopy();
+  const copy = evidenceOf(rep)[0];
+  const r = await rpc(admin, 'admin_resolve_report', { p_report_id: rep, p_resolution: 'adult_nudity' });
+  check(S, 'el admin resuelve «desnudo adulto» y la copia sigue', r.status < 300 && !!copy && exists('report-evidence', copy.path), `${r.status} ${JSON.stringify(r.body)}`);
+  sql(`select public.evidence_release_adult_nudity()`);
+  check(S, 'antes de 7 días no se borra', evidenceOf(rep).length === 1);
+  sqlFixture(`update public.reports set resolved_at = now() - interval '7 days 1 minute' where id = '${rep}'`);
+  sql(`select public.evidence_release_adult_nudity()`);
+  await runPurge(EVP_PORT, 'evidence_purge_queue');
+  check(S, 'a los 7 días la copia desaparece de report-evidence', !exists('report-evidence', copy.path) && evidenceOf(rep).length === 0);
+  check(S, 'no queda ningún objeto de esa foto en ningún bucket', count(`select count(*) from storage.objects where name like '%${A.id}%'`) === 0);
+}
+
 // ───────────────────────────── main ─────────────────────────────
 async function cleanup() {
   const reports = created.users.length
@@ -365,7 +440,8 @@ try {
   if (hasQueue()) ups.push(waitUp(COPY_PORT, serve('supabase/functions/evidence-copy/index.ts', COPY_PORT)));
   await Promise.all(ups);
   notes.push(`migración 306 aplicada en la base local: ${hasQueue() ? 'SÍ' : 'NO'}`);
-  for (const s of [e1, e2, e3, e4, e5, e6, e7, e8, e9, e10]) {
+  if (has307()) ups.length && (await Promise.all([waitUp(EVP_PORT, serve('supabase/functions/evidence-purge/index.ts', EVP_PORT))]));
+  for (const s of [e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, ...(has307() ? [e11, e12, e13] : [])]) {
     try { await s(); } catch (e) { check(s.name, 'el escenario corrió sin error', false, String(e.message ?? e)); }
   }
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.scenario.padEnd(28)} ${r.name}${r.ok ? '' : `  → ${r.detail}`}`);

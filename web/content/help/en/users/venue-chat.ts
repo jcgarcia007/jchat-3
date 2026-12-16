@@ -177,7 +177,7 @@ const chapter: HelpChapter = {
             'Deletion runs every few minutes, so a message can stay visible a little longer than expected.',
             'A message the venue has pinned is kept for as long as it stays pinned.',
             'Photos and voice notes you sent to the room are deleted together with their message.',
-            'A message that is under review because of a report is kept until the report is resolved, with its photo if it has one. If the report is about child safety or sexual content, or was sent to the authorities, it is kept up to one year after that.',
+            'A message that is under review because of a report is kept until the report is resolved, with its photo if it has one. If the report is about child safety or sexual content, or was sent to the authorities, it is kept up to one year after that (unless the review finds it is nudity of an adult with no other violation).',
           ],
         },
         {

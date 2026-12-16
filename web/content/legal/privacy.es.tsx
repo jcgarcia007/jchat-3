@@ -165,7 +165,8 @@ export function PrivacyES() {
         <strong>Mensajes del chat de un local.</strong> Los mensajes del chat de un local, con sus fotos y notas de voz, se borran
         automáticamente a las 24 horas. Se conservan más tiempo solo los mensajes que el local ha fijado, mientras sigan fijados, y
         los que están en revisión por un reporte: hasta que se resuelve y, si el reporte es de seguridad infantil o de contenido
-        sexual, o se envió a las autoridades, hasta un año después.
+        sexual, o se envió a las autoridades, hasta un año después (salvo que al revisarlo resulte ser un desnudo de una persona
+        adulta sin otra infracción).
       </p>
       <p style={P}>
         <strong>Mensajes directos.</strong> Los mensajes directos entre dos personas no se borran automáticamente. Puedes eliminar
@@ -187,10 +188,17 @@ export function PrivacyES() {
         <strong>al momento</strong> tu perfil, fotos, mensajes, perfil de Match y publicaciones. Algunos
         registros se conservan después, durante estos plazos:
       </p>
+      <p style={P}>
+        <strong>Copias del contenido reportado.</strong> Cuando alguien reporta un contenido, guardamos en ese momento una copia
+        privada del archivo reportado, aunque luego se borre el original. Si nuestro filtro automático o nuestro equipo rechazan
+        una foto por contenido sexual explícito, no se muestra a nadie, se crea un reporte para nuestro equipo y guardamos una
+        copia privada con él. Si al revisarla resulta ser un desnudo de una persona adulta sin otra infracción, borramos esa copia
+        en 7 días. Las demás copias duran lo mismo que su reporte.
+      </p>
       <ul style={UL}>
         <li><strong>Pedidos y pagos:</strong> 7 años, sin tus datos personales, por obligaciones fiscales y contables.</li>
         <li><strong>Registros de seguridad:</strong> 90 días. El registro de acciones de moderación y de suspensiones de cuentas: 1 año.</li>
-        <li><strong>Reportes cerrados</strong> (con la evidencia que llevan, incluidas copias del contenido reportado): 1 año desde que se resuelven. Reportes de seguridad infantil o enviados a las autoridades (NCMEC): 2 años desde que se resuelven. Los reportes abiertos se conservan hasta que se resuelven.</li>
+        <li><strong>Reportes cerrados</strong> (con la evidencia que llevan, incluidas copias del contenido reportado): 1 año desde que se resuelven. Reportes de seguridad infantil, de contenido sexual confirmado como infracción o enviados a las autoridades (NCMEC): 2 años desde que se resuelven. Los reportes abiertos se conservan hasta que se resuelven.</li>
         <li><strong>Registros de moderación</strong> de chats y juegos de los locales, y <strong>registros de reservas de mesa</strong>: 1 año.</li>
         <li><strong>Registros del escaneo de fotos</strong> y <strong>registros de entrega de correos</strong>: 90 días (30 días los correos entregados).</li>
         <li><strong>Regalos</strong> que enviaste o recibiste: se conservan sin tu identidad.</li>

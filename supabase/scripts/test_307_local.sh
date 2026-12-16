@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# Prueba LOCAL de la migración 307 (desnudo adulto, rechazo manual con evidencia, fotos en reportes de persona de Match). UNA transacción con ROLLBACK:
+# aplica 306 y 307 dos veces, prueba, rollback de la 307 y de la 306 (orden inverso) y vuelve a aplicar. Solo contra el contenedor local.
+#   bash supabase/scripts/test_307_local.sh
+set -u
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
+[ -S "$HOME/.docker/run/docker.sock" ] && export DOCKER_HOST="${DOCKER_HOST:-unix://$HOME/.docker/run/docker.sock}"
+C="${SQL_TEST_CONTAINER:-supabase_db_jchat-local}"
+case "$C" in *local*) ;; *) echo "REFUSING: container $C is not a local one"; exit 2 ;; esac
+docker inspect "$C" >/dev/null 2>&1 || { echo "local database is not running (bash loadtest/local-up.sh)"; exit 2; }
+
+M6="$ROOT/supabase/migrations/306_evidence_copy_on_report.sql"
+R6="$ROOT/supabase/rollbacks/306_evidence_copy_on_report_rollback.sql"
+M="$ROOT/supabase/migrations/307_adult_nudity_and_match_evidence.sql"
+R="$ROOT/supabase/rollbacks/307_adult_nudity_and_match_evidence_rollback.sql"
+
+TMP=$(mktemp)
+{
+echo '\set ON_ERROR_STOP on'
+echo 'begin;'
+cat "$M6"; cat "$M" 2>/dev/null; cat "$M6"; cat "$M" 2>/dev/null
+cat <<'SQL'
+create temp table t_out (ok boolean, name text) on commit drop;
+grant all on t_out to public;
+create function pg_temp.chk(c boolean, n text) returns void language sql as $$ insert into t_out values (coalesce(c, false), n) $$;
+create function pg_temp.u(n int) returns uuid language sql as $$ select ('e3070000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
+create function pg_temp.c(n int) returns uuid language sql as $$ select ('c3070000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
+create function pg_temp.obj(b text, p text) returns void language sql as $$ insert into storage.objects (bucket_id, name) values (b, p) $$;
+create function pg_temp.q(r uuid) returns int language sql as $$ select count(*)::int from public.evidence_copy_queue where report_id = r $$;
+create function pg_temp.used(b text, p text) returns boolean language sql as $$ select exists (select 1 from public.chat_media_paths_in_use(b, array[p])) $$;
+create function pg_temp.entry(r uuid, b text, p text) returns jsonb language sql as $$ select jsonb_build_object('bucket', 'report-evidence', 'path', r || '/' || b || '/' || p, 'src_bucket', b, 'src_path', p) $$;
+create function pg_temp.hold(r uuid) returns boolean language sql as $$ select public.report_in_hold(status, reason, resolution, resolved_at, created_at) from public.reports where id = r $$;
+-- resolver como el panel (RPC con un admin); devuelve 'ok' o el error
+create function pg_temp.resolve(r uuid, v text) returns text language plpgsql as $$
+begin
+  perform public.admin_resolve_report(r, v, null); return 'ok';
+exception when others then return sqlerrm; end $$;
+create function pg_temp.rep(n int, reported int, typ text, reason text, content uuid, snap jsonb) returns uuid language sql as $$
+  insert into public.reports (id, reporter_id, reported_user_id, content_type, content_id, reason, status, snapshot)
+  values (pg_temp.c(n), pg_temp.u(5), pg_temp.u(reported), typ, content, reason, 'pending', snap) returning id $$;
+
+insert into auth.users (id, instance_id, aud, role, email)
+  select pg_temp.u(n), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'u307' || n || '@example.com' from generate_series(1, 9) n;
+insert into public.users (id, username) select pg_temp.u(n), 'u307_' || n from generate_series(1, 9) n on conflict (id) do nothing;
+insert into public.admin_roles (user_id, role) values (pg_temp.u(9), 'super_admin');
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(9), 'role', 'authenticated')::text, true);
+
+-- ───────── 1. permisos y cron ─────────
+select pg_temp.chk(to_regprocedure('public.evidence_release_adult_nudity()') is not null and not has_function_privilege('authenticated', 'public.evidence_release_adult_nudity()', 'execute') and not has_function_privilege('anon', 'public.evidence_release_adult_nudity()', 'execute'), '1: la liberación solo la ejecuta service_role');
+select pg_temp.chk((select count(*) = 1 from cron.job where jobname = 'evidence-release-adult-nudity' and schedule = '17 * * * *'), '1: cron cada hora, una sola vez');
+
+-- ───────── 2. quién puede usar adult_nudity ─────────
+select pg_temp.rep(1, 1, 'dm_message', 'sexual_content', pg_temp.c(101), '{}'), pg_temp.rep(2, 1, 'match_photo', 'child_safety', pg_temp.c(102), '{}'),
+       pg_temp.rep(3, 1, 'match', 'minor: x', null, null), pg_temp.rep(4, 1, 'post', 'spam', pg_temp.c(104), '{}'),
+       pg_temp.rep(5, 1, 'match', 'explicit: foto', null, null), pg_temp.rep(6, 1, 'post', 'sexual_content', pg_temp.c(106), '{}');
+select pg_temp.chk(pg_temp.resolve(pg_temp.c(2), 'adult_nudity') = 'adult_nudity_not_allowed', '2: child_safety, rechazado por el servidor');
+select pg_temp.chk(pg_temp.resolve(pg_temp.c(3), 'adult_nudity') = 'adult_nudity_not_allowed', '2: minor, rechazado');
+select pg_temp.chk(pg_temp.resolve(pg_temp.c(4), 'adult_nudity') = 'adult_nudity_not_allowed', '2: otro motivo (spam), rechazado');
+select pg_temp.chk(pg_temp.resolve(pg_temp.c(6), 'escalated_ncmec') = 'ok' and pg_temp.resolve(pg_temp.c(6), 'adult_nudity') = 'adult_nudity_not_allowed', '2: ya escalado a NCMEC, rechazado');
+select pg_temp.chk(pg_temp.resolve(pg_temp.c(6), 'no_action') = 'ok' and pg_temp.resolve(pg_temp.c(6), 'adult_nudity') = 'adult_nudity_not_allowed', '2: escalado y luego cambiado, sigue rechazado');
+do $$ begin
+  update public.reports set status = 'resolved', resolution = 'adult_nudity', resolved_at = now() where id = pg_temp.c(2);
+  insert into t_out values (false, '2: un UPDATE directo (política del admin) tampoco puede');
+exception when others then insert into t_out values (sqlerrm = 'adult_nudity_not_allowed', '2: un UPDATE directo (política del admin) tampoco puede');
+end $$;
+do $$ begin
+  update public.reports set resolution = 'adult_nudity' where id = pg_temp.c(1);
+  insert into t_out values (false, '2: no vale en un reporte que sigue pendiente');
+exception when others then insert into t_out values (sqlerrm = 'adult_nudity_not_allowed', '2: no vale en un reporte que sigue pendiente');
+end $$;
+select pg_temp.chk(pg_temp.resolve(pg_temp.c(1), 'adult_nudity') = 'ok' and pg_temp.resolve(pg_temp.c(5), 'adult_nudity') = 'ok', '2: sexual_content y explicit (Match), permitido');
+do $$ begin
+  update public.reports set reason = 'child_safety' where id = pg_temp.c(1);
+  insert into t_out values (false, '2: no se puede pasar a child_safety conservando adult_nudity');
+exception when others then insert into t_out values (sqlerrm = 'adult_nudity_not_allowed', '2: no se puede pasar a child_safety conservando adult_nudity');
+end $$;
+
+-- ───────── 3. hold, copia y 7 días ─────────
+select pg_temp.chk(not pg_temp.hold(pg_temp.c(1)), '3: con adult_nudity sale del hold');
+select pg_temp.chk(pg_temp.resolve(pg_temp.c(1), 'no_action') = 'ok' and pg_temp.hold(pg_temp.c(1)), '3: cambiar a otra resolución lo devuelve al hold');
+select pg_temp.chk(public.report_in_hold('resolved', 'child_safety', 'adult_nudity', now(), now()) and public.report_in_hold('resolved', 'minor: x', 'adult_nudity', now(), now()), '3: child_safety y minor nunca salen del hold, ni por error');
+select pg_temp.chk(public.report_in_hold('pending', 'sexual_content', null, null, now()) and public.report_in_hold('resolved', 'sexual_content', 'no_action', now() - interval '300 days', now()), '3: pendiente y «sin acción» como antes');
+select pg_temp.obj('dm-media', 'conv/' || pg_temp.u(2) || '/a.jpg'), pg_temp.obj('match-photos', pg_temp.u(2) || '/m.webp'), pg_temp.obj('match-photos', pg_temp.u(2) || '/n.webp');
+select pg_temp.rep(11, 2, 'dm_message', 'sexual_content', pg_temp.c(111), '{}'), pg_temp.rep(12, 2, 'dm_message', 'sexual_content', pg_temp.c(112), '{}'),
+       pg_temp.rep(13, 2, 'dm_message', 'sexual_content', pg_temp.c(113), '{}');
+update public.reports set evidence = jsonb_build_array(pg_temp.entry(id, 'dm-media', 'conv/' || pg_temp.u(2) || '/a.jpg')) where id in (pg_temp.c(11), pg_temp.c(12), pg_temp.c(13));
+select pg_temp.resolve(pg_temp.c(11), 'adult_nudity'), pg_temp.resolve(pg_temp.c(12), 'adult_nudity'), pg_temp.resolve(pg_temp.c(13), 'no_action');
+update public.reports set resolved_at = now() - interval '6 days 23 hours' where id = pg_temp.c(12);
+update public.reports set resolved_at = now() - interval '7 days 1 minute' where id in (pg_temp.c(11), pg_temp.c(13));
+insert into public.evidence_copy_queue (report_id, bucket, path) values (pg_temp.c(11), 'match-photos', pg_temp.u(2) || '/n.webp');
+select public.evidence_release_adult_nudity();
+select pg_temp.chk((select evidence = '[]'::jsonb from public.reports where id = pg_temp.c(11)) and exists (select 1 from public.evidence_purge_queue where path = pg_temp.c(11) || '/dm-media/conv/' || pg_temp.u(2) || '/a.jpg'), '3: a los 7 días la copia va a la cola de borrado y el reporte la suelta');
+select pg_temp.chk((select jsonb_array_length(evidence) = 1 from public.reports where id = pg_temp.c(12)), '3: antes de los 7 días no se toca');
+select pg_temp.chk((select jsonb_array_length(evidence) = 1 from public.reports where id = pg_temp.c(13)), '3: «sin acción» no se libera nunca');
+select pg_temp.chk(pg_temp.q(pg_temp.c(11)) = 0 and exists (select 1 from public.evidence_purge_queue where path = pg_temp.c(11) || '/match-photos/' || pg_temp.u(2) || '/n.webp'), '3: una copia aún pendiente se cancela (y su destino, por si acaso, se purga)');
+select pg_temp.chk(exists (select 1 from public.chat_media_purge_queue where bucket = 'match-photos' and path = pg_temp.u(2) || '/n.webp') and not pg_temp.used('match-photos', pg_temp.u(2) || '/n.webp'), '3: un original de Match huérfano se borra');
+select pg_temp.chk((select status = 'resolved' and resolution = 'adult_nudity' and snapshot is not null from public.reports where id = pg_temp.c(11)), '3: el registro del reporte se conserva');
+select public.evidence_release_adult_nudity();
+select pg_temp.chk((select count(*) = 1 from public.evidence_purge_queue where path like pg_temp.c(11) || '/dm-media/%'), '3: repetir no duplica');
+
+-- ───────── 4. retention_purge: el registro, 1 año ─────────
+select pg_temp.rep(14, 3, 'post', 'sexual_content', pg_temp.c(114), '{}'), pg_temp.rep(15, 3, 'post', 'sexual_content', pg_temp.c(115), '{}'), pg_temp.rep(16, 3, 'post', 'sexual_content', pg_temp.c(116), '{}');
+select pg_temp.resolve(pg_temp.c(14), 'adult_nudity'), pg_temp.resolve(pg_temp.c(15), 'no_action'), pg_temp.resolve(pg_temp.c(16), 'adult_nudity');
+update public.reports set resolved_at = now() - interval '366 days' where id in (pg_temp.c(14), pg_temp.c(15));
+update public.reports set resolved_at = now() - interval '364 days' where id = pg_temp.c(16);
+select public.retention_purge();
+select pg_temp.chk(not exists (select 1 from public.reports where id = pg_temp.c(14)) and exists (select 1 from public.reports where id = pg_temp.c(15)) and exists (select 1 from public.reports where id = pg_temp.c(16)), '4: adult_nudity se borra al año; sexual_content sin acción sigue (730 d)');
+
+-- «explicit» (el motivo de Match) es contenido sexual: mismo hold y mismo plazo
+select pg_temp.chk(public.report_in_hold('resolved', 'explicit: foto', 'no_action', now(), now()) and not public.report_in_hold('resolved', 'explicit: foto', 'adult_nudity', now(), now()), '4: explicit entra en el hold como sexual_content');
+select pg_temp.rep(17, 3, 'match', 'explicit', null, null), pg_temp.rep(18, 3, 'match', 'explicit', null, null);
+select pg_temp.resolve(pg_temp.c(17), 'content_removed'), pg_temp.resolve(pg_temp.c(18), 'adult_nudity');
+update public.reports set resolved_at = now() - interval '400 days' where id in (pg_temp.c(17), pg_temp.c(18));
+select public.retention_purge();
+select pg_temp.chk(exists (select 1 from public.reports where id = pg_temp.c(17)) and not exists (select 1 from public.reports where id = pg_temp.c(18)), '4: explicit confirmado dura 2 años; como desnudo adulto, 1 año');
+
+-- ───────── 5. rechazo manual de Match ─────────
+select pg_temp.obj('match-photos', pg_temp.u(4) || '/' || k || '.webp') from unnest(array['e','m','o','v']) k;
+set local session_replication_role = replica;
+insert into public.match_photos (id, user_id, path, status, needs_review)
+  select pg_temp.c((200 + i)::int), pg_temp.u(4), pg_temp.u(4) || '/' || k || '.webp', case when k = 'v' then 'approved' else 'pending' end, k <> 'v'
+  from unnest(array['e','m','o','v']) with ordinality x(k, i);
+set local session_replication_role = origin;
+select public.admin_review_match_photo(pg_temp.c(201), false, 'admin_explicit'), public.admin_review_match_photo(pg_temp.c(202), false, 'admin_minor'), public.admin_review_match_photo(pg_temp.c(203), false, 'borrosa');
+select pg_temp.chk((select count(*) = 1 from public.reports where content_id = pg_temp.c(201) and content_type = 'match_photo' and reason = 'sexual_content' and priority = 'urgent' and reporter_id is null), '5: rechazo «explícita» → reporte sexual_content');
+select pg_temp.chk((select count(*) = 1 from public.reports where content_id = pg_temp.c(202) and content_type = 'match_photo' and reason = 'child_safety' and priority = 'urgent'), '5: rechazo «posible menor» → reporte child_safety');
+select pg_temp.chk(not exists (select 1 from public.reports where content_id = pg_temp.c(203)), '5: otro motivo → sin reporte');
+select pg_temp.chk((select count(*) = 2 from public.evidence_copy_queue where bucket = 'match-photos' and path in (pg_temp.u(4) || '/e.webp', pg_temp.u(4) || '/m.webp')), '5: las dos quedan pendientes de copiar antes de borrarse');
+select pg_temp.chk((select actor_id = pg_temp.u(9) and detail = 'admin_minor' from public.security_logs where action = 'match_photo_rejected' and target_id = pg_temp.c(202)), '5: quién lo decidió queda en security_logs');
+select public.admin_review_match_photo(pg_temp.c(202), false, 'admin_minor');
+select pg_temp.chk((select count(*) = 1 from public.reports where content_id = pg_temp.c(202)), '5: repetir no duplica');
+
+-- ───────── 6. reporte de persona en Match ─────────
+set local session_replication_role = replica;
+insert into public.match_photos (id, user_id, path, status) values
+  (pg_temp.c(211), pg_temp.u(6), pg_temp.u(6) || '/1.webp', 'approved'), (pg_temp.c(212), pg_temp.u(6), pg_temp.u(6) || '/2.webp', 'approved'),
+  (pg_temp.c(213), pg_temp.u(6), pg_temp.u(6) || '/r.webp', 'rejected'), (pg_temp.c(214), pg_temp.u(7), pg_temp.u(7) || '/mine.webp', 'approved');
+insert into public.businesses (id, owner_id, name, slug) values (pg_temp.c(20), pg_temp.u(8), 'u307', 'u307-slug');
+insert into public.matches (business_id, user_a, user_b) values (pg_temp.c(20), least(pg_temp.u(6), pg_temp.u(7)), greatest(pg_temp.u(6), pg_temp.u(7)));
+set local session_replication_role = origin;
+select pg_temp.obj('match-photos', p) from unnest(array[pg_temp.u(6) || '/1.webp', pg_temp.u(6) || '/2.webp', pg_temp.u(6) || '/r.webp', pg_temp.u(7) || '/mine.webp']) p;
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(7), 'role', 'authenticated')::text, true);
+create temp table t_m on commit drop as select public.match_report(pg_temp.c(20), pg_temp.u(6), 'explicit', null) as explicit_id;
+alter table t_m add column minor_id uuid, add column other_id uuid;
+update t_m set minor_id = public.match_report(pg_temp.c(20), pg_temp.u(6), 'minor', null), other_id = public.match_report(pg_temp.c(20), pg_temp.u(6), 'harassment', null);
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(9), 'role', 'authenticated')::text, true);
+select pg_temp.chk((select count(*) = 2 and bool_and(path like pg_temp.u(6) || '/%') from public.evidence_copy_queue q, t_m where q.report_id = t_m.explicit_id), '6: explicit copia las 2 aprobadas de la persona reportada (ni la rechazada ni la de quien reporta)');
+select pg_temp.chk((select pg_temp.q(minor_id) = 2 from t_m), '6: minor también');
+select pg_temp.chk((select pg_temp.q(other_id) = 0 and (select snapshot is null from public.reports where id = other_id) from t_m), '6: harassment no copia fotos');
+select pg_temp.chk((select public.evidence_copy_done((select id from public.evidence_copy_queue where report_id = explicit_id and path = pg_temp.u(6) || '/1.webp'), pg_temp.entry(explicit_id, 'match-photos', pg_temp.u(6) || '/1.webp')) from t_m) = false
+  and (select public.evidence_copy_done((select id from public.evidence_copy_queue where report_id = minor_id and path = pg_temp.u(6) || '/1.webp'), pg_temp.entry(minor_id, 'match-photos', pg_temp.u(6) || '/1.webp')) from t_m) = false, '6: copiada, la foto aprobada NO se borra');
+set local session_replication_role = replica;
+delete from public.match_photos where id = pg_temp.c(212);
+set local session_replication_role = origin;
+select pg_temp.chk((select public.evidence_copy_done((select id from public.evidence_copy_queue where report_id = explicit_id and path = pg_temp.u(6) || '/2.webp'), pg_temp.entry(explicit_id, 'match-photos', pg_temp.u(6) || '/2.webp')) from t_m) = false, '6: si otro reporte aún espera esa foto, no se borra');
+select pg_temp.chk((select public.evidence_copy_done((select id from public.evidence_copy_queue where report_id = minor_id and path = pg_temp.u(6) || '/2.webp'), pg_temp.entry(minor_id, 'match-photos', pg_temp.u(6) || '/2.webp')) from t_m), '6: la persona la borró: copiada por todos, el original sobra');
+select pg_temp.chk(pg_temp.used('match-photos', pg_temp.u(6) || '/1.webp'), '6: chat-media-purge nunca borraría una foto de Match viva');
+SQL
+echo 'create temp table t_keep on commit drop as select 1;'
+cat "$R" 2>/dev/null
+cat <<'SQL'
+select pg_temp.chk(to_regprocedure('public.evidence_release_adult_nudity()') is null and not exists (select 1 from cron.job where jobname = 'evidence-release-adult-nudity')
+  and pg_get_functiondef('public.report_in_hold(text,text,text,timestamptz,timestamptz)'::regprocedure) not like '%adult_nudity%' and pg_get_functiondef('public.retention_purge()'::regprocedure) not like '%adult_nudity%'
+  and pg_get_functiondef('public.match_report(uuid,uuid,text,text)'::regprocedure) not like '%media_urls%', '7: el rollback de la 307 lo deja como la 306');
+delete from public.evidence_copy_queue;
+SQL
+cat "$R6"
+cat <<'SQL'
+select pg_temp.chk(to_regclass('public.evidence_copy_queue') is null, '7: después, el rollback de la 306');
+SQL
+cat "$M6"; cat "$M" 2>/dev/null; cat "$M6"; cat "$M" 2>/dev/null   # partiendo de 305 (sin 306 ni 307): en orden, dos veces
+cat <<'SQL'
+select pg_temp.chk(to_regprocedure('public.evidence_release_adult_nudity()') is not null and to_regclass('public.evidence_copy_queue') is not null, '7: 306 y 307 se aplican otra vez');
+select 'MD5|' || p.oid::regprocedure || '|' || md5(p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','private') and p.proname in ('report_in_hold','admin_resolve_report','reports_adult_nudity_guard','retention_purge','evidence_release_adult_nudity','match_report','report_evidence_files','evidence_copy_done','match_photo_auto_report','chat_media_paths_in_use') order by 1;
+select 'RESULT|' || (case when ok then 'ok' else 'FAIL' end) || '|' || name from t_out order by 1;
+rollback;
+SQL
+} > "$TMP"
+OUT=$(docker exec -i "$C" psql -U postgres -d postgres -At < "$TMP" 2>&1)
+rm -f "$TMP"
+echo "$OUT" | grep -E -A3 "ERROR|FATAL" | head -30
+echo "$OUT" | grep -o 'MEDIDA|.*' | sed -e 's/^MEDIDA|/  medida: /'
+echo "$OUT" | grep '^RESULT|' | sed -e 's/^RESULT|ok|/  ✓ /' -e 's/^RESULT|FAIL|/  ✗ /'
+echo "$OUT" | grep '^MD5|' | sed -e 's/^MD5|/  md5 prosrc (tras reaplicar): /'
+N=$(echo "$OUT" | grep -c '^RESULT|ok|'); F=$(echo "$OUT" | grep -c '^RESULT|FAIL|'); E=$(echo "$OUT" | grep -c 'ERROR')
+echo "$N ok, $F failed, $E errors"
+[ "$F" = 0 ] && [ "$E" = 0 ] && [ "$N" -gt 0 ] && echo "ALL OK" || { echo "FAILED"; exit 1; }

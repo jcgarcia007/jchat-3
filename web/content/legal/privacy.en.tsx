@@ -164,7 +164,8 @@ export function PrivacyEN() {
         <strong>Venue chat messages.</strong> Messages in a venue chat, with their photos and voice notes, are deleted
         automatically after 24 hours. Only messages pinned by the venue, while they stay pinned, and messages under review because
         of a report are kept longer: until the report is resolved and, if the report is about child safety or sexual content, or
-        was sent to the authorities, up to one year after that.
+        was sent to the authorities, up to one year after that (unless the review finds it is nudity of an adult with no other
+        violation).
       </p>
       <p style={P}>
         <strong>Direct messages.</strong> Direct messages between two people are not deleted automatically. You can delete a
@@ -186,10 +187,17 @@ export function PrivacyEN() {
         <strong>right away</strong> your profile, photos, messages, Match profile and posts. Some records
         are kept after that, for these periods:
       </p>
+      <p style={P}>
+        <strong>Copies of reported content.</strong> When someone reports content, we keep a private copy of the reported file
+        at that moment, even if the original is later deleted. If our automatic filter or our team rejects a photo for explicit
+        sexual content, it is shown to no one, a report is created for our team and we keep a private copy with it. If on review
+        it turns out to be nudity of an adult with no other violation, we delete that copy within 7 days. All other copies are
+        kept as long as their report.
+      </p>
       <ul style={UL}>
         <li><strong>Orders and payments:</strong> 7 years, without your personal data, for tax and accounting obligations.</li>
         <li><strong>Security logs:</strong> 90 days. The record of moderation actions and account suspensions: 1 year.</li>
-        <li><strong>Closed reports</strong> (with the evidence attached to them, including copies of the reported content): 1 year after they are resolved. Reports about child safety, or sent to the authorities (NCMEC): 2 years after they are resolved. Open reports are kept until they are resolved.</li>
+        <li><strong>Closed reports</strong> (with the evidence attached to them, including copies of the reported content): 1 year after they are resolved. Reports about child safety, sexual content confirmed as a violation, or sent to the authorities (NCMEC): 2 years after they are resolved. Open reports are kept until they are resolved.</li>
         <li><strong>Moderation records</strong> of venue chats and games, and <strong>table reservation records</strong>: 1 year.</li>
         <li><strong>Photo-scan records</strong> and <strong>e-mail delivery records</strong>: 90 days (30 days for e-mails that were delivered).</li>
         <li><strong>Gifts</strong> you sent or received: kept without your identity.</li>
