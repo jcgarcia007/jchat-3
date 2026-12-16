@@ -136,7 +136,7 @@ import { useInviteMoment } from '../../hooks/useInviteMoment';
 import { claimInviteMoment } from '../../services/inviteState';
 import type { VoiceRecording } from '../../components/common/VoiceRecorderBar';
 import { discardLocalRecording, uploadRoomVoice } from '../../services/voiceNotes';
-import { toUserMessage } from '../../utils/errors';
+import { limitMessage, toUserMessage } from '../../utils/errors';
 import { MessageBubble } from '../../components/chat/MessageBubble';
 import type { ChatMessage, UserAnchor } from '../../components/chat/MessageBubble';
 import UserQuickCard from '../../components/chat/UserQuickCard';
@@ -1326,7 +1326,7 @@ export default function ChatRoomScreen() {
           // fall through to the generic error
         }
       }
-      showAlert(t('chatRoom.errorTitle'), fallbackMessage ?? t('chatRoom.messageFailed'));
+      showAlert(t('chatRoom.errorTitle'), limitMessage(error) ?? fallbackMessage ?? t('chatRoom.messageFailed'));
     },
     [user?.id, activeRoomId, t],
   );
@@ -1388,9 +1388,11 @@ export default function ChatRoomScreen() {
           invite.trigger('firstMessage');
         } else {
           await handleSendFailure(error, optimisticId);
+          return false;
         }
       } catch (sendError) {
         await handleSendFailure(sendError, optimisticId);
+        return false;
       }
     },
     [user, activeRoomId, enteredIncognito, handleSendFailure, invite],

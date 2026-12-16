@@ -86,7 +86,7 @@ import { retryWithTimeout } from '../../utils/retryWithTimeout';
 import type { VoiceRecording } from '../../components/common/VoiceRecorderBar';
 import { discardLocalRecording, uploadDmVoice } from '../../services/voiceNotes';
 import { isDmVoicePath } from '../../utils/mediaUrl';
-import { toUserMessage } from '../../utils/errors';
+import { limitMessage, toUserMessage } from '../../utils/errors';
 import { useFollowSystem } from '../../hooks/useFollowSystem';
 import { useMatchSafety } from '../../components/match/MatchSafety';
 import { getChatMeta, isAwaitingReplyError } from '../../services/matchChat';
@@ -565,7 +565,7 @@ export default function DMChatScreen() {
         setMeta((m) => (m ? { ...m, firstSenderId: user.id, awaitingReply: true } : m));
         showAlert(t('dmChat.errorTitle'), tm('chat.waitingBody'));
       } else {
-        showAlert(t('dmChat.errorTitle'), t('dmChat.sendTextError'));
+        showAlert(t('dmChat.errorTitle'), limitMessage(err) ?? t('dmChat.sendTextError'));
       }
       setText(body); // restore on failure
     } finally {
@@ -596,7 +596,7 @@ export default function DMChatScreen() {
         });
       } catch (err) {
         console.warn('[DMChat] photo send error', err);
-        showAlert(t('dmChat.errorTitle'), t('dmChat.sendPhotoError'));
+        showAlert(t('dmChat.errorTitle'), limitMessage(err) ?? t('dmChat.sendPhotoError'));
       }
     },
     [user, conversationId, t],

@@ -57,7 +57,9 @@
     "VOICE_UPLOAD_FAILED": "We couldn't send the voice message. Please try again.",
     "VOICE_UNAVAILABLE": "This voice message isn't available.",
     "venue_closed": "This venue is closed; you can order when it opens.",
-    "message_not_allowed": "That text isn't allowed. Please review it and try again."
+    "message_not_allowed": "That text isn't allowed. Please review it and try again.",
+    "rate_limit": "You're going too fast. Wait a moment and try again.",
+    "media_refused": "That file couldn't be used."
   },
   "stripe": {
     "Canceled": "Payment cancelled.",

@@ -53,7 +53,8 @@ import { CONTENT_TEXT_CAP } from '../../theme/textScale';
 
 export interface ChatInputProps {
   theme: ChatTheme;
-  onSendText: (text: string) => void;
+  /** Resolve `false` when the text was not sent: it goes back to the box. */
+  onSendText: (text: string) => void | Promise<boolean | void>;
   onSendPhoto: (uri: string) => void;
   /** Called with the finished voice recording (local file + duration); the parent uploads it. */
   onSendVoice: (recording: VoiceRecording) => void;
@@ -115,8 +116,12 @@ export function ChatInput({
       showAlert(t('common:contentFilter.title'), t('common:contentFilter.blocked'));
       return;
     }
-    onSendText(trimmed);
+    const result = onSendText(trimmed);
     setText('');
+    void Promise.resolve(result).then((sent) => {
+      // Only into an empty box: never over something typed in the meantime.
+      if (sent === false) setText((current) => current || trimmed);
+    });
   }, [text, disabled, onSendText, t]);
 
   const handleToggleAttachment = useCallback(() => {

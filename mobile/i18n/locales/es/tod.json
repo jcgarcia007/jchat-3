@@ -111,6 +111,7 @@
     "own_result": "No puedes aplaudir tu propio resultado.",
     "forbidden": "No tienes permiso para hacer esto.",
     "network": "No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.",
+    "rate_limit": "Vas muy rápido. Espera un momento e inténtalo de nuevo.",
     "default": "No se pudo completar la acción. Inténtalo de nuevo."
   }
 }

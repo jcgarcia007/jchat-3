@@ -111,6 +111,7 @@
     "own_result": "You can't applaud your own result.",
     "forbidden": "You don't have permission to do this.",
     "network": "We couldn't connect. Check your connection and try again.",
+    "rate_limit": "You're going too fast. Wait a moment and try again.",
     "default": "The action couldn't be completed. Please try again."
   }
 }

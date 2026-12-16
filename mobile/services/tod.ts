@@ -8,6 +8,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { limitKind } from '../utils/limitErrors';
 import { useEffect, useState } from 'react';
 import { supabase, isSupabaseConfigured } from './supabase';
 
@@ -124,7 +125,7 @@ export function formatClock(totalSeconds: number): string {
 const KNOWN_REASONS = new Set([
   'room_not_found', 'age_not_confirmed', 'games_disabled', 'terms_required', 'game_disabled', 'category_disabled',
   'unavailable', 'not_staff', 'not_in_room', 'round_not_found', 'round_ended', 'own_round', 'no_cards', 'not_found',
-  'already_decided', 'draw_expired', 'not_in_venue', 'own_result', 'forbidden', 'network',
+  'already_decided', 'draw_expired', 'not_in_venue', 'own_result', 'forbidden', 'network', 'rate_limit',
 ]);
 
 /** Key (inside the 'tod' namespace) of the text for a server `reason`; unknown reasons fall back to the generic text. */
@@ -145,6 +146,8 @@ const db = supabase as unknown as UntypedDb;
 async function callRpc<T>(fn: string, args: Record<string, unknown>): Promise<T | TodDenied> {
   try {
     const { data, error } = await db.rpc(fn, args);
+    // Playing also writes a chat message, so the message limit (311) can refuse it: that is not a connection problem.
+    if (limitKind(error) === 'rate_limit') return { status: 'denied', reason: 'rate_limit' };
     if (error || data == null || typeof data !== 'object') return { status: 'denied', reason: 'network' };
     return data as T;
   } catch {

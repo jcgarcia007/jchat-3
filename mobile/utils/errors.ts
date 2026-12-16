@@ -11,6 +11,7 @@
 
 import { isAuthError } from '@supabase/supabase-js';
 import i18n from '../i18n';
+import { limitKind } from './limitErrors';
 
 /** A known application error. `code` maps to `errors:app.<code>`; `params` are interpolated. */
 export class AppError extends Error {
@@ -39,6 +40,12 @@ export function isMessageNotAllowedError(err: unknown): boolean {
 
 function tr(key: string, params?: Record<string, unknown>): string | null {
   return i18n.exists(key) ? (i18n.t(key, params) as string) : null;
+}
+
+/** Own text for a server limit (too fast, file refused), or null: for screens that otherwise show their own generic message. */
+export function limitMessage(err: unknown): string | null {
+  const kind = limitKind(err);
+  return kind ? tr(`errors:app.${kind}`) : null;
 }
 
 /** Stripe card-decline reason from the PaymentSheet, Terminal SDK or Edge Function error shapes. */
@@ -75,7 +82,8 @@ function isNetworkFailure(err: unknown): boolean {
  * is used when the error is not recognised.
  */
 export function toUserMessage(err: unknown, fallbackKey = 'errors:generic'): string {
-  let message: string | null = null;
+  let message: string | null = limitMessage(err);
+  if (message) return message;
 
   if (err instanceof AppError) {
     message = tr(`errors:app.${err.code}`, err.params);
