@@ -9,6 +9,8 @@ union all select 'solo service_role libera evidencia', has_function_privilege('s
    and not has_function_privilege('authenticated', 'public.evidence_release_adult_nudity()', 'execute') and not has_function_privilege('anon', 'public.evidence_release_adult_nudity()', 'execute')
 union all select 'match_report sigue siendo solo para sesiones', not has_function_privilege('anon', 'public.match_report(uuid,uuid,text,text)', 'execute') and has_function_privilege('authenticated', 'public.match_report(uuid,uuid,text,text)', 'execute');
 select p.oid::regprocedure as funcion, md5(p.prosrc) as md5_prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
- where n.nspname = 'public' and p.proname in ('report_in_hold','admin_resolve_report','reports_adult_nudity_guard','retention_purge','evidence_release_adult_nudity','match_report','report_evidence_files','evidence_copy_done','match_photo_auto_report','chat_media_paths_in_use') order by 1;
+ where n.nspname = 'public' and p.proname in ('report_in_hold','admin_resolve_report','reports_adult_nudity_guard','retention_purge','evidence_release_adult_nudity','match_report','report_evidence_files','evidence_copy_done','match_photo_auto_report','chat_media_paths_in_use','reports_client_sanitize','match_resolve_report','tod_resolve_report') order by 1;
+-- Cierres sin fecha (debe ser 0)
+select count(*) as cerrados_sin_fecha from public.reports where status in ('resolved', 'dismissed') and resolved_at is null;
 -- Reportes ya resueltos como desnudo adulto que aún conservan copia con más de 7 días (debe ser 0)
 select count(*) as copias_vencidas from public.reports where resolution = 'adult_nudity' and resolved_at < now() - interval '7 days 2 hours' and evidence <> '[]'::jsonb;

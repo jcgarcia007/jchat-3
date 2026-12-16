@@ -165,7 +165,7 @@ begin
     select null, new.user_id, 'match_photo', new.id, 'sexual_content', 'Automatic report: explicit photo rejected from a Match profile.',
            jsonb_build_object('media_url', new.path, 'created_at', new.created_at, 'cause', new.rejection_reason, 'scores', new.moderation),
            'urgent', 'pending'
-     where not exists (select 1 from public.reports r where r.content_type = 'match_photo' and r.content_id = new.id);
+     where not exists (select 1 from public.reports r where r.content_type = 'match_photo' and r.content_id = new.id and r.snapshot ->> 'media_url' = new.path);
   return null;
 end;
 $$;
@@ -359,3 +359,76 @@ as $$
   ) u
   where u.p = any (p_paths);
 $$;
+create or replace function public.reports_client_sanitize()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    -- 282: the venue of a report is derived by the server from the reported content (what the client sends is ignored). The two
+    -- lookups run with the client's own RLS: content the reporter cannot see gives no venue.
+    new.business_id := case new.content_type
+      when 'message' then (select r.business_id from public.messages m join public.rooms r on r.id = m.room_id where m.id = new.content_id)
+      when 'post' then (select p.business_id from public.posts p where p.id = new.content_id)
+    end;
+  end if;
+  if current_user in ('authenticated', 'anon') and not public.is_platform_admin() then
+    new.status := 'pending';
+    new.priority := 'normal';            -- trg_reports_priority la sube sola (child_safety / minor → urgent; threat_violence → high)
+    new.resolution := null;
+    new.resolved_at := null;
+    new.resolved_by := null;
+    new.admin_note := null;
+    new.evidence := '[]'::jsonb;
+    new.evidence_copied_at := null;
+    new.snapshot := null;                -- lo arma el servidor en report_content; un INSERT directo no lo necesita
+    if (select count(*) from public.reports r where r.reporter_id = new.reporter_id and r.created_at > now() - interval '24 hours') >= 20 then
+      raise exception 'report_limit' using errcode = '42501';
+    end if;
+    -- 282: a direct INSERT cannot raise a second urgent alert about the same person on the same day
+    if lower(split_part(coalesce(new.reason, ''), ':', 1)) in ('child_safety', 'minor')
+       and exists (select 1 from public.reports r where r.reporter_id = new.reporter_id and r.priority = 'urgent'
+                    and r.reported_user_id is not distinct from new.reported_user_id and r.created_at > now() - interval '24 hours') then
+      raise exception 'report_limit' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+CREATE OR REPLACE FUNCTION "public"."match_resolve_report"("p_report_id" "uuid", "p_status" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
+  if p_status not in ('resolved','dismissed') then raise exception 'invalid_status' using errcode = '22023'; end if;
+  update public.reports r set status = p_status
+  where r.id = p_report_id and r.content_type = 'match'
+    and exists (select 1 from public.businesses b where b.id = r.business_id and b.owner_id = v_uid);
+  if not found then raise exception 'not_owner_or_not_found' using errcode = '42501'; end if;
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."tod_resolve_report"("p_report_id" "uuid", "p_status" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare v_uid uuid := auth.uid(); v_biz uuid;
+begin
+  if v_uid is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
+  if p_status not in ('resolved','dismissed') then raise exception 'invalid_status' using errcode = '22023'; end if;
+  select r.business_id into v_biz
+    from public.reports r
+    join public.messages m on m.id = r.content_id
+   where r.id = p_report_id and r.content_type = 'message' and m.type in ('tod_round','tod_draw')
+     and exists (select 1 from public.businesses b where b.id = r.business_id and b.owner_id = v_uid);
+  if v_biz is null then raise exception 'not_owner_or_not_found' using errcode = '42501'; end if;
+  update public.reports
+     set status = p_status, resolved_by = v_uid, resolved_at = now(),
+         resolution = coalesce(resolution, case when p_status = 'resolved' then 'venue_owner_resolved' else 'venue_owner_dismissed' end)
+   where id = p_report_id;
+  insert into public.tod_moderation_log (business_id, actor_id, action, target_type, target_id, detail)
+  values (v_biz, v_uid, 'report_' || p_status, 'report', p_report_id, '{}'::jsonb);
+end $$;

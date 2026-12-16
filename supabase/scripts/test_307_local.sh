@@ -157,6 +157,64 @@ select pg_temp.chk((select public.evidence_copy_done((select id from public.evid
 select pg_temp.chk((select public.evidence_copy_done((select id from public.evidence_copy_queue where report_id = minor_id and path = pg_temp.u(6) || '/2.webp'), pg_temp.entry(minor_id, 'match-photos', pg_temp.u(6) || '/2.webp')) from t_m), '6: la persona la borró: copiada por todos, el original sobra');
 select pg_temp.chk(pg_temp.used('match-photos', pg_temp.u(6) || '/1.webp'), '6: chat-media-purge nunca borraría una foto de Match viva');
 SQL
+cat <<'SQL'
+-- ───────── 8. hallazgos de la revisión independiente ─────────
+select pg_temp.obj('match-photos', pg_temp.u(4) || '/s.webp');
+set local session_replication_role = replica;
+insert into public.match_photos (id, user_id, path, status) values (pg_temp.c(231), pg_temp.u(4), pg_temp.u(4) || '/s.webp', 'pending');
+set local session_replication_role = origin;
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(4), 'role', 'authenticated')::text, true);
+set local role authenticated;
+do $$ begin
+  insert into public.reports (reporter_id, reported_user_id, content_type, content_id, reason) values ('e3070000-0000-4000-8000-000000000004', 'e3070000-0000-4000-8000-000000000004', 'match_photo', 'c3070000-0000-4000-8000-000000000231', 'sexual_content');
+  insert into t_out values (false, '8a: un cliente no puede insertar reportes match_photo');
+exception when others then insert into t_out values (sqlerrm = 'invalid_content_type', '8a: un cliente no puede insertar reportes match_photo' || case when sqlerrm = 'invalid_content_type' then '' else ' [' || sqlerrm || ']' end);
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(9), 'role', 'authenticated')::text, true);
+insert into public.reports (reporter_id, reported_user_id, content_type, content_id, reason, status) values (pg_temp.u(5), pg_temp.u(4), 'match_photo', pg_temp.c(231), 'sexual_content', 'pending');
+update public.match_photos set status = 'rejected', rejection_reason = 'auto_explicit' where id = pg_temp.c(231);
+select pg_temp.chk((select count(*) = 1 from public.reports where content_id = pg_temp.c(231) and reporter_id is null and snapshot ->> 'media_url' = pg_temp.u(4) || '/s.webp'), '8a: un reporte vacío previo no impide el automático');
+select pg_temp.chk(pg_temp.used('match-photos', pg_temp.u(4) || '/s.webp'), '8a: y el original queda retenido hasta copiarse');
+
+set local statement_timeout = '3s';
+do $$ begin
+  insert into t_out select private.storage_url_text(repeat('%41', 30000)) = repeat('A', 30000), '8b: una URL enorme se normaliza sin agotar el tiempo';
+  insert into t_out select length(private.storage_url_text(repeat('é', 80000) || '%41')) > 0, '8b: texto largo no ASCII, tampoco';
+  insert into t_out select private.storage_url_text(repeat('a/', 50000) || repeat('../', 33000) || 'z') = repeat('a/', 17000) || 'z', '8b: muchos «..» tampoco';
+exception when query_canceled then insert into t_out values (false, '8b: una URL enorme se normaliza sin agotar el tiempo');
+end $$;
+set local statement_timeout = 0;
+
+select pg_temp.rep(31, 6, 'match', 'explicit', null, null), pg_temp.rep(32, 6, 'match', 'explicit', null, null);
+update public.reports set business_id = pg_temp.c(20) where id in (pg_temp.c(31), pg_temp.c(32));
+select pg_temp.resolve(pg_temp.c(32), 'adult_nudity');
+update public.reports set resolved_at = now() - interval '6 days' where id = pg_temp.c(32);
+set local session_replication_role = replica;
+insert into public.rooms (id, business_id, name) values (pg_temp.c(40), pg_temp.c(20), 'r');
+insert into public.messages (id, room_id, user_id, type, body) values (pg_temp.c(41), pg_temp.c(40), pg_temp.u(6), 'tod_draw', 'x');
+set local session_replication_role = origin;
+select pg_temp.rep(33, 6, 'message', 'sexual_content', pg_temp.c(41), '{}');
+update public.reports set business_id = pg_temp.c(20) where id = pg_temp.c(33);
+select pg_temp.resolve(pg_temp.c(33), 'adult_nudity');
+update public.reports set resolved_at = now() - interval '6 days' where id = pg_temp.c(33);
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(8), 'role', 'authenticated')::text, true);
+select public.match_resolve_report(pg_temp.c(31), 'resolved'), public.match_resolve_report(pg_temp.c(32), 'dismissed'), public.tod_resolve_report(pg_temp.c(33), 'dismissed');
+select pg_temp.chk((select resolved_at is not null and resolution = 'venue_owner_resolved' and resolved_by = pg_temp.u(8) from public.reports where id = pg_temp.c(31)), '8c: cerrar desde el local pone fecha (si no, nunca se purgaba)');
+select pg_temp.chk((select status = 'resolved' and resolved_at < now() - interval '5 days' from public.reports where id = pg_temp.c(32)), '8c: el dueño no toca un Match ya resuelto' || (select ' [' || status || ' ' || resolution || ' ' || (now() - resolved_at) || ']' from public.reports where id = pg_temp.c(32)));
+select pg_temp.chk((select status = 'resolved' and resolved_at < now() - interval '5 days' and resolved_by = pg_temp.u(9) from public.reports where id = pg_temp.c(33)), '8d: ni alarga los 7 días de uno de Verdad o Reto' || (select ' [' || status || ' ' || resolution || ' ' || (now() - resolved_at) || ' ' || (resolved_by = pg_temp.u(9)) || ']' from public.reports where id = pg_temp.c(33)));
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(9), 'role', 'authenticated')::text, true);
+
+select pg_temp.obj('dm-media', 'conv9/' || pg_temp.u(6) || '/z.jpg'), pg_temp.obj('dm-media', 'conv9/' || pg_temp.u(6) || '/late.jpg');
+select pg_temp.rep(34, 6, 'dm_message', 'sexual_content', pg_temp.c(134), '{}');
+insert into public.evidence_copy_queue (report_id, bucket, path) values (pg_temp.c(34), 'dm-media', 'conv9/' || pg_temp.u(6) || '/z.jpg');
+select pg_temp.chk((select public.evidence_copy_done((select id from public.evidence_copy_queue where report_id = pg_temp.c(34)), pg_temp.entry(pg_temp.c(34), 'dm-media', 'conv9/' || pg_temp.u(6) || '/z.jpg'))), '8e: original huérfano');
+select pg_temp.chk(exists (select 1 from public.chat_media_purge_queue where bucket = 'dm-media' and path = 'conv9/' || pg_temp.u(6) || '/z.jpg'), '8e: queda además en cola de purga por si el borrado falla');
+select public.evidence_copy_done(gen_random_uuid(), pg_temp.entry(pg_temp.c(34), 'dm-media', 'conv9/' || pg_temp.u(6) || '/late.jpg'));
+select pg_temp.chk(exists (select 1 from public.evidence_purge_queue where path = pg_temp.c(34) || '/dm-media/conv9/' || pg_temp.u(6) || '/late.jpg'), '8f: una copia que llega después de cancelada se borra');
+select public.evidence_copy_done(gen_random_uuid(), pg_temp.entry(pg_temp.c(34), 'dm-media', 'conv9/' || pg_temp.u(6) || '/z.jpg'));
+select pg_temp.chk(not exists (select 1 from public.evidence_purge_queue where path = pg_temp.c(34) || '/dm-media/conv9/' || pg_temp.u(6) || '/z.jpg'), '8f: pero nunca una copia anotada en el reporte');
+SQL
 echo 'create temp table t_keep on commit drop as select 1;'
 cat "$R" 2>/dev/null
 cat <<'SQL'
@@ -172,7 +230,7 @@ SQL
 cat "$M6"; cat "$M" 2>/dev/null; cat "$M6"; cat "$M" 2>/dev/null   # partiendo de 305 (sin 306 ni 307): en orden, dos veces
 cat <<'SQL'
 select pg_temp.chk(to_regprocedure('public.evidence_release_adult_nudity()') is not null and to_regclass('public.evidence_copy_queue') is not null, '7: 306 y 307 se aplican otra vez');
-select 'MD5|' || p.oid::regprocedure || '|' || md5(p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','private') and p.proname in ('report_in_hold','admin_resolve_report','reports_adult_nudity_guard','retention_purge','evidence_release_adult_nudity','match_report','report_evidence_files','evidence_copy_done','match_photo_auto_report','chat_media_paths_in_use') order by 1;
+select 'MD5|' || p.oid::regprocedure || '|' || md5(p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','private') and p.proname in ('report_in_hold','admin_resolve_report','reports_adult_nudity_guard','retention_purge','evidence_release_adult_nudity','match_report','report_evidence_files','evidence_copy_done','match_photo_auto_report','chat_media_paths_in_use','reports_client_sanitize','match_resolve_report','tod_resolve_report','storage_url_text') order by 1;
 select 'RESULT|' || (case when ok then 'ok' else 'FAIL' end) || '|' || name from t_out order by 1;
 rollback;
 SQL

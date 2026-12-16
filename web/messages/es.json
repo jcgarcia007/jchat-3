@@ -2827,7 +2827,7 @@
       "matchPhotoReason_admin_blurry": "Borrosa o de mala calidad",
       "matchPhotoReason_admin_not_person": "No es una persona",
       "matchPhotoReason_admin_other": "Otro motivo",
-      "matchPhotoRejectedEvidenceToast": "Foto rechazada. Se creó un reporte y el archivo se borrará cuando quede copiado como evidencia."
+      "matchPhotoRejectedEvidenceToast": "Foto rechazada. El archivo se conserva hasta copiarlo como evidencia de un reporte y después se borra."
     },
     "revenue": {
       "demoBanner": "Modo demo — mostrando datos de ingresos de ejemplo.",

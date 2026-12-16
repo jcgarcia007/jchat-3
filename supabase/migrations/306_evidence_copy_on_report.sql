@@ -1,4 +1,5 @@
 -- JChat 3.0 — E6g (2026-12-15): la evidencia se copia cuando se CREA el reporte (no solo al eliminar la cuenta) y las fotos de Match rechazadas por explícitas
+-- Si se vuelve a ejecutar la 306 después de la 307, ejecutar la 307 otra vez (la 307 amplía varias de estas funciones).
 -- dejan reporte y copia.
 -- Reversión: supabase/rollbacks/306_evidence_copy_on_report_rollback.sql · Comprobación: supabase/scripts/306_check.sql · Pruebas: test_306_local.sh y test_306_e2e_local.mjs
 -- Idempotente; no borra nada ni cambia columnas existentes (añade una tabla, un esquema, funciones, triggers, dos políticas y un cron; redefine dos funciones).
@@ -30,36 +31,33 @@ grant all on table public.evidence_copy_queue to service_role;
 create or replace function private.storage_url_text(p_raw text) returns text
 language plpgsql immutable set search_path = ''
 as $$
-declare v text; seg text; dec text; part text; r bytea; i integer; n integer; c text; acc text[] := '{}';
+declare v text; seg text; dec text; part text; acc text[] := '{}'; top integer := 0;
 begin
   if p_raw is null then return null; end if;
+  -- la escribe el cliente y esto corre dentro del alta del reporte: tamaño acotado y coste lineal (sin concatenar en bucle)
+  if length(p_raw) > 200000 then return p_raw; end if;
   -- como el navegador: recorta espacios y controles de los extremos, quita TAB/CR/LF, «\» vale «/», fuera consulta y fragmento
-  v := regexp_replace(p_raw, '^[\x01-\x20]+|[\x01-\x20]+$', '', 'g');
+  v := btrim(p_raw, E'\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f ');
   v := translate(v, E'\t\n\r', '');
   v := replace(v, chr(92), '/');
-  v := regexp_replace(v, '[?#].*$', '');
+  v := split_part(split_part(v, '?', 1), '#', 1);
   foreach seg in array string_to_array(v, '/') loop
     dec := seg;
     if position('%' in seg) > 0 then
       begin  -- cada segmento por separado: un byte inválido no impide decodificar el resto
-        r := ''::bytea; i := 1; n := length(seg);
-        while i <= n loop
-          c := substr(seg, i, 1);
-          if c = '%' and substr(seg, i + 1, 2) ~ '^[0-9a-fA-F]{2}$' then r := r || decode(substr(seg, i + 1, 2), 'hex'); i := i + 3;
-          else r := r || convert_to(c, 'UTF8'); i := i + 1; end if;
-        end loop;
-        dec := convert_from(r, 'UTF8');
+        select convert_from(string_agg(case when t.m[1] ~ '^%[0-9a-fA-F]{2}$' then decode(substr(t.m[1], 2), 'hex') else convert_to(t.m[1], 'UTF8') end, ''::bytea order by t.n), 'UTF8')
+          into dec from regexp_matches(seg, '%[0-9a-fA-F]{2}|[^%]+|%', 'g') with ordinality as t(m, n);
       exception when others then dec := seg;
       end;
     end if;
     foreach part in array string_to_array(dec, '/') loop
       if part = '' or part = '.' then continue;
-      elsif part = '..' then acc := acc[1 : greatest(cardinality(acc) - 1, 0)];
-      else acc := acc || part;
+      elsif part = '..' then top := greatest(top - 1, 0);  -- puntero: recortar el array en cada «..» era cuadrático
+      else top := top + 1; acc[top] := part;
       end if;
     end loop;
   end loop;
-  return array_to_string(acc, '/');
+  return array_to_string(acc[1:top], '/');
 end;
 $$;
 revoke all on function private.storage_url_text(text) from public, anon, authenticated;
@@ -319,7 +317,7 @@ begin
     select null, new.user_id, 'match_photo', new.id, 'sexual_content', 'Automatic report: explicit photo rejected from a Match profile.',
            jsonb_build_object('media_url', new.path, 'created_at', new.created_at, 'cause', new.rejection_reason, 'scores', new.moderation),
            'urgent', 'pending'
-     where not exists (select 1 from public.reports r where r.content_type = 'match_photo' and r.content_id = new.id);
+     where not exists (select 1 from public.reports r where r.content_type = 'match_photo' and r.content_id = new.id and r.snapshot ->> 'media_url' = new.path);
   return null;
 end;
 $$;
@@ -388,4 +386,4 @@ insert into public.reports (reporter_id, reported_user_id, content_type, content
     from public.match_photos m
    where m.status = 'rejected' and m.rejection_reason = 'auto_explicit'
      and exists (select 1 from storage.objects o where o.bucket_id = 'match-photos' and o.name = m.path)
-     and not exists (select 1 from public.reports r where r.content_type = 'match_photo' and r.content_id = m.id);
+     and not exists (select 1 from public.reports r where r.content_type = 'match_photo' and r.content_id = m.id and r.snapshot ->> 'media_url' = m.path);

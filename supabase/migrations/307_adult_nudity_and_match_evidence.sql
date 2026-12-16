@@ -242,7 +242,7 @@ begin
              else 'Automatic report: explicit photo rejected from a Match profile.' end,
            jsonb_build_object('media_url', new.path, 'created_at', new.created_at, 'cause', new.rejection_reason, 'scores', new.moderation),
            'urgent', 'pending'
-     where not exists (select 1 from public.reports r where r.content_type = 'match_photo' and r.content_id = new.id
+     where not exists (select 1 from public.reports r where r.content_type = 'match_photo' and r.content_id = new.id and r.snapshot ->> 'media_url' = new.path
                         and r.reason = case when new.rejection_reason = 'admin_minor' then 'child_safety' else 'sexual_content' end);
   return null;
 end;
@@ -374,8 +374,16 @@ language plpgsql security definer set search_path = ''
 as $$
 declare q record; r record; v_gone boolean;
 begin
+  select bucket, path into q from public.evidence_copy_queue where id = p_queue_id;
+  if found then perform pg_advisory_xact_lock(hashtextextended(q.bucket || '/' || q.path, 0)); end if;  -- dos reportes del mismo archivo, en serie
   delete from public.evidence_copy_queue where id = p_queue_id returning report_id, bucket, path into q;
-  if not found then return false; end if;
+  if not found then
+    -- la fila se canceló mientras se copiaba (liberación de los 7 días): esa copia no la anota nadie, se borra
+    if p_entry is not null and not exists (select 1 from public.reports x, jsonb_array_elements(x.evidence) e where e ->> 'path' = p_entry ->> 'path') then
+      insert into public.evidence_purge_queue (bucket, path) values (p_entry ->> 'bucket', p_entry ->> 'path') on conflict (bucket, path) do nothing;
+    end if;
+    return false;
+  end if;
   if p_entry is not null then
     update public.reports
        set evidence = evidence || jsonb_build_array(p_entry), evidence_copied_at = now()
@@ -386,7 +394,9 @@ begin
   if not found or not exists (select 1 from jsonb_array_elements(r.evidence) e where e ->> 'src_bucket' = q.bucket and e ->> 'src_path' = q.path) then return false; end if;
   if exists (select 1 from public.evidence_copy_queue o where o.bucket = q.bucket and o.path = q.path) then return false; end if;
   if q.bucket = 'match-photos' then
-    return r.content_type in ('match_photo', 'match') and not exists (select 1 from public.match_photos p where p.path = q.path and p.status <> 'rejected');
+    if r.content_type not in ('match_photo', 'match') or exists (select 1 from public.match_photos p where p.path = q.path and p.status <> 'rejected') then return false; end if;
+    insert into public.chat_media_purge_queue (bucket, path) values (q.bucket, q.path) on conflict (bucket, path) do nothing;  -- por si el borrado directo falla
+    return true;
   end if;
   if q.bucket not in ('post-media', 'profile-media', 'voice-notes', 'dm-media') or r.content_id is null then return false; end if;
   v_gone := case r.content_type
@@ -396,11 +406,15 @@ begin
     when 'story' then not exists (select 1 from public.stories x where x.id = r.content_id)
     else false end;
   if not v_gone then return false; end if;
-  return not exists (select 1 from public.messages m where strpos(coalesce(m.media_url, '') || ' ' || coalesce(private.storage_url_text(m.media_url), ''), q.path) > 0)
+  if not (not exists (select 1 from public.messages m where strpos(coalesce(m.media_url, '') || ' ' || coalesce(private.storage_url_text(m.media_url), ''), q.path) > 0)
      and not exists (select 1 from public.dm_messages m where m.media_url = q.path or m.voice_url = q.path)
      and not exists (select 1 from public.posts p, unnest(p.media_urls) u where strpos(u || ' ' || private.storage_url_text(u), q.path) > 0)
      and not exists (select 1 from public.stories s where strpos(coalesce(s.media_url, '') || ' ' || coalesce(private.storage_url_text(s.media_url), ''), q.path) > 0)
-     and not exists (select 1 from public.users u where strpos(coalesce(u.avatar_url, '') || ' ' || coalesce(private.storage_url_text(u.avatar_url), ''), q.path) > 0);
+     and not exists (select 1 from public.users u where strpos(coalesce(u.avatar_url, '') || ' ' || coalesce(private.storage_url_text(u.avatar_url), ''), q.path) > 0)) then return false; end if;
+  if q.bucket in ('dm-media', 'voice-notes') or (q.bucket = 'post-media' and q.path ~ '^[^/]+/[^/]+$') then
+    insert into public.chat_media_purge_queue (bucket, path) values (q.bucket, q.path) on conflict (bucket, path) do nothing;  -- por si el borrado directo falla
+  end if;
+  return true;
 end;
 $$;
 
@@ -450,3 +464,89 @@ as $$
   ) u
   where u.p = any (p_paths);
 $$;
+
+-- ───────── H. Cierres desde el local y reportes de cliente (revisión independiente) ─────────
+create or replace function public.reports_client_sanitize()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    -- 282: the venue of a report is derived by the server from the reported content (what the client sends is ignored). The two
+    -- lookups run with the client's own RLS: content the reporter cannot see gives no venue.
+    new.business_id := case new.content_type
+      when 'message' then (select r.business_id from public.messages m join public.rooms r on r.id = m.room_id where m.id = new.content_id)
+      when 'post' then (select p.business_id from public.posts p where p.id = new.content_id)
+    end;
+  end if;
+  if current_user in ('authenticated', 'anon') and not public.is_platform_admin() then
+    -- 307: los reportes de foto de Match solo los crea el servidor (uno vacío impediría guardar la evidencia)
+    if new.content_type = 'match_photo' then raise exception 'invalid_content_type' using errcode = '42501'; end if;
+    new.status := 'pending';
+    new.priority := 'normal';            -- trg_reports_priority la sube sola (child_safety / minor → urgent; threat_violence → high)
+    new.resolution := null;
+    new.resolved_at := null;
+    new.resolved_by := null;
+    new.admin_note := null;
+    new.evidence := '[]'::jsonb;
+    new.evidence_copied_at := null;
+    new.snapshot := null;                -- lo arma el servidor en report_content; un INSERT directo no lo necesita
+    if (select count(*) from public.reports r where r.reporter_id = new.reporter_id and r.created_at > now() - interval '24 hours') >= 20 then
+      raise exception 'report_limit' using errcode = '42501';
+    end if;
+    -- 282: a direct INSERT cannot raise a second urgent alert about the same person on the same day
+    if lower(split_part(coalesce(new.reason, ''), ':', 1)) in ('child_safety', 'minor')
+       and exists (select 1 from public.reports r where r.reporter_id = new.reporter_id and r.priority = 'urgent'
+                    and r.reported_user_id is not distinct from new.reported_user_id and r.created_at > now() - interval '24 hours') then
+      raise exception 'report_limit' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+CREATE OR REPLACE FUNCTION "public"."match_resolve_report"("p_report_id" "uuid", "p_status" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
+  if p_status not in ('resolved','dismissed') then raise exception 'invalid_status' using errcode = '22023'; end if;
+  update public.reports r set
+      status = case when r.status = 'pending' then p_status else r.status end,
+      -- 307: con fecha (sin ella retention_purge no lo borraba nunca); un reporte ya cerrado no se toca
+      resolved_at = case when r.status = 'pending' then now() else r.resolved_at end,
+      resolved_by = case when r.status = 'pending' then v_uid else r.resolved_by end,
+      resolution = case when r.status = 'pending' then case when p_status = 'resolved' then 'venue_owner_resolved' else 'venue_owner_dismissed' end else r.resolution end
+  where r.id = p_report_id and r.content_type = 'match'
+    and exists (select 1 from public.businesses b where b.id = r.business_id and b.owner_id = v_uid);
+  if not found then raise exception 'not_owner_or_not_found' using errcode = '42501'; end if;
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."tod_resolve_report"("p_report_id" "uuid", "p_status" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare v_uid uuid := auth.uid(); v_biz uuid;
+begin
+  if v_uid is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
+  if p_status not in ('resolved','dismissed') then raise exception 'invalid_status' using errcode = '22023'; end if;
+  select r.business_id into v_biz
+    from public.reports r
+    join public.messages m on m.id = r.content_id
+   where r.id = p_report_id and r.content_type = 'message' and m.type in ('tod_round','tod_draw')
+     and exists (select 1 from public.businesses b where b.id = r.business_id and b.owner_id = v_uid);
+  if v_biz is null then raise exception 'not_owner_or_not_found' using errcode = '42501'; end if;
+  update public.reports
+     set status = p_status, resolved_by = v_uid, resolved_at = now(),
+         resolution = coalesce(resolution, case when p_status = 'resolved' then 'venue_owner_resolved' else 'venue_owner_dismissed' end)
+   where id = p_report_id and status = 'pending';  -- 307: ni reabre plazos ni pisa la decisión del admin
+  if not found then return; end if;
+  insert into public.tod_moderation_log (business_id, actor_id, action, target_type, target_id, detail)
+  values (v_biz, v_uid, 'report_' || p_status, 'report', p_report_id, '{}'::jsonb);
+end $$;
+
+-- reportes que el local cerró sin fecha: el plazo empieza ahora
+update public.reports set resolved_at = now() where status in ('resolved', 'dismissed') and resolved_at is null;

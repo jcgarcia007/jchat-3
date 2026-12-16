@@ -2827,7 +2827,7 @@
       "matchPhotoReason_admin_blurry": "Blurry or low quality",
       "matchPhotoReason_admin_not_person": "Not a person",
       "matchPhotoReason_admin_other": "Other reason",
-      "matchPhotoRejectedEvidenceToast": "Photo rejected. A report was created and the file will be deleted once it is copied as evidence."
+      "matchPhotoRejectedEvidenceToast": "Photo rejected. The file is kept until it is copied as report evidence and then deleted."
     },
     "revenue": {
       "demoBanner": "Demo mode — showing sample revenue data.",
