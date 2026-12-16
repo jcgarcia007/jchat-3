@@ -38,6 +38,9 @@ test('only the exact rate_limit error is a rate limit', () => {
 test('only file errors are "that file could not be used"', () => {
   const { limitKind } = limit();
   assert.equal(limitKind({ code: '23514', message: 'media_source_invalid' }), 'media_refused');
+  // the room and DM guards name theirs differently
+  for (const m of ['message_media_source_invalid', 'dm_media_source_invalid']) assert.equal(limitKind({ code: '23514', message: m }), 'media_refused', m);
+  assert.equal(limitKind({ code: '23514', message: 'other_media_source_invalid' }), null);
   for (const n of ['messages_media_url_too_long', 'dm_messages_voice_url_too_long', 'posts_media_urls_too_many_media', 'posts_media_url_too_long', 'users_cover_url_too_long', 'users_avatar_url_too_long', 'match_photos_path_too_long']) {
     assert.equal(limitKind(violation(n)), 'media_refused', n);
   }
