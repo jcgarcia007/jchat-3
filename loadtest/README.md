@@ -46,6 +46,28 @@ the pg_cron jobs, the auth.users trigger) + anything numbered 247 or more. The 2
 (history; the CLI does not read it, which is why the old duplicate versions 033/034 and the 173a/173b/198c suffixes no longer matter). See
 `docs/MIGRATIONS_BASELINE_PLAN.md`.
 
+## Flows on a large seed (Dec 2026)
+
+`seed-scale.sql` adds 10,000 users, 50 venues (100 m geofence), 1.5 M follows, 100 k posts, 50 k DM conversations with 1 M messages,
+500 k room messages and 200 k orders, so indexes and RLS are measured on realistic tables (about 1 min to load).
+
+```bash
+bash loadtest/seed.sh && docker exec -i supabase_db_jchat-local psql -U postgres -d postgres -v ON_ERROR_STOP=1 < loadtest/seed-scale.sql
+bash loadtest/run-flows.sh                    # venue, dms, feed, orders, realtime-dms, realtime × 10, 100, 500, 1000 (≈ 1 h)
+```
+
+| Flow | File | What a virtual user does |
+|---|---|---|
+| venue | `scenarios/venue.js` | geofence join → 50 messages → who is here (`room_people_tables`), then a message 1 in 6 turns and the people list again |
+| dms | `scenarios/dms.js` | the DM tab exactly as `services/dms.ts` builds it (2 requests per conversation), open one, send one |
+| feed | `scenarios/feed.js` | following ids → 2 feed pages (`in.(150 ids)`) → a like → `profile_counts` |
+| orders | `scenarios/orders.js` | menu → `create_paid_order` as the webhook calls it (local service_role, no Stripe) → `my_active_orders`; every 10th VU is staff (`owner_open_orders`) |
+| realtime-dms | `scenarios/realtime-dms.js` | one socket with the app's unfiltered `dm_messages` listener, a DM every 20 s; `LOADTEST_DM_FILTER=1` tries the filtered version |
+
+The local Realtime tenant starts with the Free plan's caps (200 connections, 100 events/s); above 200 sockets every join after the 200th
+is refused. To measure with Pro's caps, raise them in the LOCAL database (the container re-seeds them on restart, so do not restart it after):
+`docker exec supabase_db_jchat-local psql -U supabase_admin -d postgres -c "update _realtime.tenants set max_concurrent_users=10000, max_events_per_second=2500, max_joins_per_second=2500, max_presence_events_per_second=1000, updated_at=now()"` and wait ~1 min.
+
 ## Later: the same tests against a cloud Supabase BRANCH (not tonight, not production)
 
 1. Create a Supabase **branch** (preview) of the project from the dashboard or `supabase branches create`; it is an empty copy that
