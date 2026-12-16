@@ -49,7 +49,7 @@ const ADULT_NUDITY_REASONS = ["sexual_content", "explicit"];
 const RESOLUTIONS = ["no_action", "content_removed", "user_suspended", "escalated_ncmec"] as const;
 const KNOWN_REASONS = ["spam", "harassment", "hate", "threat_violence", "sexual_content", "child_safety", "impersonation", "copyright", "other"];
 /** Snapshot keys that point to media; everything else is shown as text. */
-const MEDIA_KEYS = ["media_urls", "media_url", "voice_url", "avatar_url"];
+const MEDIA_KEYS = ["media_urls", "media_url", "voice_url", "avatar_url", "cover_url"];
 
 function mediaItems(snapshot: Record<string, unknown> | null): { key: string; value: string }[] {
   if (!snapshot) return [];

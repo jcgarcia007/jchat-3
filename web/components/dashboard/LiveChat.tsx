@@ -15,6 +15,7 @@ import { IconArrowLeft, IconSend, IconAlertCircle } from "@tabler/icons-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { panelNameMap } from "@/lib/venueNames";
 import { TOD_CATEGORY_KEYS, type TodCategoryKey } from "@/lib/tod";
+import { limitKind } from "@/lib/limitErrors";
 
 interface Message {
   id: string;
@@ -178,7 +179,8 @@ export function LiveChat({ roomId }: { roomId: string }) {
       setInput("");
       await loadMessages();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("liveChatSendError"));
+      const limit = limitKind(e);
+      setError(limit ? t(limit) : e instanceof Error ? e.message : t("liveChatSendError"));
     } finally {
       setSending(false);
     }

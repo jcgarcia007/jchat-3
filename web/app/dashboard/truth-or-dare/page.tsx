@@ -38,6 +38,7 @@ import { resolveActiveBusiness, isBusinessOwner } from "@/lib/business";
 import { untypedDb } from "@/lib/untypedDb";
 import { TOD_CATEGORY_KEYS, TOD_TERMS_VERSION, asTodResult } from "@/lib/tod";
 import { panelNameMap } from "@/lib/venueNames";
+import { limitKind } from "@/lib/limitErrors";
 
 type TabId = "activity" | "official" | "reports" | "removed" | "log" | "stats";
 const TABS: TabId[] = ["activity", "official", "reports", "removed", "log", "stats"];
@@ -127,6 +128,7 @@ interface ConfirmState {
 }
 
 const KNOWN_REASONS = new Set([
+  "rate_limit",
   "age_not_confirmed",
   "games_disabled",
   "game_disabled",
@@ -433,7 +435,8 @@ export default function DashboardTruthOrDarePage() {
     const { data, error: rpcErr } = await untypedDb.rpc(fn, args);
     let result: { ok: boolean; reason?: string; seconds?: number };
     if (rpcErr) {
-      result = { ok: false, reason: "default" };
+      // The official round also writes a chat message, so the message limit (311) can refuse it.
+      result = { ok: false, reason: limitKind(rpcErr) === "rate_limit" ? "rate_limit" : "default" };
     } else if (options.jsonb) {
       const res = asTodResult(data);
       result = { ok: res.status === "ok", reason: res.reason ?? res.status, seconds: res.seconds };

@@ -28,6 +28,7 @@ import {
 } from "@tabler/icons-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useActiveBusiness } from "@/lib/useActiveBusiness";
+import { limitKind } from "@/lib/limitErrors";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -471,7 +472,8 @@ function PostForm({
     } catch (e: unknown) {
       // The row was not saved: do not leave the freshly uploaded files orphaned.
       await removePathsBestEffort(uploadedPaths);
-      setError(isRlsError(e) ? t("postsPermissionError") : t("postsSaveError", { msg: errorMessage(e) }));
+      const limit = limitKind(e);
+      setError(limit ? t(limit) : isRlsError(e) ? t("postsPermissionError") : t("postsSaveError", { msg: errorMessage(e) }));
       savingRef.current = false;
       setSaving(false);
       return;
