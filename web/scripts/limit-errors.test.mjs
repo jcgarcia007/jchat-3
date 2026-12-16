@@ -20,6 +20,7 @@ test('same rules as the app: exact matches only', async () => {
   assert.equal(limitKind({ code: 'P0001', message: 'rate_limit' }), 'rate_limit');
   assert.equal(limitKind({ code: '23514', message: 'media_source_invalid' }), 'media_refused');
   assert.equal(limitKind(violation('posts_media_urls_too_many_media')), 'media_refused');
+  for (const m of ['message_media_source_invalid', 'dm_media_source_invalid']) assert.equal(limitKind({ code: '23514', message: m }), 'media_refused', m);
   for (const other of [{ code: 'P0001', message: 'gift_rate_limit' }, { code: '42501', message: 'rate_limit' }, violation('posts_caption_too_long'), new Error('boom'), null]) assert.equal(limitKind(other), null);
   const body = (s) => s.slice(s.indexOf('export type'));
   assert.equal(body(read('lib/limitErrors.ts')), body(read('../mobile/utils/limitErrors.ts')), 'the two copies must not drift');
