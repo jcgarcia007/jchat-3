@@ -2,7 +2,8 @@
 --
 --  Reglas (solo columnas que leen report_evidence_files, evidence_copy_done, chat_media_paths_in_use, user_held_evidence o el snapshot de un reporte):
 --    · cada dirección o ruta: máximo 2048 caracteres y sin caracteres de control (\x01–\x1F, \x7F);
---    · posts.media_urls: máximo 10 elementos (hoy la app y la web publican 4);
+--    · posts.media_urls: máximo 10 elementos (hoy la app y la web publican 4) y de UNA dimensión: con una lista anidada, el snapshot del reporte
+--      guarda un arreglo donde report_evidence_files espera un texto y la evidencia no se copiaba (revisión independiente de E6j);
 --    · messages.metadata: máximo 16 384 bytes. Fuera quedan los tipos tod_* (los escribe solo el servidor — messages_type_guard se lo impide
 --      al cliente — y crecen con los aplausos).
 --  Son CHECK: valen para INSERT, UPDATE, RPC y service_role, y ningún rol de la API puede saltarlos. No se recorta ni se corrige nada: se rechaza
@@ -13,7 +14,7 @@
 set local lock_timeout = '5s';
 
 -- Un CHECK no admite subconsultas: las listas pasan por dos funciones. Van en «private» (no son RPC). cardinality/unnest cuentan TODOS los
--- elementos, también en una lista de dos dimensiones.
+-- elementos, también si llegara una lista de dos dimensiones.
 create or replace function private.media_urls_within_limit(p_urls text[])
  returns boolean language sql immutable parallel safe set search_path to ''
 as $$ select not exists (select 1 from unnest(p_urls) u where char_length(u) > 2048) $$;
@@ -40,6 +41,7 @@ begin
       ('dm_messages',  'dm_messages_media_url_control_chars',  $c$media_url !~ '[\x01-\x1F\x7F]'$c$),
       ('dm_messages',  'dm_messages_voice_url_too_long',       'char_length(voice_url) <= 2048'),
       ('dm_messages',  'dm_messages_voice_url_control_chars',  $c$voice_url !~ '[\x01-\x1F\x7F]'$c$),
+      ('posts',        'posts_media_urls_one_dimension',       'coalesce(array_ndims(media_urls), 1) = 1'),
       ('posts',        'posts_media_urls_too_many_media',      'cardinality(media_urls) <= 10'),
       ('posts',        'posts_media_url_too_long',             'private.media_urls_within_limit(media_urls)'),
       ('posts',        'posts_media_url_control_chars',        'private.media_urls_without_control_chars(media_urls)'),

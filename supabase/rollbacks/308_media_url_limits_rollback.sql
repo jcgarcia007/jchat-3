@@ -1,4 +1,4 @@
--- Rollback de la 308: quita las 18 restricciones y las dos funciones. No toca datos. Repetible.
+-- Rollback de la 308: quita las 19 restricciones y las dos funciones. No toca datos. Repetible.
 alter table public.messages
   drop constraint if exists messages_media_url_too_long,
   drop constraint if exists messages_media_url_control_chars,
@@ -9,6 +9,7 @@ alter table public.dm_messages
   drop constraint if exists dm_messages_voice_url_too_long,
   drop constraint if exists dm_messages_voice_url_control_chars;
 alter table public.posts
+  drop constraint if exists posts_media_urls_one_dimension,
   drop constraint if exists posts_media_urls_too_many_media,
   drop constraint if exists posts_media_url_too_long,
   drop constraint if exists posts_media_url_control_chars;

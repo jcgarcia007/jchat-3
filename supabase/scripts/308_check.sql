@@ -1,9 +1,9 @@
 -- E6j · 308: comprobación posterior a aplicar la migración (solo lectura). Cada fila debe ser «t»; los md5 se comparan con los del informe.
-select 'las 18 restricciones existen y están validadas' as comprobacion, count(*) = 18 as ok from pg_constraint
+select 'las 19 restricciones existen y están validadas' as comprobacion, count(*) = 19 as ok from pg_constraint
  where convalidated and connamespace = 'public'::regnamespace and conname in (
   'messages_media_url_too_long','messages_media_url_control_chars','messages_metadata_too_large',
   'dm_messages_media_url_too_long','dm_messages_media_url_control_chars','dm_messages_voice_url_too_long','dm_messages_voice_url_control_chars',
-  'posts_media_urls_too_many_media','posts_media_url_too_long','posts_media_url_control_chars','stories_media_url_too_long','stories_media_url_control_chars',
+  'posts_media_urls_one_dimension','posts_media_urls_too_many_media','posts_media_url_too_long','posts_media_url_control_chars','stories_media_url_too_long','stories_media_url_control_chars',
   'users_avatar_url_too_long','users_avatar_url_control_chars','users_cover_url_too_long','users_cover_url_control_chars',
   'match_photos_path_too_long','match_photos_path_control_chars')
 union all select 'los clientes pueden ejecutar las funciones de las listas',

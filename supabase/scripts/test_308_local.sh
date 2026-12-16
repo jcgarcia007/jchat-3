@@ -105,7 +105,8 @@ begin
     perform pg_temp.expect(format(q, '{}'::text[]), 'ok', format('2: %s lista vacía pasa', op));
     perform pg_temp.expect(format(q, (select array_agg(base || g) from generate_series(1, 10) g)), 'ok', format('2: %s 10 elementos pasan', op));
     perform pg_temp.expect(format(q, (select array_agg(base || g) from generate_series(1, 11) g)), '23514 posts_media_urls_too_many_media', format('2: %s 11 elementos se rechazan', op));
-    perform pg_temp.expect(format(q, array_fill(base, array[2, 6])), '23514 posts_media_urls_too_many_media', format('2: %s lista de dos dimensiones con 12 se rechaza', op));
+    perform pg_temp.expect(format(q, array_fill(base, array[2, 6])), '23514 posts_media_urls_one_dimension', format('2: %s lista de dos dimensiones con 12 se rechaza', op));
+    perform pg_temp.expect(format(q, array[array[base || 'a']]), '23514 posts_media_urls_one_dimension', format('2: %s lista de dos dimensiones con 1 se rechaza (la evidencia no la sabría leer)', op));
     perform pg_temp.expect(format(q, array[base || 'a', pg_temp.pad(base, 2048)]), 'ok', format('2: %s elemento de 2048 pasa', op));
     perform pg_temp.expect(format(q, array[base || 'a', pg_temp.pad(base, 2049)]), '23514 posts_media_url_too_long', format('2: %s elemento de 2049 se rechaza', op));
     perform pg_temp.expect(format(q, array[array[base, pg_temp.pad(base, 2049)]]), '23514 posts_media_url_too_long', format('2: %s elemento largo en dos dimensiones se rechaza', op));
@@ -138,6 +139,7 @@ set local role authenticated;
 select pg_temp.expect($q$insert into public.posts (user_id, media_urls) values (pg_temp.u(1), array['https://h/a.jpg'])$q$, 'ok', '4: cliente, publicación normal (la función de la restricción es ejecutable)');
 select pg_temp.expect($q$insert into public.posts (user_id, media_urls) values (pg_temp.u(1), array_fill('https://h/a.jpg'::text, array[11]))$q$, '23514 posts_media_urls_too_many_media', '4: cliente, 11 fotos');
 select pg_temp.expect($q$insert into public.posts (user_id, media_urls) values (pg_temp.u(1), array[pg_temp.pad('https://h/', 2049)])$q$, '23514 posts_media_url_too_long', '4: cliente, dirección larga en publicación');
+select pg_temp.expect($q$insert into public.posts (user_id, media_urls) values (pg_temp.u(1), array[array['https://h/storage/v1/object/public/profile-media/' || pg_temp.u(1) || '/b.jpg']])$q$, '23514 posts_media_urls_one_dimension', '4: cliente, lista anidada (revisión independiente)');
 select pg_temp.expect($q$insert into public.stories (user_id, media_url) values (pg_temp.u(1), pg_temp.pad('https://h/', 2049))$q$, '23514 stories_media_url_too_long', '4: cliente, historia');
 select pg_temp.expect($q$update public.users set avatar_url = pg_temp.pad('https://h/', 2049) where id = pg_temp.u(1)$q$, '23514 users_avatar_url_too_long', '4: cliente, avatar por UPDATE directo');
 select pg_temp.expect($q$update public.users set avatar_url = 'https://h/a.jpg' where id = pg_temp.u(1)$q$, 'ok', '4: cliente, avatar normal');
@@ -175,17 +177,17 @@ select pg_temp.chk(exists (select 1 from public.evidence_copy_queue q join t_rep
 select 'MEDIDA|caracteres de direcciones en la peor publicación: ' || sum(char_length(u)) || ' de 1000000' from public.posts p, unnest(p.media_urls) u where p.id = pg_temp.c(107);
 
 -- ───────── 6. restricciones ─────────
-select pg_temp.chk(count(*) = 18, '6: las 18 restricciones existen y están validadas') from pg_constraint
+select pg_temp.chk(count(*) = 19, '6: las 19 restricciones existen y están validadas') from pg_constraint
  where convalidated and conname in ('messages_media_url_too_long','messages_media_url_control_chars','messages_metadata_too_large',
   'dm_messages_media_url_too_long','dm_messages_media_url_control_chars','dm_messages_voice_url_too_long','dm_messages_voice_url_control_chars',
-  'posts_media_urls_too_many_media','posts_media_url_too_long','posts_media_url_control_chars','stories_media_url_too_long','stories_media_url_control_chars',
+  'posts_media_urls_one_dimension','posts_media_urls_too_many_media','posts_media_url_too_long','posts_media_url_control_chars','stories_media_url_too_long','stories_media_url_control_chars',
   'users_avatar_url_too_long','users_avatar_url_control_chars','users_cover_url_too_long','users_cover_url_control_chars','match_photos_path_too_long','match_photos_path_control_chars');
 delete from public.evidence_copy_queue;
 SQL
 # ───────── 7. rollback y volver a aplicar ─────────
 cat "$R" 2>/dev/null; cat "$R" 2>/dev/null
 cat <<'SQL'
-select pg_temp.chk(not exists (select 1 from pg_constraint where conname ~ '^(messages|dm_messages|posts|stories|users|match_photos)_.*(_too_long|_control_chars|_too_many_media|metadata_too_large)$')
+select pg_temp.chk(not exists (select 1 from pg_constraint where conname ~ '^(messages|dm_messages|posts|stories|users|match_photos)_.*(_too_long|_control_chars|_too_many_media|metadata_too_large|_one_dimension)$')
   and to_regprocedure('private.media_urls_within_limit(text[])') is null and to_regprocedure('private.media_urls_without_control_chars(text[])') is null, '7: el rollback quita las restricciones y las funciones');
 select pg_temp.expect($q$insert into public.posts (user_id, media_urls) values (pg_temp.u(1), array_fill(pg_temp.pad('https://h/', 3000), array[11]))$q$, 'ok', '7: y todo queda como antes');
 delete from public.posts where user_id = pg_temp.u(1) and cardinality(media_urls) = 11;

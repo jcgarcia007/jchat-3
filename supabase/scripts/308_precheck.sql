@@ -19,6 +19,12 @@ select n.col as columna, count(v.val) as con_valor, coalesce(max(char_length(v.v
 union all
 select 'posts.media_urls (elementos)', count(*), coalesce(max(cardinality(media_urls)), 0), count(*) filter (where cardinality(media_urls) > 10) from public.posts
 union all
+select 'posts.media_urls (de más de una dimensión)', count(*), coalesce(max(array_ndims(media_urls)), 0), count(*) filter (where array_ndims(media_urls) > 1) from public.posts
+union all
+-- snapshots ya guardados con una lista anidada: su archivo no se copió (la 308 no los cambia)
+select 'reports.snapshot (media_urls anidado)', count(*), 0, count(*) filter (where exists (select 1 from jsonb_array_elements(r.snapshot -> 'media_urls') e where jsonb_typeof(e) = 'array'))
+  from public.reports r where jsonb_typeof(r.snapshot -> 'media_urls') = 'array'
+union all
 select 'messages.metadata (bytes, sin tod_*)', count(*), coalesce(max(octet_length(metadata::text)), 0), count(*) filter (where octet_length(metadata::text) > 16384)
   from public.messages where type not like 'tod\_%'
 order by 1;
