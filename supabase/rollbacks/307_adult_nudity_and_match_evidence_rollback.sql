@@ -230,6 +230,38 @@ begin
 end;
 $$;
 
+create or replace function private.storage_url_text(p_raw text) returns text
+language plpgsql immutable set search_path = ''
+as $$
+declare v text; seg text; dec text; part text; acc text[] := '{}'; top integer := 0;
+begin
+  if p_raw is null then return null; end if;
+  -- la escribe el cliente y esto corre dentro del alta del reporte: tamaño acotado y coste lineal (sin concatenar en bucle)
+  -- como el navegador: recorta espacios y controles de los extremos, quita TAB/CR/LF, «\» vale «/», fuera consulta y fragmento
+  v := btrim(p_raw, E'\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f ');
+  v := translate(v, E'\t\n\r', '');
+  if length(v) > 200000 then return p_raw; end if;  -- después de quitar el relleno que el navegador ignora
+  v := replace(v, chr(92), '/');
+  v := split_part(split_part(v, '?', 1), '#', 1);
+  foreach seg in array string_to_array(v, '/') loop
+    dec := seg;
+    if position('%' in seg) > 0 then
+      begin  -- cada segmento por separado: un byte inválido no impide decodificar el resto
+        select convert_from(string_agg(case when t.m[1] ~ '^%[0-9a-fA-F]{2}$' then decode(substr(t.m[1], 2), 'hex') else convert_to(t.m[1], 'UTF8') end, ''::bytea order by t.n), 'UTF8')
+          into dec from regexp_matches(seg, '%[0-9a-fA-F]{2}|[^%]+|%', 'g') with ordinality as t(m, n);
+      exception when others then dec := seg;
+      end;
+    end if;
+    foreach part in array string_to_array(dec, '/') loop
+      if part = '' or part = '.' then continue;
+      elsif part = '..' then top := greatest(top - 1, 0);  -- puntero: recortar el array en cada «..» era cuadrático
+      else top := top + 1; acc[top] := part;
+      end if;
+    end loop;
+  end loop;
+  return array_to_string(acc[1:top], '/');
+end;
+$$;
 create or replace function public.report_evidence_files(p_report uuid)
 returns table (bucket text, path text)
 language sql stable security definer set search_path = public, storage

@@ -235,6 +235,12 @@ exception when query_canceled then insert into t_out values (false, '9b: 60 dire
 end $$;
 set local statement_timeout = 0;
 select pg_temp.chk(exists (select 1 from public.evidence_copy_queue where report_id = pg_temp.c(36) and path = pg_temp.u(6) || '/real.jpg'), '9b: y la dirección normal (codificada) se copia igual');
+-- 9d: la consulta y el fragmento no llegan al servidor: por largos que sean, no cuentan
+select pg_temp.obj('profile-media', pg_temp.u(6) || '/frag.jpg'), pg_temp.obj('profile-media', pg_temp.u(6) || '/query.jpg');
+select pg_temp.rep(37, 6, 'post', 'child_safety', pg_temp.c(137), jsonb_build_object('media_urls', jsonb_build_array('https://h/storage/v1/object/public/profile-media/' || pg_temp.u(6) || '/%66rag.jpg#' || repeat('a', 1500000))));
+select pg_temp.rep(38, 6, 'post', 'child_safety', pg_temp.c(138), jsonb_build_object('media_urls', jsonb_build_array('https://h/storage/v1/object/public/profile-media/' || pg_temp.u(6) || '/%71uery.jpg?' || repeat('a', 250000))));
+select pg_temp.chk(exists (select 1 from public.evidence_copy_queue where report_id = pg_temp.c(37) and path = pg_temp.u(6) || '/frag.jpg'), '9d: un fragmento enorme no evita la copia');
+select pg_temp.chk(exists (select 1 from public.evidence_copy_queue where report_id = pg_temp.c(38) and path = pg_temp.u(6) || '/query.jpg'), '9d: una consulta enorme tampoco');
 select pg_temp.chk(pg_get_functiondef('public.reports_enqueue_evidence'::regproc) ~ 'when query_canceled or others', '9c: un tiempo agotado al apuntar la evidencia no tumba el reporte');
 -- ───────── 10. E6i: el dueño del local no cierra reportes graves ni los que son contra él o suyos ─────────
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(9), 'role', 'authenticated')::text, true);
